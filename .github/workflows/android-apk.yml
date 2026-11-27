@@ -32,13 +32,13 @@ jobs:
       - name: Build web assets
         run: npm run build
 
-            - name: Generate and Sync Android project
+      - name: Generate and Sync Android project
         run: |
           rm -rf android
           npx cap add android
           npx @capacitor/assets generate --android
           npx cap sync android
-          
+
       - name: Grant execute permission for Gradle
         run: chmod +x android/gradlew
 
