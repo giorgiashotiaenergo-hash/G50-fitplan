@@ -5,6 +5,7 @@ const config: CapacitorConfig = {
   appName: 'G50 fitplan',
   webDir: 'dist',
   server: {
+    url: 'https://g50-fitplan.vercel.app',
     androidScheme: 'https',
   },
   android: {
