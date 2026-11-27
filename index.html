@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ka" class="dark overflow-x-hidden">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>G50 fitplan - ყოველდღიური ვარჯიშის გეგმა</title>
+    <meta name="description" content="ინტერაქტიული სავარჯიშო აპლიკაცია ქართულად: ყოველდღიური გეგმები, ვიდეო ტექნიკა, შესვენების ტაიმერი, სეტების და წონების ჩაწერა და კვირის პროგრესი." />
+    <meta property="og:title" content="G50 fitplan - ყოველდღიური ვარჯიშის გეგმა" />
+    <meta property="og:description" content="ინტერაქტიული სავარჯიშო აპლიკაცია ქართულად: ყოველდღიური გეგმები, ვიდეო ტექნიკა, შესვენების ტაიმერი, სეტების და წონების ჩაწერა და კვირის პროგრესი." />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="/pwa-512x512.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#0f172a" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="G50 fitplan" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=zhora1" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png?v=zhora1" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg?v=zhora1" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Carlito:ital,wght@0,400;0,700;1,400&family=Fira+Code:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+Georgian:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <script>
+      try {
+        var t = localStorage.getItem('fitplan_color_theme') || 'orange';
+        var ms = localStorage.getItem('fitplan_menu_style') || 'classic';
+        document.documentElement.setAttribute('data-theme', t);
+        var themeColors = {
+          orange: '#ea580c',
+          emerald: '#059669',
+          cyan: '#0891b2',
+          purple: '#9333ea',
+          crimson: '#dc2626',
+          amber: '#d97706',
+          rose: '#e11d48',
+          slate: '#475569'
+        };
+        var tc = ms === 'dark' ? '#020617' : (themeColors[t] || '#ea580c');
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', tc);
+      } catch (e) {}
+    </script>
+  </head>
+  <body class="bg-slate-950 text-slate-100 min-h-screen selection:bg-orange-500 selection:text-white overflow-x-hidden w-full max-w-full">
+    <div id="root" class="w-full max-w-full overflow-x-hidden"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,8 @@
+{
+  "name": "Remix FitPlan GE - ყოველდღიური ვარჯიშის გეგმა",
+  "description": "ინტერაქტიული სავარჯიშო აპლიკაცია ქართულად: ყოველდღიური გეგმები, ვიდეო ტექნიკა, შესვენების ტაიმერი, სეტების და წონების ჩაწერა და კვირის პროგრესი.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

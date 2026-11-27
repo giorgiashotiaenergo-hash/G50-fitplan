@@ -1,0 +1,179 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+    --theme-primary: #ea580c;
+    --theme-accent: #f97316;
+    --theme-gradient: linear-gradient(135deg, #ea580c, #f97316);
+    --theme-glow: rgba(234, 88, 12, 0.25);
+  }
+
+  /* Theme Palettes: Override Tailwind v4's --color-orange-* tokens dynamically */
+  [data-theme="orange"] {
+    --color-orange-50: #fff7ed;
+    --color-orange-100: #ffedd5;
+    --color-orange-200: #fed7aa;
+    --color-orange-300: #fdba74;
+    --color-orange-400: #fb923c;
+    --color-orange-500: #f97316;
+    --color-orange-600: #ea580c;
+    --color-orange-700: #c2410c;
+    --color-orange-800: #9a3412;
+    --color-orange-900: #7c2d12;
+    --color-orange-950: #431407;
+    --theme-primary: #ea580c;
+    --theme-accent: #f97316;
+    --theme-gradient: linear-gradient(135deg, #ea580c, #f97316);
+    --theme-glow: rgba(234, 88, 12, 0.25);
+  }
+
+  [data-theme="emerald"] {
+    --color-orange-50: #ecfdf5;
+    --color-orange-100: #d1fae5;
+    --color-orange-200: #a7f3d0;
+    --color-orange-300: #6ee7b7;
+    --color-orange-400: #34d399;
+    --color-orange-500: #10b981;
+    --color-orange-600: #059669;
+    --color-orange-700: #047857;
+    --color-orange-800: #065f46;
+    --color-orange-900: #064e3b;
+    --color-orange-950: #022c22;
+    --theme-primary: #059669;
+    --theme-accent: #10b981;
+    --theme-gradient: linear-gradient(135deg, #059669, #10b981);
+    --theme-glow: rgba(5, 150, 105, 0.25);
+  }
+
+  [data-theme="cyan"] {
+    --color-orange-50: #ecfeff;
+    --color-orange-100: #cffafe;
+    --color-orange-200: #a5f3fc;
+    --color-orange-300: #67e8f9;
+    --color-orange-400: #22d3ee;
+    --color-orange-500: #06b6d4;
+    --color-orange-600: #0891b2;
+    --color-orange-700: #0e7490;
+    --color-orange-800: #155e75;
+    --color-orange-900: #164e63;
+    --color-orange-950: #083344;
+    --theme-primary: #0891b2;
+    --theme-accent: #06b6d4;
+    --theme-gradient: linear-gradient(135deg, #0891b2, #06b6d4);
+    --theme-glow: rgba(8, 145, 178, 0.25);
+  }
+
+  [data-theme="purple"] {
+    --color-orange-50: #faf5ff;
+    --color-orange-100: #f3e8ff;
+    --color-orange-200: #e9d5ff;
+    --color-orange-300: #d8b4fe;
+    --color-orange-400: #c084fc;
+    --color-orange-500: #a855f7;
+    --color-orange-600: #9333ea;
+    --color-orange-700: #7e22ce;
+    --color-orange-800: #6b21a8;
+    --color-orange-900: #581c87;
+    --color-orange-950: #3b0764;
+    --theme-primary: #9333ea;
+    --theme-accent: #a855f7;
+    --theme-gradient: linear-gradient(135deg, #9333ea, #a855f7);
+    --theme-glow: rgba(147, 51, 234, 0.25);
+  }
+
+  [data-theme="crimson"] {
+    --color-orange-50: #fef2f2;
+    --color-orange-100: #fee2e2;
+    --color-orange-200: #fecaca;
+    --color-orange-300: #fca5a5;
+    --color-orange-400: #f87171;
+    --color-orange-500: #ef4444;
+    --color-orange-600: #dc2626;
+    --color-orange-700: #b91c1c;
+    --color-orange-800: #991b1b;
+    --color-orange-900: #7f1d1d;
+    --color-orange-950: #450a0a;
+    --theme-primary: #dc2626;
+    --theme-accent: #ef4444;
+    --theme-gradient: linear-gradient(135deg, #dc2626, #ef4444);
+    --theme-glow: rgba(220, 38, 38, 0.25);
+  }
+
+  [data-theme="amber"] {
+    --color-orange-50: #fffbeb;
+    --color-orange-100: #fef3c7;
+    --color-orange-200: #fde68a;
+    --color-orange-300: #fcd34d;
+    --color-orange-400: #fbbf24;
+    --color-orange-500: #f59e0b;
+    --color-orange-600: #d97706;
+    --color-orange-700: #b45309;
+    --color-orange-800: #92400e;
+    --color-orange-900: #78350f;
+    --color-orange-950: #451a03;
+    --theme-primary: #d97706;
+    --theme-accent: #f59e0b;
+    --theme-gradient: linear-gradient(135deg, #d97706, #f59e0b);
+    --theme-glow: rgba(217, 119, 6, 0.25);
+  }
+
+  [data-theme="rose"] {
+    --color-orange-50: #fff1f2;
+    --color-orange-100: #ffe4e6;
+    --color-orange-200: #fecdd3;
+    --color-orange-300: #fda4af;
+    --color-orange-400: #fb7185;
+    --color-orange-500: #f43f5e;
+    --color-orange-600: #e11d48;
+    --color-orange-700: #be123c;
+    --color-orange-800: #9f1239;
+    --color-orange-900: #881337;
+    --color-orange-950: #4c0519;
+    --theme-primary: #e11d48;
+    --theme-accent: #f43f5e;
+    --theme-gradient: linear-gradient(135deg, #e11d48, #f43f5e);
+    --theme-glow: rgba(225, 29, 72, 0.25);
+  }
+
+  [data-theme="slate"] {
+    --color-orange-50: #f8fafc;
+    --color-orange-100: #f1f5f9;
+    --color-orange-200: #e2e8f0;
+    --color-orange-300: #cbd5e1;
+    --color-orange-400: #94a3b8;
+    --color-orange-500: #64748b;
+    --color-orange-600: #475569;
+    --color-orange-700: #334155;
+    --color-orange-800: #1e293b;
+    --color-orange-900: #0f172a;
+    --color-orange-950: #020617;
+    --theme-primary: #475569;
+    --theme-accent: #64748b;
+    --theme-gradient: linear-gradient(135deg, #475569, #64748b);
+    --theme-glow: rgba(71, 85, 105, 0.25);
+  }
+
+  body {
+    font-family: "Calibri", "Carlito", "Noto Sans Georgian", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+/* Custom scrollbar for clean gym dashboard */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(156, 163, 175, 0.4);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(156, 163, 175, 0.6);
+}

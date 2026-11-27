@@ -1,0 +1,214 @@
+{
+  "entities": {
+    "SharedSlogansConfig": {
+      "title": "SharedSlogansConfig",
+      "description": "Shared workout motivational slogans displayed across all users and friends when completing a set",
+      "type": "object",
+      "properties": {
+        "slogans": {
+          "type": "array",
+          "description": "Array of non-empty slogan strings (max 100 entries, each 1-200 characters)"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last slogans update"
+        }
+      },
+      "required": ["slogans", "updatedAt"]
+    },
+    "SharedVideoFolder": {
+      "title": "SharedVideoFolder",
+      "description": "Shared workout video folder synced with Google Drive and accessible to specified Gmail addresses",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique document ID matching the path folderId"
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Firebase Auth UID of the folder owner"
+        },
+        "ownerEmail": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Verified Gmail address of the folder owner"
+        },
+        "folderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Display name of the shared video folder"
+        },
+        "driveFolderId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Optional Google Drive folder ID linked to this share"
+        },
+        "allowedEmails": {
+          "type": "array",
+          "description": "Bounded list (max 50) of lowercase Gmail addresses allowed to read this folder"
+        },
+        "videos": {
+          "type": "array",
+          "description": "Bounded list (max 100) of video mapping objects for workout exercises"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update"
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "ownerEmail",
+        "folderName",
+        "driveFolderId",
+        "allowedEmails",
+        "videos",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SharedWorkoutSplit": {
+      "title": "SharedWorkoutSplit",
+      "description": "Individual workout split/program shared with specified friends via Gmail addresses",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique document ID matching path splitId"
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Firebase Auth UID of the split owner"
+        },
+        "ownerEmail": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Verified Gmail address of the split owner"
+        },
+        "sourceProgramId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Original program ID in the owner app"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Workout split title"
+        },
+        "tagline": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Short tagline"
+        },
+        "badge": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Badge label"
+        },
+        "goal": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Goal description"
+        },
+        "intensity": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Intensity level"
+        },
+        "daysPerWeek": {
+          "type": "integer",
+          "description": "Number of training days per week"
+        },
+        "durationWeeks": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Recommended duration"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Full split description"
+        },
+        "iconName": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Icon identifier"
+        },
+        "allowedEmails": {
+          "type": "array",
+          "description": "Bounded list (max 50) of lowercase Gmail addresses allowed to read and import this split"
+        },
+        "days": {
+          "type": "array",
+          "description": "Bounded list (max 14) of workout day objects containing exercises"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update"
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "ownerEmail",
+        "sourceProgramId",
+        "title",
+        "tagline",
+        "badge",
+        "goal",
+        "intensity",
+        "daysPerWeek",
+        "durationWeeks",
+        "description",
+        "iconName",
+        "allowedEmails",
+        "days",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/shared_config/{configId}": {
+      "schema": {
+        "$ref": "#/entities/SharedSlogansConfig"
+      },
+      "description": "Public shared app configuration document ('motivation_slogans') readable by everyone and writable only by verified admin"
+    },
+    "/shared_video_folders/{folderId}": {
+      "schema": {
+        "$ref": "#/entities/SharedVideoFolder"
+      },
+      "description": "Workout video folders shared with specific friends via Gmail addresses"
+    },
+    "/shared_splits/{splitId}": {
+      "schema": {
+        "$ref": "#/entities/SharedWorkoutSplit"
+      },
+      "description": "Individual workout splits shared with specific friends via Gmail addresses"
+    }
+  }
+}

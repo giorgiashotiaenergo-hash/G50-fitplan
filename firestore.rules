@@ -1,0 +1,334 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable validation and identity helpers
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'giorgi.ashotia.energo@gmail.com';
+    }
+
+    function isValidSlogansConfig(data) {
+      return data.keys().hasAll(['slogans', 'updatedAt'])
+        && data.keys().hasOnly(['slogans', 'updatedAt'])
+        && data.slogans is list
+        && data.slogans.size() <= 100
+        && (data.slogans.size() == 0 || (data.slogans[0] is string && data.slogans[0].size() >= 1 && data.slogans[0].size() <= 200))
+        && data.updatedAt is timestamp;
+    }
+
+    // Boot-time connectivity check path (read-only)
+    match /test/{docId} {
+      allow get: if isValidId(docId) && docId == 'connection';
+      allow list, write: if false;
+    }
+
+    // Public shared slogans config (zero PII; readable by all friends, writable only by verified admin)
+    match /shared_config/{configId} {
+      allow get: if isValidId(configId) && configId == 'motivation_slogans';
+      allow list: if false;
+      allow create: if isAdmin()
+        && isValidId(configId)
+        && configId == 'motivation_slogans'
+        && isValidSlogansConfig(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(configId)
+        && configId == 'motivation_slogans'
+        && isValidSlogansConfig(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['slogans', 'updatedAt'])
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    function isValidSharedVideoFolder(data, folderId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerUid',
+          'ownerEmail',
+          'folderName',
+          'driveFolderId',
+          'allowedEmails',
+          'videos',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerUid',
+          'ownerEmail',
+          'folderName',
+          'driveFolderId',
+          'allowedEmails',
+          'videos',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id is string
+        && data.id == folderId
+        && isValidId(data.id)
+        && data.ownerUid is string
+        && data.ownerUid == request.auth.uid
+        && data.ownerUid.size() <= 128
+        && data.ownerEmail is string
+        && data.ownerEmail.lower() == request.auth.token.email.lower()
+        && data.ownerEmail.size() >= 3
+        && data.ownerEmail.size() <= 200
+        && data.folderName is string
+        && data.folderName.size() >= 1
+        && data.folderName.size() <= 120
+        && data.driveFolderId is string
+        && data.driveFolderId.size() <= 128
+        && data.allowedEmails is list
+        && data.allowedEmails.size() <= 50
+        && (data.allowedEmails.size() == 0 || (
+          data.allowedEmails[0] is string
+          && data.allowedEmails[0].size() >= 3
+          && data.allowedEmails[0].size() <= 200
+        ))
+        && data.videos is list
+        && data.videos.size() <= 100
+        && (data.videos.size() == 0 || (
+          data.videos[0] is map
+          && data.videos[0].keys().hasAll(['exerciseId', 'exerciseName', 'title', 'fileId', 'embedUrl'])
+          && data.videos[0].keys().hasOnly(['exerciseId', 'exerciseName', 'title', 'fileId', 'embedUrl'])
+          && data.videos[0].exerciseId is string
+          && data.videos[0].exerciseId.size() <= 128
+          && data.videos[0].exerciseName is string
+          && data.videos[0].exerciseName.size() <= 160
+          && data.videos[0].title is string
+          && data.videos[0].title.size() <= 200
+          && data.videos[0].fileId is string
+          && data.videos[0].fileId.size() <= 128
+          && data.videos[0].embedUrl is string
+          && data.videos[0].embedUrl.size() <= 500
+        ))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Shared workout video folders (accessible only to owner or explicitly invited verified Gmail accounts)
+    match /shared_video_folders/{folderId} {
+      allow get: if isValidId(folderId)
+        && isSignedIn()
+        && request.auth.token.email_verified == true
+        && (
+          existing().ownerUid == request.auth.uid
+          || request.auth.token.email.lower() in existing().allowedEmails
+        );
+      allow list: if isSignedIn()
+        && request.auth.token.email_verified == true
+        && (
+          existing().ownerUid == request.auth.uid
+          || request.auth.token.email.lower() in existing().allowedEmails
+        );
+      allow create: if isSignedIn()
+        && request.auth.token.email_verified == true
+        && isValidId(folderId)
+        && isValidSharedVideoFolder(incoming(), folderId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && request.auth.token.email_verified == true
+        && isValidId(folderId)
+        && isValidSharedVideoFolder(incoming(), folderId)
+        && existing().ownerUid == request.auth.uid
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().ownerEmail == existing().ownerEmail
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['allowedEmails', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['folderName', 'driveFolderId', 'videos', 'allowedEmails', 'updatedAt'])
+        );
+      allow delete: if isSignedIn()
+        && request.auth.token.email_verified == true
+        && isValidId(folderId)
+        && existing().ownerUid == request.auth.uid;
+    }
+
+    function isValidSharedWorkoutSplit(data, splitId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerUid',
+          'ownerEmail',
+          'sourceProgramId',
+          'title',
+          'tagline',
+          'badge',
+          'goal',
+          'intensity',
+          'daysPerWeek',
+          'durationWeeks',
+          'description',
+          'iconName',
+          'allowedEmails',
+          'days',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerUid',
+          'ownerEmail',
+          'sourceProgramId',
+          'title',
+          'tagline',
+          'badge',
+          'goal',
+          'intensity',
+          'daysPerWeek',
+          'durationWeeks',
+          'description',
+          'iconName',
+          'allowedEmails',
+          'days',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id is string
+        && data.id == splitId
+        && isValidId(data.id)
+        && data.ownerUid is string
+        && data.ownerUid == request.auth.uid
+        && data.ownerUid.size() <= 128
+        && data.ownerEmail is string
+        && data.ownerEmail.lower() == request.auth.token.email.lower()
+        && data.ownerEmail.size() >= 3
+        && data.ownerEmail.size() <= 200
+        && data.sourceProgramId is string
+        && data.sourceProgramId.size() >= 1
+        && data.sourceProgramId.size() <= 128
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 120
+        && data.tagline is string
+        && data.tagline.size() <= 240
+        && data.badge is string
+        && data.badge.size() <= 60
+        && data.goal is string
+        && data.goal.size() <= 160
+        && data.intensity is string
+        && data.intensity.size() <= 40
+        && data.daysPerWeek is int
+        && data.daysPerWeek >= 0
+        && data.daysPerWeek <= 14
+        && data.durationWeeks is string
+        && data.durationWeeks.size() <= 40
+        && data.description is string
+        && data.description.size() <= 500
+        && data.iconName is string
+        && data.iconName.size() <= 40
+        && data.allowedEmails is list
+        && data.allowedEmails.size() <= 50
+        && (data.allowedEmails.size() == 0 || (
+          data.allowedEmails[0] is string
+          && data.allowedEmails[0].size() >= 3
+          && data.allowedEmails[0].size() <= 200
+        ))
+        && data.days is list
+        && data.days.size() >= 1
+        && data.days.size() <= 14
+        && data.days[0] is map
+        && data.days[0].keys().hasAll(['id', 'dayIndex', 'name', 'shortName', 'title', 'isRestDay', 'exercises'])
+        && data.days[0].keys().hasOnly(['id', 'dayIndex', 'name', 'shortName', 'title', 'isRestDay', 'exercises'])
+        && data.days[0].id is string
+        && data.days[0].id.size() <= 64
+        && data.days[0].dayIndex is int
+        && data.days[0].name is string
+        && data.days[0].name.size() <= 60
+        && data.days[0].shortName is string
+        && data.days[0].shortName.size() <= 20
+        && data.days[0].title is string
+        && data.days[0].title.size() <= 120
+        && data.days[0].isRestDay is bool
+        && data.days[0].exercises is list
+        && data.days[0].exercises.size() <= 30
+        && (data.days[0].exercises.size() == 0 || (
+          data.days[0].exercises[0] is map
+          && data.days[0].exercises[0].id is string
+          && data.days[0].exercises[0].id.size() <= 128
+          && data.days[0].exercises[0].name is string
+          && data.days[0].exercises[0].name.size() <= 160
+        ))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Individual workout splits shared with specific friends via Gmail addresses
+    match /shared_splits/{splitId} {
+      allow get: if isValidId(splitId)
+        && isSignedIn()
+        && request.auth.token.email_verified == true
+        && (
+          existing().ownerUid == request.auth.uid
+          || request.auth.token.email.lower() in existing().allowedEmails
+        );
+      allow list: if isSignedIn()
+        && request.auth.token.email_verified == true
+        && (
+          existing().ownerUid == request.auth.uid
+          || request.auth.token.email.lower() in existing().allowedEmails
+        );
+      allow create: if isSignedIn()
+        && request.auth.token.email_verified == true
+        && isValidId(splitId)
+        && isValidSharedWorkoutSplit(incoming(), splitId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && request.auth.token.email_verified == true
+        && isValidId(splitId)
+        && isValidSharedWorkoutSplit(incoming(), splitId)
+        && existing().ownerUid == request.auth.uid
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().ownerEmail == existing().ownerEmail
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['allowedEmails', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'title',
+            'tagline',
+            'badge',
+            'goal',
+            'intensity',
+            'daysPerWeek',
+            'durationWeeks',
+            'description',
+            'iconName',
+            'allowedEmails',
+            'days',
+            'updatedAt'
+          ])
+        );
+      allow delete: if isSignedIn()
+        && request.auth.token.email_verified == true
+        && isValidId(splitId)
+        && existing().ownerUid == request.auth.uid;
+    }
+  }
+}
