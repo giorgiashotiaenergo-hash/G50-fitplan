@@ -75,11 +75,17 @@ public class LiveWorkoutPlugin extends Plugin {
     public void requestNotificationPermission(PluginCall call) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             JSObject ret = new JSObject();
-            ret.put("permission", "granted");
+            ret.put(
+                "permission",
+                androidx.core.app.NotificationManagerCompat.from(getContext()).areNotificationsEnabled()
+                    ? "granted"
+                    : "denied"
+            );
             call.resolve(ret);
             return;
         }
-        if (getPermissionState("notifications") == PermissionState.GRANTED) {
+        if (getPermissionState("notifications") == PermissionState.GRANTED
+            && androidx.core.app.NotificationManagerCompat.from(getContext()).areNotificationsEnabled()) {
             JSObject ret = new JSObject();
             ret.put("permission", "granted");
             call.resolve(ret);
@@ -91,7 +97,8 @@ public class LiveWorkoutPlugin extends Plugin {
     @PermissionCallback
     private void notificationsPermCallback(PluginCall call) {
         JSObject ret = new JSObject();
-        if (getPermissionState("notifications") == PermissionState.GRANTED) {
+        if (getPermissionState("notifications") == PermissionState.GRANTED
+            || androidx.core.app.NotificationManagerCompat.from(getContext()).areNotificationsEnabled()) {
             ret.put("permission", "granted");
         } else {
             ret.put("permission", "denied");

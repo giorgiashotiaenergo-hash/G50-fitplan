@@ -207,6 +207,7 @@ export default function App() {
   const [liveWorkoutIsPaused, setLiveWorkoutIsPaused] = useState(false);
   const [liveWorkoutShowInstruction, setLiveWorkoutShowInstruction] = useState(false);
   const [liveWorkoutCelebrationOpen, setLiveWorkoutCelebrationOpen] = useState(false);
+  const [nativeNotifPermBump, setNativeNotifPermBump] = useState(0);
   const [notificationPermission, setNotificationPermission] = useState<NotificationPermissionState>(() =>
     getNotificationPermissionState()
   );
@@ -1940,7 +1941,11 @@ export default function App() {
     setIsActiveWorkoutOpen(!openInContextualBar);
 
     if (isNativeAndroidWorkoutSupported()) {
-      void requestNativeWorkoutPermission();
+      void requestNativeWorkoutPermission().then((granted) => {
+        if (granted) {
+          setNativeNotifPermBump((n) => n + 1);
+        }
+      });
     } else if (
       reminderSettings.liveWorkoutNotification !== false &&
       notificationPermission === 'default'
@@ -2223,12 +2228,26 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, [isWorkoutSessionRunning, liveWorkoutIsResting, liveWorkoutRestLeft]);
 
-  // Sync permission state on window focus
+  // Sync permission state on window focus & re-sync native notification on minimize/resume
   useEffect(() => {
-    const syncPerm = () => setNotificationPermission(getNotificationPermissionState());
+    const syncPerm = () => {
+      setNotificationPermission(getNotificationPermissionState());
+      if (isNativeAndroidWorkoutSupported() && isWorkoutSessionRunning) {
+        setNativeNotifPermBump((n) => n + 1);
+      }
+    };
+    const handleVisibility = () => {
+      if (isNativeAndroidWorkoutSupported() && isWorkoutSessionRunning) {
+        setNativeNotifPermBump((n) => n + 1);
+      }
+    };
     window.addEventListener('focus', syncPerm);
-    return () => window.removeEventListener('focus', syncPerm);
-  }, []);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.removeEventListener('focus', syncPerm);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [isWorkoutSessionRunning]);
 
   const elapsedBucket30s = Math.floor(liveWorkoutElapsed / 30);
 
@@ -2361,6 +2380,7 @@ export default function App() {
     elapsedBucket30s,
     reminderSettings.liveWorkoutNotification,
     notificationPermission,
+    nativeNotifPermBump,
   ]);
 
   // Service worker & Native APK notification action button listener

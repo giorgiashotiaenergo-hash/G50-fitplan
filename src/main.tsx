@@ -1,8 +1,17 @@
+import { Capacitor } from '@capacitor/core';
 import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import App from './App.tsx';
 import './index.css';
 import { performAutoRefreshIfOutdated } from './utils/appVersion';
+
+const isNativeCapacitor = (() => {
+  try {
+    return Capacitor.isNativePlatform();
+  } catch {
+    return false;
+  }
+})();
 
 // Clean up temporary cache-buster query param after an auto-update reload
 if (typeof window !== 'undefined' && window.location.search.includes('_upd=')) {
@@ -18,62 +27,64 @@ if (typeof window !== 'undefined' && window.location.search.includes('_upd=')) {
   }
 }
 
-let isRefreshingOnSwUpdate = false;
+if (!isNativeCapacitor) {
+  let isRefreshingOnSwUpdate = false;
 
-if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (isRefreshingOnSwUpdate) return;
-    isRefreshingOnSwUpdate = true;
-    window.location.reload();
-  });
-}
+  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (isRefreshingOnSwUpdate) return;
+      isRefreshingOnSwUpdate = true;
+      window.location.reload();
+    });
+  }
 
-// Check /version.json directly so updates trigger automatic refresh even before SW lifecycle completes
-void performAutoRefreshIfOutdated();
+  // Check /version.json directly so updates trigger automatic refresh even before SW lifecycle completes
+  void performAutoRefreshIfOutdated();
 
-if (typeof window !== 'undefined') {
-  window.setInterval(() => {
-    void performAutoRefreshIfOutdated();
-  }, 30 * 1000);
-
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') {
-      void performAutoRefreshIfOutdated();
-    }
-  });
-
-  window.addEventListener('focus', () => {
-    void performAutoRefreshIfOutdated();
-  });
-}
-
-const updateSW = registerSW({
-  immediate: true,
-  onNeedRefresh() {
-    void updateSW(true);
-  },
-  onRegisteredSW(_swUrl, registration) {
-    if (!registration) return;
-
-    // Immediately check for newer Service Worker on launch
-    registration.update().catch(() => {});
-
-    // Periodically poll for newly deployed versions
+  if (typeof window !== 'undefined') {
     window.setInterval(() => {
-      registration.update().catch(() => {});
+      void performAutoRefreshIfOutdated();
     }, 30 * 1000);
 
-    // Check whenever app returns to foreground (e.g. from phone home screen)
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
-        registration.update().catch(() => {});
+        void performAutoRefreshIfOutdated();
       }
     });
 
     window.addEventListener('focus', () => {
-      registration.update().catch(() => {});
+      void performAutoRefreshIfOutdated();
     });
-  },
-});
+  }
+
+  const updateSW = registerSW({
+    immediate: true,
+    onNeedRefresh() {
+      void updateSW(true);
+    },
+    onRegisteredSW(_swUrl, registration) {
+      if (!registration) return;
+
+      // Immediately check for newer Service Worker on launch
+      registration.update().catch(() => {});
+
+      // Periodically poll for newly deployed versions
+      window.setInterval(() => {
+        registration.update().catch(() => {});
+      }, 30 * 1000);
+
+      // Check whenever app returns to foreground (e.g. from phone home screen)
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          registration.update().catch(() => {});
+        }
+      });
+
+      window.addEventListener('focus', () => {
+        registration.update().catch(() => {});
+      });
+    },
+  });
+}
 
 createRoot(document.getElementById('root')!).render(<App />);

@@ -1,5 +1,17 @@
+import { Capacitor } from '@capacitor/core';
 import { WorkoutProgram, WorkoutDay, Exercise, UserProfile, DailyHabits } from '../types/workout';
 import { calculateProfileMetrics, DEFAULT_USER_PROFILE } from './profileCalculator';
+
+function getApiUrl(path: string): string {
+  try {
+    if (Capacitor.isNativePlatform()) {
+      return `https://g50-fitplan.vercel.app${path}`;
+    }
+  } catch {
+    // ignore
+  }
+  return path;
+}
 
 export interface AISplitRequest {
   goal: string;
@@ -92,7 +104,7 @@ const GEORGIAN_DAYS = [
 
 export async function requestAIGeneratedSplit(params: AISplitRequest): Promise<WorkoutProgram> {
   try {
-    const response = await fetch('/api/ai/generate-split', {
+    const response = await fetch(getApiUrl('/api/ai/generate-split'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -133,7 +145,7 @@ export async function requestAIChat(
   appContext?: AIAppContext
 ): Promise<AIChatResult> {
   try {
-    const response = await fetch('/api/ai/chat', {
+    const response = await fetch(getApiUrl('/api/ai/chat'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

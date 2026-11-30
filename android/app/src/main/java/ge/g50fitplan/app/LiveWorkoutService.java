@@ -7,6 +7,7 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
 import android.graphics.Color;
 import android.os.Build;
@@ -24,24 +25,40 @@ import org.json.JSONObject;
 import java.util.Locale;
 
 public class LiveWorkoutService extends Service {
-    public static final String CHANNEL_ID = "g50_live_workout_checklist";
+    public static final String CHANNEL_ID = "g50_live_workout_checklist_v2";
     public static final int NOTIFICATION_ID = 5050;
     public static final String EXTRA_PAYLOAD = "extra_payload";
     public static final String EXTRA_ACTION = "extra_live_action";
     public static final String EXTRA_SET_INDEX = "extra_live_set_index";
     private static final String ACTION_STOP = "ge.g50fitplan.app.STOP_LIVE_WORKOUT";
+    private static final String PREFS_NAME = "g50_live_workout_prefs";
+    private static final String KEY_LAST_PAYLOAD = "last_payload_json";
 
     private static final int MAX_SETS_UI = 6;
 
     public static void startOrUpdate(Context context, String payloadJson) {
         if (context == null || payloadJson == null) return;
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        prefs.edit().putString(KEY_LAST_PAYLOAD, payloadJson).apply();
+
         Intent intent = new Intent(context, LiveWorkoutService.class);
         intent.putExtra(EXTRA_PAYLOAD, payloadJson);
-        ContextCompat.startForegroundService(context, intent);
+        try {
+            ContextCompat.startForegroundService(context, intent);
+        } catch (Exception ignored) {
+            // Fallback if Android restricts background FGS start
+            try {
+                context.startService(intent);
+            } catch (Exception ignored2) {
+            }
+        }
     }
 
     public static void stop(Context context) {
         if (context == null) return;
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        prefs.edit().remove(KEY_LAST_PAYLOAD).apply();
+
         Intent intent = new Intent(context, LiveWorkoutService.class);
         intent.setAction(ACTION_STOP);
         try {
@@ -69,6 +86,10 @@ public class LiveWorkoutService extends Service {
         }
 
         String payloadJson = intent != null ? intent.getStringExtra(EXTRA_PAYLOAD) : null;
+        if (payloadJson == null) {
+            SharedPreferences prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            payloadJson = prefs.getString(KEY_LAST_PAYLOAD, null);
+        }
         Notification notification = buildNotification(payloadJson);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -99,7 +120,7 @@ public class LiveWorkoutService extends Service {
             NotificationChannel channel = new NotificationChannel(
                 CHANNEL_ID,
                 "აქტიური ვარჯიშის ჩექლისტი",
-                NotificationManager.IMPORTANCE_LOW
+                NotificationManager.IMPORTANCE_DEFAULT
             );
             channel.setDescription("ვარჯიშის მიმდინარე სეტები და მართვა გარე ეკრანზე");
             channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
@@ -313,7 +334,7 @@ public class LiveWorkoutService extends Service {
             .setOnlyAlertOnce(true)
             .setSilent(true)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setCategory(NotificationCompat.CATEGORY_WORKOUT)
             .setStyle(new NotificationCompat.DecoratedCustomViewStyle())
             .setCustomContentView(collapsed)
