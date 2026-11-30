@@ -38,9 +38,11 @@ import {
 } from './utils/notifications';
 import {
   addNativeWorkoutActionListener,
+  checkNativeWorkoutPermission,
   clearNativeWorkoutNotification,
   consumeNativePendingWorkoutAction,
   isNativeAndroidWorkoutSupported,
+  openNativeNotificationSettings,
   requestNativeWorkoutPermission,
   syncNativeWorkoutNotification,
 } from './utils/nativeWorkoutNotification';
@@ -209,7 +211,7 @@ export default function App() {
   const [liveWorkoutCelebrationOpen, setLiveWorkoutCelebrationOpen] = useState(false);
   const [nativeNotifPermBump, setNativeNotifPermBump] = useState(0);
   const [notificationPermission, setNotificationPermission] = useState<NotificationPermissionState>(() =>
-    getNotificationPermissionState()
+    isNativeAndroidWorkoutSupported() ? 'default' : getNotificationPermissionState()
   );
   const [reminderToast, setReminderToast] = useState<{
     id: number;
@@ -984,6 +986,20 @@ export default function App() {
         },
       };
     });
+
+    if (
+      isNowCompleted &&
+      !isWorkoutSessionRunning &&
+      reminderSettings.liveWorkoutNotification !== false
+    ) {
+      const exIdx = targetDayObj.exercises.findIndex((e) => e.id === exerciseId);
+      setLiveWorkoutDayId(activeDayId);
+      setLiveWorkoutExerciseIdx(exIdx >= 0 ? exIdx : 0);
+      setLiveWorkoutRestLeft(0);
+      setLiveWorkoutIsResting(false);
+      setLiveWorkoutIsPaused(false);
+      setIsWorkoutSessionRunning(true);
+    }
   };
 
   const handleUpdateSet = (
@@ -1127,6 +1143,21 @@ export default function App() {
         customPrograms: nextCustomPrograms,
       };
     });
+
+    if (
+      completed &&
+      !wasSetCompleted &&
+      !isWorkoutSessionRunning &&
+      reminderSettings.liveWorkoutNotification !== false
+    ) {
+      const exIdx = targetDayObj.exercises.findIndex((e) => e.id === exerciseId);
+      setLiveWorkoutDayId(activeDayId);
+      setLiveWorkoutExerciseIdx(exIdx >= 0 ? exIdx : 0);
+      setLiveWorkoutRestLeft(state.restTimerSeconds || 60);
+      setLiveWorkoutIsResting(true);
+      setLiveWorkoutIsPaused(false);
+      setIsWorkoutSessionRunning(true);
+    }
   };
 
   const handleApplyWeightToAllSets = (
@@ -1902,6 +1933,23 @@ export default function App() {
   };
 
   const handleRequestNotifPermission = async (): Promise<NotificationPermissionState> => {
+    if (isNativeAndroidWorkoutSupported()) {
+      const currentPerm = await checkNativeWorkoutPermission();
+      if (currentPerm === 'denied') {
+        await openNativeNotificationSettings();
+        const after = await checkNativeWorkoutPermission();
+        setNotificationPermission(after);
+        if (after === 'granted') setNativeNotifPermBump((n) => n + 1);
+        return after;
+      }
+      const granted = await requestNativeWorkoutPermission();
+      const next: NotificationPermissionState = granted ? 'granted' : 'denied';
+      setNotificationPermission(next);
+      if (granted) {
+        setNativeNotifPermBump((n) => n + 1);
+      }
+      return next;
+    }
     const res = await requestNotificationPermission();
     setNotificationPermission(res);
     return res;
@@ -2228,19 +2276,31 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, [isWorkoutSessionRunning, liveWorkoutIsResting, liveWorkoutRestLeft]);
 
-  // Sync permission state on window focus & re-sync native notification on minimize/resume
+  // Sync permission state on mount/focus & re-sync native notification on minimize/resume
   useEffect(() => {
     const syncPerm = () => {
-      setNotificationPermission(getNotificationPermissionState());
-      if (isNativeAndroidWorkoutSupported() && isWorkoutSessionRunning) {
-        setNativeNotifPermBump((n) => n + 1);
+      if (isNativeAndroidWorkoutSupported()) {
+        void checkNativeWorkoutPermission().then((perm) => {
+          setNotificationPermission(perm);
+          if (perm === 'granted' && isWorkoutSessionRunning) {
+            setNativeNotifPermBump((n) => n + 1);
+          }
+        });
+      } else {
+        setNotificationPermission(getNotificationPermissionState());
       }
     };
     const handleVisibility = () => {
-      if (isNativeAndroidWorkoutSupported() && isWorkoutSessionRunning) {
-        setNativeNotifPermBump((n) => n + 1);
+      if (isNativeAndroidWorkoutSupported()) {
+        void checkNativeWorkoutPermission().then((perm) => {
+          setNotificationPermission(perm);
+        });
+        if (isWorkoutSessionRunning) {
+          setNativeNotifPermBump((n) => n + 1);
+        }
       }
     };
+    syncPerm();
     window.addEventListener('focus', syncPerm);
     document.addEventListener('visibilitychange', handleVisibility);
     return () => {
@@ -2583,6 +2643,15 @@ export default function App() {
           : [{ action: 'open_today', title: '📅 დღის ნახვა' }],
       data: { dayId: todayDayId },
     });
+
+    if (
+      !markTriggeredInState &&
+      isNativeAndroidWorkoutSupported() &&
+      !todayReminderSummary.isRestDay &&
+      todayWorkoutDay.exercises.length > 0
+    ) {
+      launchWorkoutSessionForDay(todayDayId, true);
+    }
 
     if (markTriggeredInState) {
       setState((prev) => ({
@@ -4001,6 +4070,18 @@ export default function App() {
                         {isWorkoutSessionRunning ? 'ვარჯიშის გაშლა' : 'ვარჯიშის დაწყება'}
                       </span>
                     </button>
+
+                    {isWorkoutSessionRunning && (
+                      <button
+                        type="button"
+                        onClick={handleEndWorkoutSession}
+                        className="h-9 sm:h-10 px-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-500 font-bold text-xs flex items-center justify-center shrink-0 transition-colors"
+                        title="გარე ეკრანის / შეტყობინების სესიის გათიშვა"
+                        aria-label="სესიის გათიშვა"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    )}
                   </>
                 ) : (
                   <button

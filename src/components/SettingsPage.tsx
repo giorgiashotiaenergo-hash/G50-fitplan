@@ -2759,7 +2759,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                         {notificationPermission === 'granted'
                           ? 'ნებადართულია ✓'
                           : notificationPermission === 'denied'
-                          ? 'დაბლოკილია ბრაუზერში'
+                          ? 'დაბლოკილია — ჩართეთ ნებართვა'
                           : notificationPermission === 'unsupported'
                           ? 'მხოლოდ აპის შიდა რეჟიმი'
                           : 'არ არის ჩართული'}
@@ -2777,14 +2777,18 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                               setReminderTestMsg(
                                 res === 'granted'
                                   ? 'სისტემური შეტყობინებები ჩაირთო ✓'
-                                  : 'ბრაუზერმა არ მისცა ნებართვა — გამოიყენება აპის ეკრანის შეხსენება'
+                                  : 'გთხოვთ აპის პარამეტრებში ჩართოთ შეტყობინებები'
                               );
                               window.setTimeout(() => setReminderTestMsg(null), 3500);
                             }}
                             className="min-h-[44px] px-3.5 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold flex items-center gap-1.5"
                           >
                             <Bell className="w-3.5 h-3.5" />
-                            <span>ნებართვის ჩართვა</span>
+                            <span>
+                              {notificationPermission === 'denied'
+                                ? 'პარამეტრებში ჩართვა'
+                                : 'ნებართვის ჩართვა'}
+                            </span>
                           </button>
                         )}
 

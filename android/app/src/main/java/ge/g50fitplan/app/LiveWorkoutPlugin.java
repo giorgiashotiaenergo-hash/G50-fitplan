@@ -2,7 +2,11 @@ package ge.g50fitplan.app;
 
 import android.Manifest;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Build;
+import android.provider.Settings;
+
+import androidx.core.app.NotificationManagerCompat;
 
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
@@ -26,6 +30,8 @@ public class LiveWorkoutPlugin extends Plugin {
     private static LiveWorkoutPlugin activeInstance;
     private static String pendingAction = null;
     private static int pendingSetIndex = -1;
+    private static String pendingSyncPayload = null;
+    private static boolean deniedInSession = false;
 
     @Override
     public void load() {
@@ -49,12 +55,41 @@ public class LiveWorkoutPlugin extends Plugin {
             call.reject("Missing workout payload");
             return;
         }
-        LiveWorkoutService.startOrUpdate(getContext(), data.toString());
+        String payloadStr = data.toString();
+
+        if (!NotificationManagerCompat.from(getContext()).areNotificationsEnabled()) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !deniedInSession) {
+                pendingSyncPayload = payloadStr;
+                requestPermissionForAlias("notifications", call, "notificationsSyncPermCallback");
+                return;
+            }
+            call.resolve();
+            return;
+        }
+
+        LiveWorkoutService.startOrUpdate(getContext(), payloadStr);
+        call.resolve();
+    }
+
+    @PermissionCallback
+    private void notificationsSyncPermCallback(PluginCall call) {
+        boolean enabled = getPermissionState("notifications") == PermissionState.GRANTED
+            || NotificationManagerCompat.from(getContext()).areNotificationsEnabled();
+
+        if (enabled && pendingSyncPayload != null) {
+            deniedInSession = false;
+            LiveWorkoutService.startOrUpdate(getContext(), pendingSyncPayload);
+            pendingSyncPayload = null;
+        } else if (!enabled) {
+            deniedInSession = true;
+            pendingSyncPayload = null;
+        }
         call.resolve();
     }
 
     @PluginMethod
     public void clear(PluginCall call) {
+        pendingSyncPayload = null;
         LiveWorkoutService.stop(getContext());
         call.resolve();
     }
@@ -72,20 +107,36 @@ public class LiveWorkoutPlugin extends Plugin {
     }
 
     @PluginMethod
-    public void requestNotificationPermission(PluginCall call) {
+    public void checkNotificationPermission(PluginCall call) {
+        JSObject ret = new JSObject();
+        boolean systemEnabled = NotificationManagerCompat.from(getContext()).areNotificationsEnabled();
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            JSObject ret = new JSObject();
-            ret.put(
-                "permission",
-                androidx.core.app.NotificationManagerCompat.from(getContext()).areNotificationsEnabled()
-                    ? "granted"
-                    : "denied"
-            );
+            ret.put("permission", systemEnabled ? "granted" : "denied");
             call.resolve(ret);
             return;
         }
-        if (getPermissionState("notifications") == PermissionState.GRANTED
-            && androidx.core.app.NotificationManagerCompat.from(getContext()).areNotificationsEnabled()) {
+        PermissionState capState = getPermissionState("notifications");
+        if (capState == PermissionState.GRANTED && systemEnabled) {
+            ret.put("permission", "granted");
+        } else if (capState == PermissionState.DENIED || !systemEnabled) {
+            ret.put("permission", deniedInSession || capState == PermissionState.DENIED ? "denied" : "default");
+        } else {
+            ret.put("permission", "default");
+        }
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void requestNotificationPermission(PluginCall call) {
+        deniedInSession = false;
+        boolean systemEnabled = NotificationManagerCompat.from(getContext()).areNotificationsEnabled();
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            JSObject ret = new JSObject();
+            ret.put("permission", systemEnabled ? "granted" : "denied");
+            call.resolve(ret);
+            return;
+        }
+        if (getPermissionState("notifications") == PermissionState.GRANTED && systemEnabled) {
             JSObject ret = new JSObject();
             ret.put("permission", "granted");
             call.resolve(ret);
@@ -98,12 +149,36 @@ public class LiveWorkoutPlugin extends Plugin {
     private void notificationsPermCallback(PluginCall call) {
         JSObject ret = new JSObject();
         if (getPermissionState("notifications") == PermissionState.GRANTED
-            || androidx.core.app.NotificationManagerCompat.from(getContext()).areNotificationsEnabled()) {
+            || NotificationManagerCompat.from(getContext()).areNotificationsEnabled()) {
+            deniedInSession = false;
             ret.put("permission", "granted");
+            if (pendingSyncPayload != null) {
+                LiveWorkoutService.startOrUpdate(getContext(), pendingSyncPayload);
+                pendingSyncPayload = null;
+            }
         } else {
+            deniedInSession = true;
             ret.put("permission", "denied");
         }
         call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void openNotificationSettings(PluginCall call) {
+        try {
+            Intent intent = new Intent();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                intent.setAction(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                intent.putExtra(Settings.EXTRA_APP_PACKAGE, getContext().getPackageName());
+            } else {
+                intent.setAction(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                intent.setData(Uri.fromParts("package", getContext().getPackageName(), null));
+            }
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(intent);
+        } catch (Exception ignored) {
+        }
+        call.resolve();
     }
 
     public static void handleLaunchIntent(Intent intent) {

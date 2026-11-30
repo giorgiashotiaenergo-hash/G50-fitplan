@@ -39,7 +39,9 @@ interface LiveWorkoutNativePlugin {
   sync(payload: NativeWorkoutSyncPayload): Promise<void>;
   clear(): Promise<void>;
   consumePendingAction(): Promise<{ action?: NativeWorkoutActionType; setIndex?: number }>;
+  checkNotificationPermission(): Promise<{ permission: 'granted' | 'denied' | 'default' }>;
   requestNotificationPermission(): Promise<{ permission: 'granted' | 'denied' }>;
+  openNotificationSettings(): Promise<void>;
   addListener(
     eventName: 'workoutAction',
     listenerFunc: (event: NativeWorkoutActionEvent) => void
@@ -56,6 +58,16 @@ export function isNativeAndroidWorkoutSupported(): boolean {
   }
 }
 
+export async function checkNativeWorkoutPermission(): Promise<'granted' | 'denied' | 'default'> {
+  if (!isNativeAndroidWorkoutSupported()) return 'default';
+  try {
+    const res = await LiveWorkout.checkNotificationPermission();
+    return res?.permission || 'default';
+  } catch {
+    return 'default';
+  }
+}
+
 export async function requestNativeWorkoutPermission(): Promise<boolean> {
   if (!isNativeAndroidWorkoutSupported()) return false;
   try {
@@ -63,6 +75,15 @@ export async function requestNativeWorkoutPermission(): Promise<boolean> {
     return res?.permission === 'granted';
   } catch {
     return false;
+  }
+}
+
+export async function openNativeNotificationSettings(): Promise<void> {
+  if (!isNativeAndroidWorkoutSupported()) return;
+  try {
+    await LiveWorkout.openNotificationSettings();
+  } catch {
+    // ignore
   }
 }
 
