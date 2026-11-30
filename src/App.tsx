@@ -47,7 +47,7 @@ import {
   isNativeAndroidWorkoutSupported,
   openNativeNotificationSettings,
   openNativeSpecificSetting,
-  requestNativeWorkoutPermission,
+  requestNativeWorkoutPermissionDetailed,
   syncNativeWorkoutNotification,
 } from './utils/nativeWorkoutNotification';
 import { useDragReorder } from './hooks/useDragReorder';
@@ -1940,21 +1940,37 @@ export default function App() {
 
   const handleRequestNotifPermission = async (): Promise<NotificationPermissionState> => {
     if (isNativeAndroidWorkoutSupported()) {
-      const currentPerm = await checkNativeWorkoutPermission();
-      if (currentPerm === 'denied') {
-        await openNativeNotificationSettings();
+      const permRes = await requestNativeWorkoutPermissionDetailed();
+      if (permRes.granted) {
+        setNotificationPermission('granted');
+        setNativeNotifPermBump((n) => n + 1);
+        await refreshNativeDiagnostics();
+        return 'granted';
+      }
+      if (permRes.dialogSuppressed) {
+        const target = permRes.osGranted ? 'app_notifications' : 'app_details';
+        setNativeBlockingIssueToast({
+          key: 'app_notifications',
+          severity: 'critical',
+          title: permRes.osGranted
+            ? 'აპის შეტყობინებები გამორთულია'
+            : 'შეტყობინებები დაბლოკილია Android-ის მიერ (Restricted settings)',
+          description: permRes.osGranted
+            ? 'გახსნილ პარამეტრებში ჩართეთ «შეტყობინების დაშვება» (Allow notifications).'
+            : 'გახსნილ App Info ეკრანზე დააჭირეთ ზედა მარჯვენა ⋮ (3 წერტილი) → «შეზღუდული პარამეტრების დაშვება» (Allow restricted settings), შემდეგ ჩართეთ Notifications.',
+          settingTarget: target,
+        });
+        await openNativeSpecificSetting(target);
         const after = await checkNativeWorkoutPermission();
         setNotificationPermission(after);
+        await refreshNativeDiagnostics();
         if (after === 'granted') setNativeNotifPermBump((n) => n + 1);
         return after;
       }
-      const granted = await requestNativeWorkoutPermission();
-      const next: NotificationPermissionState = granted ? 'granted' : 'denied';
-      setNotificationPermission(next);
-      if (granted) {
-        setNativeNotifPermBump((n) => n + 1);
-      }
-      return next;
+      const after = await checkNativeWorkoutPermission();
+      setNotificationPermission(after);
+      await refreshNativeDiagnostics();
+      return after;
     }
     const res = await requestNotificationPermission();
     setNotificationPermission(res);
@@ -2289,13 +2305,17 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, [isWorkoutSessionRunning, liveWorkoutIsResting, liveWorkoutRestLeft]);
 
+  const autoPromptedNativeNotifRef = useRef(false);
+
   const refreshNativeDiagnostics = async () => {
     if (!isNativeAndroidWorkoutSupported()) return null;
     const diag = await getNativeSystemDiagnostics();
     if (diag) {
       setNativeDiagnostics(diag);
       const granted = diag.appNotificationsEnabled && diag.postNotificationsGranted;
-      setNotificationPermission(granted ? 'granted' : 'denied');
+      setNotificationPermission(
+        granted ? 'granted' : diag.canRequestRuntimePrompt ? 'default' : 'denied'
+      );
       if (diag.allCriticalReady) {
         setNativeBlockingIssueToast((prev) =>
           prev?.severity === 'critical' ? null : prev
@@ -2308,17 +2328,24 @@ export default function App() {
     return diag;
   };
 
-  // Sync permission state on mount/focus & re-sync native notification on minimize/resume
+  // Sync permission state on mount/focus & auto-trigger Android 13+ runtime prompt once on fresh install
   useEffect(() => {
     const syncPerm = () => {
       if (isNativeAndroidWorkoutSupported()) {
-        void checkNativeWorkoutPermission().then((perm) => {
+        void checkNativeWorkoutPermission().then(async (perm) => {
           setNotificationPermission(perm);
-          if (perm === 'granted' && isWorkoutSessionRunning) {
+          if (perm === 'default' && !autoPromptedNativeNotifRef.current) {
+            autoPromptedNativeNotifRef.current = true;
+            const res = await requestNativeWorkoutPermissionDetailed();
+            setNotificationPermission(res.granted ? 'granted' : 'denied');
+            if (res.granted && isWorkoutSessionRunning) {
+              setNativeNotifPermBump((n) => n + 1);
+            }
+          } else if (perm === 'granted' && isWorkoutSessionRunning) {
             setNativeNotifPermBump((n) => n + 1);
           }
+          void refreshNativeDiagnostics();
         });
-        void refreshNativeDiagnostics();
       } else {
         setNotificationPermission(getNotificationPermissionState());
       }
@@ -2701,17 +2728,22 @@ export default function App() {
       if (isNativeAndroidWorkoutSupported() && !markTriggeredInState) {
         const diag = await refreshNativeDiagnostics();
         if (diag && !diag.postNotificationsGranted) {
-          const granted = await requestNativeWorkoutPermission();
-          setNotificationPermission(granted ? 'granted' : 'denied');
-          if (!granted) {
+          const permRes = await requestNativeWorkoutPermissionDetailed();
+          setNotificationPermission(permRes.granted ? 'granted' : 'denied');
+          if (!permRes.granted) {
+            const target = permRes.osGranted ? 'app_notifications' : 'app_details';
             setNativeBlockingIssueToast({
               key: 'app_notifications',
               severity: 'critical',
-              title: 'შეტყობინებების ნებართვა გამორთულია',
-              description: 'გადაგიყვანთ აპის შეტყობინებების პარამეტრში ჩასართავად',
-              settingTarget: 'app_notifications',
+              title: permRes.osGranted
+                ? 'აპის შეტყობინებები გამორთულია'
+                : 'შეტყობინებები დაბლოკილია Android-ის მიერ (Restricted settings)',
+              description: permRes.osGranted
+                ? 'ჩართეთ «შეტყობინების დაშვება» G50 fitplan-ის პარამეტრებში'
+                : 'გახსნილ App Info ეკრანზე დააჭირეთ ზედა მარჯვენა ⋮ → «შეზღუდული პარამეტრების დაშვება» (Allow restricted settings), შემდეგ ჩართეთ Notifications',
+              settingTarget: target,
             });
-            void openNativeSpecificSetting('app_notifications');
+            void openNativeSpecificSetting(target);
             return;
           }
           await refreshNativeDiagnostics();
@@ -3626,7 +3658,13 @@ export default function App() {
               }}
               className="flex-1 min-h-[42px] px-3.5 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-sm"
             >
-              <span>პირდაპირ გადასვლა და ჩართვა →</span>
+              <span>
+                {nativeBlockingIssueToast.settingTarget === 'request_runtime'
+                  ? 'ნებართვის მოთხოვნა →'
+                  : nativeBlockingIssueToast.settingTarget === 'app_details'
+                    ? 'App Info გახსნა (⋮) →'
+                    : 'პირდაპირ გადასვლა და ჩართვა →'}
+              </span>
             </button>
             <button
               type="button"
@@ -3941,9 +3979,7 @@ export default function App() {
             onRequestNotificationPermission={handleRequestNotifPermission}
             onTriggerTestReminder={() => triggerTodayReminderNotice(false)}
             nativeDiagnostics={nativeDiagnostics}
-            onRefreshNativeDiagnostics={async () => {
-              await refreshNativeDiagnostics();
-            }}
+            onRefreshNativeDiagnostics={refreshNativeDiagnostics}
           />
         </main>
       ) : activeView === 'statistics' ? (

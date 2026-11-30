@@ -62,6 +62,7 @@ export interface NativeApkShareResult {
 }
 
 export type NativeSystemSettingTarget =
+  | 'request_runtime'
   | 'app_notifications'
   | 'live_channel'
   | 'reminder_channel'
@@ -81,6 +82,7 @@ export interface NativeDiagnosticIssue {
 export interface NativeSystemDiagnostics {
   postNotificationsGranted: boolean;
   appNotificationsEnabled: boolean;
+  canRequestRuntimePrompt?: boolean;
   liveChannelEnabled: boolean;
   liveChannelImportance: number;
   liveChannelLockscreenPublic: boolean;
@@ -112,7 +114,12 @@ interface LiveWorkoutNativePlugin {
   clear(): Promise<void>;
   consumePendingAction(): Promise<{ action?: NativeWorkoutActionType; setIndex?: number }>;
   checkNotificationPermission(): Promise<{ permission: 'granted' | 'denied' | 'default' }>;
-  requestNotificationPermission(): Promise<{ permission: 'granted' | 'denied' | 'default' }>;
+  requestNotificationPermission(): Promise<{
+    permission: 'granted' | 'denied' | 'default';
+    osGranted?: boolean;
+    systemEnabled?: boolean;
+    dialogSuppressed?: boolean;
+  }>;
   openNotificationSettings(): Promise<void>;
   addListener(
     eventName: 'workoutAction',
@@ -140,14 +147,32 @@ export async function checkNativeWorkoutPermission(): Promise<'granted' | 'denie
   }
 }
 
-export async function requestNativeWorkoutPermission(): Promise<boolean> {
-  if (!isNativeAndroidWorkoutSupported()) return false;
+export async function requestNativeWorkoutPermissionDetailed(): Promise<{
+  granted: boolean;
+  osGranted: boolean;
+  systemEnabled: boolean;
+  dialogSuppressed: boolean;
+}> {
+  if (!isNativeAndroidWorkoutSupported()) {
+    return { granted: false, osGranted: false, systemEnabled: false, dialogSuppressed: false };
+  }
   try {
     const res = await LiveWorkout.requestNotificationPermission();
-    return res?.permission === 'granted';
+    const granted = res?.permission === 'granted';
+    return {
+      granted,
+      osGranted: Boolean(res?.osGranted),
+      systemEnabled: Boolean(res?.systemEnabled),
+      dialogSuppressed: Boolean(res?.dialogSuppressed),
+    };
   } catch {
-    return false;
+    return { granted: false, osGranted: false, systemEnabled: false, dialogSuppressed: false };
   }
+}
+
+export async function requestNativeWorkoutPermission(): Promise<boolean> {
+  const res = await requestNativeWorkoutPermissionDetailed();
+  return res.granted;
 }
 
 export async function openNativeNotificationSettings(): Promise<void> {
@@ -271,6 +296,16 @@ export async function getNativeSystemDiagnostics(): Promise<NativeSystemDiagnost
 export async function openNativeSpecificSetting(target: NativeSystemSettingTarget): Promise<boolean> {
   if (!isNativeAndroidWorkoutSupported()) return false;
   try {
+    if (target === 'request_runtime') {
+      const permRes = await requestNativeWorkoutPermissionDetailed();
+      if (permRes.granted) return true;
+      if (permRes.dialogSuppressed) {
+        const fallbackTarget: NativeSystemSettingTarget = permRes.osGranted ? 'app_notifications' : 'app_details';
+        const fallbackRes = await LiveWorkout.openSpecificSetting({ target: fallbackTarget });
+        return Boolean(fallbackRes?.ok);
+      }
+      return false;
+    }
     const res = await LiveWorkout.openSpecificSetting({ target });
     return Boolean(res?.ok);
   } catch (err) {

@@ -14917,12 +14917,28 @@ async function checkNativeWorkoutPermission() {
 		return "default";
 	}
 }
-async function requestNativeWorkoutPermission() {
-	if (!isNativeAndroidWorkoutSupported()) return false;
+async function requestNativeWorkoutPermissionDetailed() {
+	if (!isNativeAndroidWorkoutSupported()) return {
+		granted: false,
+		osGranted: false,
+		systemEnabled: false,
+		dialogSuppressed: false
+	};
 	try {
-		return (await LiveWorkout.requestNotificationPermission())?.permission === "granted";
+		const res = await LiveWorkout.requestNotificationPermission();
+		return {
+			granted: res?.permission === "granted",
+			osGranted: Boolean(res?.osGranted),
+			systemEnabled: Boolean(res?.systemEnabled),
+			dialogSuppressed: Boolean(res?.dialogSuppressed)
+		};
 	} catch {
-		return false;
+		return {
+			granted: false,
+			osGranted: false,
+			systemEnabled: false,
+			dialogSuppressed: false
+		};
 	}
 }
 async function openNativeNotificationSettings() {
@@ -15028,6 +15044,16 @@ async function getNativeSystemDiagnostics() {
 async function openNativeSpecificSetting(target) {
 	if (!isNativeAndroidWorkoutSupported()) return false;
 	try {
+		if (target === "request_runtime") {
+			const permRes = await requestNativeWorkoutPermissionDetailed();
+			if (permRes.granted) return true;
+			if (permRes.dialogSuppressed) {
+				const fallbackTarget = permRes.osGranted ? "app_notifications" : "app_details";
+				const fallbackRes = await LiveWorkout.openSpecificSetting({ target: fallbackTarget });
+				return Boolean(fallbackRes?.ok);
+			}
+			return false;
+		}
 		const res = await LiveWorkout.openSpecificSetting({ target });
 		return Boolean(res?.ok);
 	} catch (err) {
@@ -23255,9 +23281,9 @@ function decodeProgramPayload(encoded) {
 		return null;
 	}
 }
-var APP_VERSION = `v${"1.7.0".replace(/^v/i, "")}`;
-var APP_BUILD_ID = "mx39tpru";
-var APP_BUILD_TIME = "2026-11-30T12:55:28.698Z";
+var APP_VERSION = `v${"1.7.1".replace(/^v/i, "")}`;
+var APP_BUILD_ID = "mx3ak12k";
+var APP_BUILD_TIME = "2026-11-30T13:15:56.396Z";
 var AUTO_RELOAD_GUARD_KEY = "g50_auto_reloaded_build_v1";
 function formatBuildDateTime(iso) {
 	if (!iso) return "—";
@@ -23308,7 +23334,7 @@ async function checkServerVersion() {
 	const normalizedServerVersion = `v${server.version}`;
 	return {
 		ok: true,
-		hasNewer: normalizedServerVersion !== APP_VERSION || server.buildId !== "mx39tpru",
+		hasNewer: normalizedServerVersion !== APP_VERSION || server.buildId !== "mx3ak12k",
 		currentVersion: APP_VERSION,
 		currentBuildId: APP_BUILD_ID,
 		currentBuiltAt: APP_BUILD_TIME,
@@ -86067,21 +86093,27 @@ var SettingsPage = ({ initialTab = "zhora", onBackToWorkout, state, days, select
 														onTriggerTestReminder && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 															type: "button",
 															onClick: async () => {
-																if (isNativeAndroid && onRefreshNativeDiagnostics) await onRefreshNativeDiagnostics();
-																if (isNativeAndroid && nativeDiagnostics?.firstBlockingIssue?.severity === "critical") {
-																	const issue = nativeDiagnostics.firstBlockingIssue;
-																	setReminderTestMsg(`გამორთულია: ${issue.title} — გადაყვანილი ხართ კონკრეტულ პარამეტრში`);
-																	openNativeSpecificSetting(issue.settingTarget);
-																	window.setTimeout(() => setReminderTestMsg(null), 5e3);
-																	return;
-																}
-																if (notificationPermission !== "granted" && onRequestNotificationPermission) {
+																const freshDiag = isNativeAndroid && onRefreshNativeDiagnostics ? await onRefreshNativeDiagnostics() : nativeDiagnostics;
+																if (isNativeAndroid && freshDiag && (!freshDiag.postNotificationsGranted || !freshDiag.appNotificationsEnabled) && onRequestNotificationPermission) {
 																	if (await onRequestNotificationPermission() !== "granted") {
-																		setReminderTestMsg("შეტყობინებების ნებართვა გამორთულია — გადაყვანილი ხართ სისტემურ პარამეტრებში");
-																		if (isNativeAndroid) openNativeSpecificSetting("app_notifications");
+																		setReminderTestMsg("თუ Notifications გადამრთველი ნაცრისფერია: გახსნილ App Info ეკრანზე → ზედა მარჯვენა ⋮ → «შეზღუდული პარამეტრების დაშვება» (Allow restricted settings)");
+																		window.setTimeout(() => setReminderTestMsg(null), 6500);
+																		return;
+																	}
+																} else if (notificationPermission !== "granted" && onRequestNotificationPermission) {
+																	if (await onRequestNotificationPermission() !== "granted") {
+																		setReminderTestMsg("შეტყობინებების ნებართვა გამორთულია");
 																		window.setTimeout(() => setReminderTestMsg(null), 4500);
 																		return;
 																	}
+																}
+																const afterDiag = isNativeAndroid && onRefreshNativeDiagnostics ? await onRefreshNativeDiagnostics() : freshDiag;
+																if (isNativeAndroid && afterDiag?.firstBlockingIssue?.severity === "critical") {
+																	const issue = afterDiag.firstBlockingIssue;
+																	setReminderTestMsg(`გამორთულია: ${issue.title} — გადაყვანილი ხართ კონკრეტულ პარამეტრში`);
+																	openNativeSpecificSetting(issue.settingTarget);
+																	window.setTimeout(() => setReminderTestMsg(null), 5500);
+																	return;
 																}
 																onTriggerTestReminder();
 																setReminderTestMsg(isNativeAndroid ? "შეხსენება და გარე ეკრანის ჩექლისტი გაიგზავნა შეტყობინებების დაფაზე ✓" : "დღევანდელი გეგმის შეხსენება გაიგზავნა ✓");
@@ -86121,21 +86153,38 @@ var SettingsPage = ({ initialTab = "zhora", onBackToWorkout, state, days, select
 															})]
 														}),
 														nativeDiagnostics.firstBlockingIssue && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-															className: "p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2",
+															className: "p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 space-y-2",
 															children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-																className: "min-w-0",
-																children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-																	className: "text-xs font-black text-rose-600 dark:text-rose-400",
-																	children: nativeDiagnostics.firstBlockingIssue.title
-																}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-																	className: "text-[11px] text-slate-600 dark:text-slate-300",
-																	children: nativeDiagnostics.firstBlockingIssue.description
+																className: "flex flex-col sm:flex-row sm:items-center justify-between gap-2",
+																children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+																	className: "min-w-0",
+																	children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+																		className: "text-xs font-black text-rose-600 dark:text-rose-400",
+																		children: nativeDiagnostics.firstBlockingIssue.title
+																	}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+																		className: "text-[11px] text-slate-600 dark:text-slate-300 mt-0.5",
+																		children: nativeDiagnostics.firstBlockingIssue.description
+																	})]
+																}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+																	type: "button",
+																	onClick: () => void openNativeSpecificSetting(nativeDiagnostics.firstBlockingIssue.settingTarget),
+																	className: "px-3 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-black shrink-0",
+																	children: nativeDiagnostics.firstBlockingIssue.settingTarget === "app_details" ? "App Info გახსნა (⋮) →" : nativeDiagnostics.firstBlockingIssue.settingTarget === "request_runtime" ? "ნებართვის მოთხოვნა →" : "პირდაპირ გადასვლა →"
 																})]
-															}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-																type: "button",
-																onClick: () => void openNativeSpecificSetting(nativeDiagnostics.firstBlockingIssue.settingTarget),
-																className: "px-3 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-black shrink-0",
-																children: "პირდაპირ გადასვლა →"
+															}), (!nativeDiagnostics.postNotificationsGranted || !nativeDiagnostics.appNotificationsEnabled) && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+																className: "p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[11px] text-slate-700 dark:text-slate-200 space-y-1",
+																children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+																	className: "font-black text-amber-700 dark:text-amber-300",
+																	children: "თუ Samsung-ზე «შეტყობინების დაშვება» ნაცრისფერია და არ ირთვება:"
+																}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+																	"1) დააჭირეთ ",
+																	/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: "App Info გახსნა" }),
+																	" → 2) ზედა მარჯვენა კუთხეში შეეხეთ ",
+																	/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: "⋮ (3 წერტილს)" }),
+																	" → 3) აირჩიეთ ",
+																	/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: "«შეზღუდული პარამეტრების დაშვება» (Allow restricted settings)" }),
+																	" და დაადასტურეთ PIN/თითის ანაბეჭდით → 4) შემდეგ შედით Notifications-ში და ჩართეთ."
+																] })]
 															})]
 														}),
 														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
@@ -86144,7 +86193,7 @@ var SettingsPage = ({ initialTab = "zhora", onBackToWorkout, state, days, select
 																{
 																	label: "1. აპის შეტყობინებები",
 																	ok: nativeDiagnostics.appNotificationsEnabled && nativeDiagnostics.postNotificationsGranted,
-																	target: "app_notifications"
+																	target: nativeDiagnostics.canRequestRuntimePrompt ? "request_runtime" : !nativeDiagnostics.postNotificationsGranted ? "app_details" : "app_notifications"
 																},
 																{
 																	label: "2. ვარჯიშის ჩექლისტის არხი",
@@ -86700,12 +86749,12 @@ var SettingsPage = ({ initialTab = "zhora", onBackToWorkout, state, days, select
 													children: APP_VERSION
 												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 													className: "font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400",
-													children: ["Build #", "mx39tpru"]
+													children: ["Build #", "mx3ak12k"]
 												})]
 											}),
 											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 												className: "text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums",
-												children: ["აწყობის დრო: ", formatBuildDateTime("2026-11-30T12:55:28.698Z")]
+												children: ["აწყობის დრო: ", formatBuildDateTime("2026-11-30T13:15:56.396Z")]
 											})
 										]
 									}), isNativeAndroid ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -92404,18 +92453,33 @@ function App() {
 	};
 	const handleRequestNotifPermission = async () => {
 		if (isNativeAndroidWorkoutSupported()) {
-			if (await checkNativeWorkoutPermission() === "denied") {
-				await openNativeNotificationSettings();
+			const permRes = await requestNativeWorkoutPermissionDetailed();
+			if (permRes.granted) {
+				setNotificationPermission("granted");
+				setNativeNotifPermBump((n) => n + 1);
+				await refreshNativeDiagnostics();
+				return "granted";
+			}
+			if (permRes.dialogSuppressed) {
+				const target = permRes.osGranted ? "app_notifications" : "app_details";
+				setNativeBlockingIssueToast({
+					key: "app_notifications",
+					severity: "critical",
+					title: permRes.osGranted ? "აპის შეტყობინებები გამორთულია" : "შეტყობინებები დაბლოკილია Android-ის მიერ (Restricted settings)",
+					description: permRes.osGranted ? "გახსნილ პარამეტრებში ჩართეთ «შეტყობინების დაშვება» (Allow notifications)." : "გახსნილ App Info ეკრანზე დააჭირეთ ზედა მარჯვენა ⋮ (3 წერტილი) → «შეზღუდული პარამეტრების დაშვება» (Allow restricted settings), შემდეგ ჩართეთ Notifications.",
+					settingTarget: target
+				});
+				await openNativeSpecificSetting(target);
 				const after = await checkNativeWorkoutPermission();
 				setNotificationPermission(after);
+				await refreshNativeDiagnostics();
 				if (after === "granted") setNativeNotifPermBump((n) => n + 1);
 				return after;
 			}
-			const granted = await requestNativeWorkoutPermission();
-			const next = granted ? "granted" : "denied";
-			setNotificationPermission(next);
-			if (granted) setNativeNotifPermBump((n) => n + 1);
-			return next;
+			const after = await checkNativeWorkoutPermission();
+			setNotificationPermission(after);
+			await refreshNativeDiagnostics();
+			return after;
 		}
 		const res = await requestNotificationPermission();
 		setNotificationPermission(res);
@@ -92654,13 +92718,14 @@ function App() {
 		liveWorkoutIsResting,
 		liveWorkoutRestLeft
 	]);
+	const autoPromptedNativeNotifRef = (0, import_react.useRef)(false);
 	const refreshNativeDiagnostics = async () => {
 		if (!isNativeAndroidWorkoutSupported()) return null;
 		const diag = await getNativeSystemDiagnostics();
 		if (diag) {
 			setNativeDiagnostics(diag);
 			const granted = diag.appNotificationsEnabled && diag.postNotificationsGranted;
-			setNotificationPermission(granted ? "granted" : "denied");
+			setNotificationPermission(granted ? "granted" : diag.canRequestRuntimePrompt ? "default" : "denied");
 			if (diag.allCriticalReady) setNativeBlockingIssueToast((prev) => prev?.severity === "critical" ? null : prev);
 			if (diag.allOptimal) setNativeBlockingIssueToast(null);
 		}
@@ -92668,13 +92733,17 @@ function App() {
 	};
 	(0, import_react.useEffect)(() => {
 		const syncPerm = () => {
-			if (isNativeAndroidWorkoutSupported()) {
-				checkNativeWorkoutPermission().then((perm) => {
-					setNotificationPermission(perm);
-					if (perm === "granted" && isWorkoutSessionRunning) setNativeNotifPermBump((n) => n + 1);
-				});
+			if (isNativeAndroidWorkoutSupported()) checkNativeWorkoutPermission().then(async (perm) => {
+				setNotificationPermission(perm);
+				if (perm === "default" && !autoPromptedNativeNotifRef.current) {
+					autoPromptedNativeNotifRef.current = true;
+					const res = await requestNativeWorkoutPermissionDetailed();
+					setNotificationPermission(res.granted ? "granted" : "denied");
+					if (res.granted && isWorkoutSessionRunning) setNativeNotifPermBump((n) => n + 1);
+				} else if (perm === "granted" && isWorkoutSessionRunning) setNativeNotifPermBump((n) => n + 1);
 				refreshNativeDiagnostics();
-			} else setNotificationPermission(getNotificationPermissionState());
+			});
+			else setNotificationPermission(getNotificationPermissionState());
 		};
 		const handleVisibility = () => {
 			if (isNativeAndroidWorkoutSupported()) {
@@ -92969,17 +93038,18 @@ function App() {
 			if (isNativeAndroidWorkoutSupported() && !markTriggeredInState) {
 				const diag = await refreshNativeDiagnostics();
 				if (diag && !diag.postNotificationsGranted) {
-					const granted = await requestNativeWorkoutPermission();
-					setNotificationPermission(granted ? "granted" : "denied");
-					if (!granted) {
+					const permRes = await requestNativeWorkoutPermissionDetailed();
+					setNotificationPermission(permRes.granted ? "granted" : "denied");
+					if (!permRes.granted) {
+						const target = permRes.osGranted ? "app_notifications" : "app_details";
 						setNativeBlockingIssueToast({
 							key: "app_notifications",
 							severity: "critical",
-							title: "შეტყობინებების ნებართვა გამორთულია",
-							description: "გადაგიყვანთ აპის შეტყობინებების პარამეტრში ჩასართავად",
-							settingTarget: "app_notifications"
+							title: permRes.osGranted ? "აპის შეტყობინებები გამორთულია" : "შეტყობინებები დაბლოკილია Android-ის მიერ (Restricted settings)",
+							description: permRes.osGranted ? "ჩართეთ «შეტყობინების დაშვება» G50 fitplan-ის პარამეტრებში" : "გახსნილ App Info ეკრანზე დააჭირეთ ზედა მარჯვენა ⋮ → «შეზღუდული პარამეტრების დაშვება» (Allow restricted settings), შემდეგ ჩართეთ Notifications",
+							settingTarget: target
 						});
-						openNativeSpecificSetting("app_notifications");
+						openNativeSpecificSetting(target);
 						return;
 					}
 					await refreshNativeDiagnostics();
@@ -93702,7 +93772,7 @@ function App() {
 							openNativeSpecificSetting(nativeBlockingIssueToast.settingTarget);
 						},
 						className: "flex-1 min-h-[42px] px-3.5 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-sm",
-						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "პირდაპირ გადასვლა და ჩართვა →" })
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: nativeBlockingIssueToast.settingTarget === "request_runtime" ? "ნებართვის მოთხოვნა →" : nativeBlockingIssueToast.settingTarget === "app_details" ? "App Info გახსნა (⋮) →" : "პირდაპირ გადასვლა და ჩართვა →" })
 					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 						type: "button",
 						onClick: () => {
@@ -94021,9 +94091,7 @@ function App() {
 					onRequestNotificationPermission: handleRequestNotifPermission,
 					onTriggerTestReminder: () => triggerTodayReminderNotice(false),
 					nativeDiagnostics,
-					onRefreshNativeDiagnostics: async () => {
-						await refreshNativeDiagnostics();
-					}
+					onRefreshNativeDiagnostics: refreshNativeDiagnostics
 				})
 			}) : activeView === "statistics" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("main", {
 				className: "relative z-10 flex-1 w-full overflow-x-hidden pb-16",

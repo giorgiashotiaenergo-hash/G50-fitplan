@@ -349,7 +349,7 @@ interface SettingsPageProps {
   onRequestNotificationPermission?: () => Promise<NotificationPermissionState>;
   onTriggerTestReminder?: () => void;
   nativeDiagnostics?: NativeSystemDiagnostics | null;
-  onRefreshNativeDiagnostics?: () => Promise<void>;
+  onRefreshNativeDiagnostics?: () => Promise<NativeSystemDiagnostics | null>;
 }
 
 const MUSCLE_GROUPS = [
@@ -3019,30 +3019,48 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                         <button
                           type="button"
                           onClick={async () => {
-                            if (isNativeAndroid && onRefreshNativeDiagnostics) {
-                              await onRefreshNativeDiagnostics();
-                            }
-                            if (isNativeAndroid && nativeDiagnostics?.firstBlockingIssue?.severity === 'critical') {
-                              const issue = nativeDiagnostics.firstBlockingIssue;
-                              setReminderTestMsg(`გამორთულია: ${issue.title} — გადაყვანილი ხართ კონკრეტულ პარამეტრში`);
-                              void openNativeSpecificSetting(issue.settingTarget);
-                              window.setTimeout(() => setReminderTestMsg(null), 5000);
-                              return;
-                            }
+                            const freshDiag = isNativeAndroid && onRefreshNativeDiagnostics
+                              ? await onRefreshNativeDiagnostics()
+                              : nativeDiagnostics;
+
                             if (
+                              isNativeAndroid &&
+                              freshDiag &&
+                              (!freshDiag.postNotificationsGranted || !freshDiag.appNotificationsEnabled) &&
+                              onRequestNotificationPermission
+                            ) {
+                              const perm = await onRequestNotificationPermission();
+                              if (perm !== 'granted') {
+                                setReminderTestMsg(
+                                  'თუ Notifications გადამრთველი ნაცრისფერია: გახსნილ App Info ეკრანზე → ზედა მარჯვენა ⋮ → «შეზღუდული პარამეტრების დაშვება» (Allow restricted settings)'
+                                );
+                                window.setTimeout(() => setReminderTestMsg(null), 6500);
+                                return;
+                              }
+                            } else if (
                               notificationPermission !== 'granted' &&
                               onRequestNotificationPermission
                             ) {
                               const perm = await onRequestNotificationPermission();
                               if (perm !== 'granted') {
-                                setReminderTestMsg('შეტყობინებების ნებართვა გამორთულია — გადაყვანილი ხართ სისტემურ პარამეტრებში');
-                                if (isNativeAndroid) {
-                                  void openNativeSpecificSetting('app_notifications');
-                                }
+                                setReminderTestMsg('შეტყობინებების ნებართვა გამორთულია');
                                 window.setTimeout(() => setReminderTestMsg(null), 4500);
                                 return;
                               }
                             }
+
+                            const afterDiag = isNativeAndroid && onRefreshNativeDiagnostics
+                              ? await onRefreshNativeDiagnostics()
+                              : freshDiag;
+
+                            if (isNativeAndroid && afterDiag?.firstBlockingIssue?.severity === 'critical') {
+                              const issue = afterDiag.firstBlockingIssue;
+                              setReminderTestMsg(`გამორთულია: ${issue.title} — გადაყვანილი ხართ კონკრეტულ პარამეტრში`);
+                              void openNativeSpecificSetting(issue.settingTarget);
+                              window.setTimeout(() => setReminderTestMsg(null), 5500);
+                              return;
+                            }
+
                             onTriggerTestReminder();
                             setReminderTestMsg(
                               isNativeAndroid
@@ -3095,26 +3113,42 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                         </div>
 
                         {nativeDiagnostics.firstBlockingIssue && (
-                          <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                            <div className="min-w-0">
-                              <div className="text-xs font-black text-rose-600 dark:text-rose-400">
-                                {nativeDiagnostics.firstBlockingIssue.title}
+                          <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 space-y-2">
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="text-xs font-black text-rose-600 dark:text-rose-400">
+                                  {nativeDiagnostics.firstBlockingIssue.title}
+                                </div>
+                                <div className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
+                                  {nativeDiagnostics.firstBlockingIssue.description}
+                                </div>
                               </div>
-                              <div className="text-[11px] text-slate-600 dark:text-slate-300">
-                                {nativeDiagnostics.firstBlockingIssue.description}
-                              </div>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void openNativeSpecificSetting(
+                                    nativeDiagnostics.firstBlockingIssue!.settingTarget
+                                  )
+                                }
+                                className="px-3 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-black shrink-0"
+                              >
+                                {nativeDiagnostics.firstBlockingIssue.settingTarget === 'app_details'
+                                  ? 'App Info გახსნა (⋮) →'
+                                  : nativeDiagnostics.firstBlockingIssue.settingTarget === 'request_runtime'
+                                    ? 'ნებართვის მოთხოვნა →'
+                                    : 'პირდაპირ გადასვლა →'}
+                              </button>
                             </div>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                void openNativeSpecificSetting(
-                                  nativeDiagnostics.firstBlockingIssue!.settingTarget
-                                )
-                              }
-                              className="px-3 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-black shrink-0"
-                            >
-                              პირდაპირ გადასვლა →
-                            </button>
+                            {(!nativeDiagnostics.postNotificationsGranted || !nativeDiagnostics.appNotificationsEnabled) && (
+                              <div className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[11px] text-slate-700 dark:text-slate-200 space-y-1">
+                                <div className="font-black text-amber-700 dark:text-amber-300">
+                                  თუ Samsung-ზე «შეტყობინების დაშვება» ნაცრისფერია და არ ირთვება:
+                                </div>
+                                <div>
+                                  1) დააჭირეთ <strong>App Info გახსნა</strong> → 2) ზედა მარჯვენა კუთხეში შეეხეთ <strong>⋮ (3 წერტილს)</strong> → 3) აირჩიეთ <strong>«შეზღუდული პარამეტრების დაშვება» (Allow restricted settings)</strong> და დაადასტურეთ PIN/თითის ანაბეჭდით → 4) შემდეგ შედით Notifications-ში და ჩართეთ.
+                                </div>
+                              </div>
+                            )}
                           </div>
                         )}
 
@@ -3123,7 +3157,11 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                             {
                               label: '1. აპის შეტყობინებები',
                               ok: nativeDiagnostics.appNotificationsEnabled && nativeDiagnostics.postNotificationsGranted,
-                              target: 'app_notifications' as const,
+                              target: nativeDiagnostics.canRequestRuntimePrompt
+                                ? ('request_runtime' as const)
+                                : !nativeDiagnostics.postNotificationsGranted
+                                  ? ('app_details' as const)
+                                  : ('app_notifications' as const),
                             },
                             {
                               label: '2. ვარჯიშის ჩექლისტის არხი',

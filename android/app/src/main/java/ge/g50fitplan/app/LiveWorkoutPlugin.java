@@ -10,6 +10,7 @@ import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.net.Uri;
@@ -19,6 +20,7 @@ import android.os.PowerManager;
 import android.provider.MediaStore;
 import android.provider.Settings;
 
+import androidx.core.app.ActivityCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
@@ -49,12 +51,15 @@ import com.getcapacitor.annotation.PermissionCallback;
     }
 )
 public class LiveWorkoutPlugin extends Plugin {
+    private static final String PREFS_NAME = "g50_live_workout_prefs";
+    private static final String PREF_NOTIF_PROMPTED = "g50_notif_prompted_once";
     private static LiveWorkoutPlugin activeInstance;
     private static String pendingAction = null;
     private static int pendingSetIndex = -1;
     private static String pendingSyncPayload = null;
     private static boolean deniedInSession = false;
     private static boolean isRequestingPermission = false;
+    private long permRequestStartedAt = 0L;
 
     @Override
     public void load() {
@@ -85,10 +90,14 @@ public class LiveWorkoutPlugin extends Plugin {
         }
         String payloadStr = data.toString();
 
-        if (!NotificationManagerCompat.from(getContext()).areNotificationsEnabled()) {
+        boolean hasOsPerm = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
+            || ContextCompat.checkSelfPermission(getContext(), Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+        if (!hasOsPerm || !NotificationManagerCompat.from(getContext()).areNotificationsEnabled()) {
             pendingSyncPayload = payloadStr;
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !deniedInSession && !isRequestingPermission) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasOsPerm && !deniedInSession && !isRequestingPermission) {
                 isRequestingPermission = true;
+                permRequestStartedAt = System.currentTimeMillis();
+                markNotifPromptedOnce(getContext());
                 requestPermissionForAlias("notifications", call, "notificationsSyncPermCallback");
                 return;
             }
@@ -432,6 +441,37 @@ public class LiveWorkoutPlugin extends Plugin {
         call.resolve(ret);
     }
 
+    private void markNotifPromptedOnce(Context ctx) {
+        try {
+            SharedPreferences prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            prefs.edit().putBoolean(PREF_NOTIF_PROMPTED, true).apply();
+        } catch (Exception ignored) {
+        }
+    }
+
+    private boolean wasNotifPromptedOnce(Context ctx) {
+        try {
+            SharedPreferences prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            return prefs.getBoolean(PREF_NOTIF_PROMPTED, false);
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private boolean canShowNotificationRuntimeDialog(Context ctx) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false;
+        boolean osGranted = ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS)
+            == PackageManager.PERMISSION_GRANTED;
+        if (osGranted) return false;
+        PermissionState capState = getPermissionState("notifications");
+        boolean shouldShowRationale = getActivity() != null
+            && ActivityCompat.shouldShowRequestPermissionRationale(getActivity(), Manifest.permission.POST_NOTIFICATIONS);
+        return !wasNotifPromptedOnce(ctx)
+            || shouldShowRationale
+            || capState == PermissionState.PROMPT
+            || capState == PermissionState.PROMPT_WITH_RATIONALE;
+    }
+
     @PluginMethod
     public void checkNotificationPermission(PluginCall call) {
         Context ctx = getContext();
@@ -444,14 +484,13 @@ public class LiveWorkoutPlugin extends Plugin {
         }
         boolean osGranted = ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS)
             == PackageManager.PERMISSION_GRANTED;
-        PermissionState capState = getPermissionState("notifications");
-        if ((osGranted || capState == PermissionState.GRANTED) && systemEnabled) {
+        if (osGranted && systemEnabled) {
             deniedInSession = false;
             ret.put("permission", "granted");
-        } else if (capState == PermissionState.DENIED || !systemEnabled || deniedInSession) {
-            ret.put("permission", "denied");
-        } else {
+        } else if (!osGranted && !deniedInSession && canShowNotificationRuntimeDialog(ctx)) {
             ret.put("permission", "default");
+        } else {
+            ret.put("permission", "denied");
         }
         call.resolve(ret);
     }
@@ -464,24 +503,45 @@ public class LiveWorkoutPlugin extends Plugin {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             JSObject ret = new JSObject();
             ret.put("permission", systemEnabled ? "granted" : "denied");
+            ret.put("osGranted", true);
+            ret.put("systemEnabled", systemEnabled);
+            ret.put("dialogSuppressed", !systemEnabled);
             call.resolve(ret);
             return;
         }
         boolean osGranted = ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS)
             == PackageManager.PERMISSION_GRANTED;
-        if ((osGranted || getPermissionState("notifications") == PermissionState.GRANTED) && systemEnabled) {
+        if (osGranted && systemEnabled) {
             JSObject ret = new JSObject();
             ret.put("permission", "granted");
+            ret.put("osGranted", true);
+            ret.put("systemEnabled", true);
+            ret.put("dialogSuppressed", false);
+            call.resolve(ret);
+            return;
+        }
+        if (osGranted) {
+            // Runtime permission already granted, but master notifications switch was turned off in Settings
+            JSObject ret = new JSObject();
+            ret.put("permission", "denied");
+            ret.put("osGranted", true);
+            ret.put("systemEnabled", false);
+            ret.put("dialogSuppressed", true);
             call.resolve(ret);
             return;
         }
         if (isRequestingPermission) {
             JSObject ret = new JSObject();
-            ret.put("permission", systemEnabled ? "granted" : "default");
+            ret.put("permission", "default");
+            ret.put("osGranted", false);
+            ret.put("systemEnabled", systemEnabled);
+            ret.put("dialogSuppressed", false);
             call.resolve(ret);
             return;
         }
         isRequestingPermission = true;
+        permRequestStartedAt = System.currentTimeMillis();
+        markNotifPromptedOnce(ctx);
         requestPermissionForAlias("notifications", call, "notificationsPermCallback");
     }
 
@@ -489,12 +549,20 @@ public class LiveWorkoutPlugin extends Plugin {
     private void notificationsPermCallback(PluginCall call) {
         Context ctx = getContext();
         isRequestingPermission = false;
+        long elapsed = permRequestStartedAt > 0 ? (System.currentTimeMillis() - permRequestStartedAt) : 1000L;
+        permRequestStartedAt = 0L;
+
         boolean osGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
             || ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
-        boolean enabled = (osGranted || getPermissionState("notifications") == PermissionState.GRANTED)
-            && NotificationManagerCompat.from(ctx).areNotificationsEnabled();
+        boolean systemEnabled = NotificationManagerCompat.from(ctx).areNotificationsEnabled();
+        boolean enabled = osGranted && systemEnabled;
+        boolean dialogSuppressed = !osGranted && elapsed < 350L;
 
         JSObject ret = new JSObject();
+        ret.put("osGranted", osGranted);
+        ret.put("systemEnabled", systemEnabled);
+        ret.put("dialogSuppressed", dialogSuppressed);
+
         if (enabled) {
             deniedInSession = false;
             ret.put("permission", "granted");
@@ -598,14 +666,34 @@ public class LiveWorkoutPlugin extends Plugin {
         JSObject firstCritical = null;
         JSObject firstAny = null;
 
+        boolean canRequestRuntimePrompt = canShowNotificationRuntimeDialog(ctx);
         if (!postNotificationsGranted || !appNotificationsEnabled) {
-            JSObject issue = buildDiagnosticIssue(
-                "app_notifications",
-                "critical",
-                "აპის შეტყობინებები გამორთულია",
-                "ჩართეთ შეტყობინებების უფლება G50 fitplan-ისთვის სისტემურ პარამეტრებში",
-                "app_notifications"
-            );
+            JSObject issue;
+            if (!postNotificationsGranted && canRequestRuntimePrompt) {
+                issue = buildDiagnosticIssue(
+                    "app_notifications",
+                    "critical",
+                    "საჭიროა შეტყობინებების ნებართვის დადასტურება",
+                    "დააჭირეთ ღილაკს და ეკრანზე გამოსულ ფანჯარაში აირჩიეთ Allow (დაშვება)",
+                    "request_runtime"
+                );
+            } else if (!postNotificationsGranted) {
+                issue = buildDiagnosticIssue(
+                    "app_notifications",
+                    "critical",
+                    "შეტყობინებები დაბლოკილია Android-ის მიერ (Restricted settings)",
+                    "თუ Notifications გადამრთველი ნაცრისფერია: გახსენით App Info → ზედა მარჯვენა ⋮ → «შეზღუდული პარამეტრების დაშვება» (Allow restricted settings) და შემდეგ ჩართეთ Notifications",
+                    "app_details"
+                );
+            } else {
+                issue = buildDiagnosticIssue(
+                    "app_notifications",
+                    "critical",
+                    "აპის შეტყობინებები გამორთულია",
+                    "ჩართეთ შეტყობინებების უფლება G50 fitplan-ისთვის სისტემურ პარამეტრებში",
+                    "app_notifications"
+                );
+            }
             issues.put(issue);
             if (firstCritical == null) firstCritical = issue;
             if (firstAny == null) firstAny = issue;
@@ -697,6 +785,7 @@ public class LiveWorkoutPlugin extends Plugin {
         JSObject ret = new JSObject();
         ret.put("postNotificationsGranted", postNotificationsGranted);
         ret.put("appNotificationsEnabled", appNotificationsEnabled);
+        ret.put("canRequestRuntimePrompt", canRequestRuntimePrompt);
         ret.put("liveChannelEnabled", liveChannelEnabled);
         ret.put("liveChannelImportance", liveChannelImportance);
         ret.put("liveChannelLockscreenPublic", liveChannelLockscreenPublic);
