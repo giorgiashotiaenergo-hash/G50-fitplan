@@ -763,3 +763,113 @@ export async function downloadDriveZipAsFile(
   return new File([blob], resolvedName, { type: 'application/zip' });
 }
 
+export async function findOrCreateDriveApkFolder(accessToken: string): Promise<string> {
+  const folderName = 'FitPlan GE - APK ფაილები';
+  const query = encodeURIComponent(
+    `mimeType = 'application/vnd.google-apps.folder' and name = '${folderName}' and trashed = false`
+  );
+  const searchRes = await fetch(
+    `https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name)&pageSize=5`,
+    {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }
+  );
+  if (searchRes.ok) {
+    const data = await searchRes.json();
+    if (Array.isArray(data.files) && data.files.length > 0) {
+      return data.files[0].id as string;
+    }
+  } else if (searchRes.status === 401) {
+    cachedToken = null;
+    throw new Error('სესიას ვადა გაუვიდა — თავიდან გაიარეთ Google-ით ავტორიზაცია.');
+  }
+
+  const created = await createDriveFolder(folderName, accessToken);
+  return created.id;
+}
+
+export async function uploadApkFileToDrive(
+  apkFile: File,
+  accessToken: string,
+  onProgress?: (percent: number) => void
+): Promise<DriveSplitZipFile> {
+  const folderId = await findOrCreateDriveApkFolder(accessToken);
+  const mimeType = 'application/vnd.android.package-archive';
+
+  const metadata = {
+    name: apkFile.name || 'G50-fitplan.apk',
+    mimeType,
+    parents: [folderId],
+    appProperties: {
+      fitplanType: 'android_apk',
+    },
+  };
+
+  const initRes = await fetch(
+    'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,size,modifiedTime,webViewLink,webContentLink,shared',
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json; charset=UTF-8',
+        'X-Upload-Content-Type': mimeType,
+        'X-Upload-Content-Length': String(apkFile.size),
+      },
+      body: JSON.stringify(metadata),
+    }
+  );
+
+  if (!initRes.ok) {
+    if (initRes.status === 401) cachedToken = null;
+    const errBody = await initRes.json().catch(() => ({}));
+    throw new Error(
+      errBody?.error?.message || `Google Drive APK ატვირთვის ინიციალიზაცია ვერ მოხერხდა (${initRes.status})`
+    );
+  }
+
+  const uploadUrl = initRes.headers.get('Location');
+  if (!uploadUrl) {
+    throw new Error('Google Drive ატვირთვის მისამართი ვერ მოიძებნა.');
+  }
+
+  const uploaded = await new Promise<any>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', uploadUrl, true);
+    xhr.setRequestHeader('Content-Type', mimeType);
+
+    xhr.upload.onprogress = (evt) => {
+      if (evt.lengthComputable && evt.total > 0) {
+        onProgress?.(Math.min(99, Math.round((evt.loaded / evt.total) * 100)));
+      }
+    };
+
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try {
+          onProgress?.(100);
+          resolve(JSON.parse(xhr.responseText));
+        } catch {
+          reject(new Error('Google Drive პასუხის წაკითხვა ვერ მოხერხდა.'));
+        }
+      } else {
+        if (xhr.status === 401) cachedToken = null;
+        reject(new Error(`Google Drive APK ატვირთვა ვერ მოხერხდა (${xhr.status})`));
+      }
+    };
+
+    xhr.onerror = () => reject(new Error('ქსელური შეცდომა Google Drive-ზე APK ატვირთვისას.'));
+    xhr.send(apkFile);
+  });
+
+  return {
+    id: uploaded.id,
+    name: uploaded.name || apkFile.name,
+    sizeBytes: uploaded.size ? Number(uploaded.size) : apkFile.size,
+    modifiedTime: uploaded.modifiedTime,
+    webViewLink: uploaded.webViewLink,
+    webContentLink: uploaded.webContentLink,
+    shared: Boolean(uploaded.shared),
+  };
+}
+
+

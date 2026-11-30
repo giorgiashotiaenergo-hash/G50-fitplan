@@ -1988,13 +1988,8 @@ export default function App() {
     setLiveWorkoutCelebrationOpen(false);
     setIsActiveWorkoutOpen(!openInContextualBar);
 
-    if (isNativeAndroidWorkoutSupported()) {
-      void requestNativeWorkoutPermission().then((granted) => {
-        if (granted) {
-          setNativeNotifPermBump((n) => n + 1);
-        }
-      });
-    } else if (
+    if (
+      !isNativeAndroidWorkoutSupported() &&
       reminderSettings.liveWorkoutNotification !== false &&
       notificationPermission === 'default'
     ) {
@@ -2412,6 +2407,12 @@ export default function App() {
           liveWorkoutExercise.suggestedWeights,
           liveWorkoutExercise.defaultReps
         ),
+      }).then((res) => {
+        if (res.enabled) {
+          setNotificationPermission((prev) => (prev === 'granted' ? prev : 'granted'));
+        } else if (res.reason === 'permission_denied') {
+          setNotificationPermission('denied');
+        }
       });
       return;
     }
@@ -2551,18 +2552,34 @@ export default function App() {
         case 'open_app':
           liveSwHandlersRef.current.openContextual();
           break;
+        case 'start_today':
+          liveSwHandlersRef.current.openToday('start_today');
+          break;
+        case 'open_today':
+          liveSwHandlersRef.current.openToday('open_today');
+          break;
         default:
           break;
       }
     };
 
     const removeNativeListener = addNativeWorkoutActionListener(handleNativeEvent);
-    void consumeNativePendingWorkoutAction().then((pending) => {
-      if (pending) handleNativeEvent(pending);
-    });
+    const flushNativeActions = () => {
+      void consumeNativePendingWorkoutAction().then((pending) => {
+        if (pending) handleNativeEvent(pending);
+      });
+    };
+    flushNativeActions();
+    const onNativeResumeVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        flushNativeActions();
+      }
+    };
+    document.addEventListener('visibilitychange', onNativeResumeVisibility);
 
     if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
       return () => {
+        document.removeEventListener('visibilitychange', onNativeResumeVisibility);
         removeNativeListener();
       };
     }
@@ -2608,6 +2625,7 @@ export default function App() {
     };
     navigator.serviceWorker.addEventListener('message', onMessage);
     return () => {
+      document.removeEventListener('visibilitychange', onNativeResumeVisibility);
       removeNativeListener();
       navigator.serviceWorker.removeEventListener('message', onMessage);
     };
@@ -2630,28 +2648,41 @@ export default function App() {
     });
     sound.playTick();
 
-    void showSystemNotification({
-      title: todayReminderSummary.title,
-      body: todayReminderSummary.body,
-      tag: 'g50-daily-reminder',
-      actions:
-        !todayReminderSummary.isRestDay && todayWorkoutDay.exercises.length > 0
-          ? [
-              { action: 'start_today', title: '▶ ვარჯიშის დაწყება' },
-              { action: 'open_today', title: '📅 გეგმის ნახვა' },
-            ]
-          : [{ action: 'open_today', title: '📅 დღის ნახვა' }],
-      data: { dayId: todayDayId },
-    });
+    const sendReminderNotif = async () => {
+      if (isNativeAndroidWorkoutSupported() && !markTriggeredInState) {
+        const currentPerm = await checkNativeWorkoutPermission();
+        if (currentPerm !== 'granted') {
+          const granted = await requestNativeWorkoutPermission();
+          setNotificationPermission(granted ? 'granted' : 'denied');
+          if (!granted) return;
+        }
+      }
 
-    if (
-      !markTriggeredInState &&
-      isNativeAndroidWorkoutSupported() &&
-      !todayReminderSummary.isRestDay &&
-      todayWorkoutDay.exercises.length > 0
-    ) {
-      launchWorkoutSessionForDay(todayDayId, true);
-    }
+      await showSystemNotification({
+        title: todayReminderSummary.title,
+        body: todayReminderSummary.body,
+        tag: 'g50-daily-reminder',
+        actions:
+          !todayReminderSummary.isRestDay && todayWorkoutDay.exercises.length > 0
+            ? [
+                { action: 'start_today', title: '▶ ვარჯიშის დაწყება' },
+                { action: 'open_today', title: '📅 გეგმის ნახვა' },
+              ]
+            : [{ action: 'open_today', title: '📅 დღის ნახვა' }],
+        data: { dayId: todayDayId },
+      });
+
+      if (
+        !markTriggeredInState &&
+        isNativeAndroidWorkoutSupported() &&
+        !todayReminderSummary.isRestDay &&
+        todayWorkoutDay.exercises.length > 0
+      ) {
+        launchWorkoutSessionForDay(todayDayId, true);
+      }
+    };
+
+    void sendReminderNotif();
 
     if (markTriggeredInState) {
       setState((prev) => ({
@@ -3483,7 +3514,7 @@ export default function App() {
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
         onOpenStatisticsPage={openStatistics}
-        onOpenSettingsPage={() => openSettings('zhora')}
+        onOpenSettingsPage={() => openSettings('reminders')}
         onOpenPrograms={() => setIsProgramsOpen(true)}
         onOpenShare={() => handleOpenShareForProgram(currentProgram.id)}
         onStartActiveWorkout={handleStartWorkoutSession}

@@ -13,9 +13,11 @@ import {
   Cloud,
   Copy,
   Download,
+  Database,
   Droplet,
   Dumbbell,
   Edit3,
+  ExternalLink,
   Eye,
   Folder,
   Footprints,
@@ -35,7 +37,9 @@ import {
   RotateCcw,
   Save,
   Scaling,
+  Search,
   Share2,
+  ShieldCheck,
   SlidersHorizontal,
   Smartphone,
   Sparkles,
@@ -49,7 +53,12 @@ import {
   Volume2,
   VolumeX,
   Waves,
+  X,
 } from 'lucide-react';
+import {
+  isNativeAndroidWorkoutSupported,
+  openNativeNotificationSettings,
+} from '../utils/nativeWorkoutNotification';
 import {
   AppState,
   DailyHabits,
@@ -114,7 +123,131 @@ import {
   verifyAssistantUnlockPassword,
 } from '../utils/assistantAccess';
 
-export type SettingsTabId = 'zhora' | 'workouts' | 'profile' | 'reminders' | 'appearance';
+export type SettingsTabId = 'reminders' | 'workouts' | 'appearance' | 'zhora' | 'profile' | 'data';
+
+interface SettingsSearchItem {
+  id: string;
+  tab: SettingsTabId;
+  tabLabel: string;
+  sectionId: string;
+  title: string;
+  keywords: string;
+}
+
+const SETTINGS_SEARCH_INDEX: SettingsSearchItem[] = [
+  {
+    id: 'notif_live',
+    tab: 'reminders',
+    tabLabel: 'შეხსენება & ეკრანი',
+    sectionId: 'sec-reminders-main',
+    title: 'გარე ეკრანის ჩექლისტი & სისტემური შეტყობინებები',
+    keywords: 'შეტყობინება notification გარე ეკრანი lock screen ჩამოსაშლელი ნებართვა ჩექლისტი ტესტი დაფა',
+  },
+  {
+    id: 'reminder_time',
+    tab: 'reminders',
+    tabLabel: 'შეხსენება & ეკრანი',
+    sectionId: 'sec-reminders-main',
+    title: 'დღის შეხსენების დრო & კვირის დღეები',
+    keywords: 'დრო საათი შეხსენება დღეები დასვენება სპლიტი',
+  },
+  {
+    id: 'programs',
+    tab: 'workouts',
+    tabLabel: 'ვარჯიშები & გეგმა',
+    sectionId: 'sec-workouts-program',
+    title: 'აქტიური პროგრამა (სპლიტი) & კვირის განულება',
+    keywords: 'პროგრამა სპლიტი შეცვლა წაშლა შექმნა კვირა განულება',
+  },
+  {
+    id: 'days_editor',
+    tab: 'workouts',
+    tabLabel: 'ვარჯიშები & გეგმა',
+    sectionId: 'sec-workouts-days',
+    title: 'დღეების, ვარჯიშების, სეტებისა და წონების რედაქტორი',
+    keywords: 'ვარჯიში დღე სეტი გამეორება წონა კილოგრამი გადატანა კოპირება fitpass',
+  },
+  {
+    id: 'wallpaper',
+    tab: 'appearance',
+    tabLabel: 'დიზაინი & ფონი',
+    sectionId: 'sec-appearance-bg',
+    title: 'აპის უკანა ფონის სურათი & დაბნელება',
+    keywords: 'ფონი სურათი ფოტო ატვირთვა scrim კონტრასტი',
+  },
+  {
+    id: 'system_front',
+    tab: 'appearance',
+    tabLabel: 'დიზაინი & ფონი',
+    sectionId: 'sec-appearance-system',
+    title: 'მუქი რეჟიმი, ხმა, დასვენების ტაიმერი & ფრონტის ბლოკები',
+    keywords: 'მუქი ნათელი dark light ხმა ეფექტები ტაიმერი დასვენება ფრონტი დღეების ზოლი ჩვევები',
+  },
+  {
+    id: 'themes_fonts',
+    tab: 'appearance',
+    tabLabel: 'დიზაინი & ფონი',
+    sectionId: 'sec-appearance-theme',
+    title: 'ფერადი თემები, მენიუს სტილი & შრიფტი',
+    keywords: 'ფერი თემა მენიუ შრიფტი ფონტი calibri დიზაინი',
+  },
+  {
+    id: 'zhora_main',
+    tab: 'zhora',
+    tabLabel: 'ასისტენტი & სლოგანები',
+    sectionId: 'sec-zhora-main',
+    title: 'ასისტენტი (ჟორა), ჩართვა/გამორთვა, ზომა, ჩარჩო & ფერები',
+    keywords: 'ჟორა ასისტენტი ზომა ჩარჩო ფორმა ფერი ფოტო ატვირთვა პაროლი გათიშვა',
+  },
+  {
+    id: 'zhora_moves',
+    tab: 'zhora',
+    tabLabel: 'ასისტენტი & სლოგანები',
+    sectionId: 'sec-zhora-moves',
+    title: 'ასისტენტის მოძრაობები & ჰანტელით ვარჯიში',
+    keywords: 'მოძრაობა მილოცვა ტაში ჰანტელი ცეკვა',
+  },
+  {
+    id: 'slogans',
+    tab: 'zhora',
+    tabLabel: 'ასისტენტი & სლოგანები',
+    sectionId: 'sec-zhora-slogans',
+    title: 'გამახნევებელი სლოგანები & მეგობრებთან სინქრონიზაცია',
+    keywords: 'სლოგანი ტექსტი მოტივაცია cloud google',
+  },
+  {
+    id: 'profile_bio',
+    tab: 'profile',
+    tabLabel: 'პროფილი & ჩვევები',
+    sectionId: 'sec-profile-bio',
+    title: 'პროფილი, სიმაღლე, წონა, BMI & კალორიები',
+    keywords: 'პროფილი წონა სიმაღლე ასაკი bmi კალორია მიზანი',
+  },
+  {
+    id: 'daily_habits',
+    tab: 'profile',
+    tabLabel: 'პროფილი & ჩვევები',
+    sectionId: 'sec-profile-habits',
+    title: 'წყალი, ნაბიჯები, ძილი & სუფთა კვება',
+    keywords: 'წყალი ნაბიჯები ძილი გახურება კვება ჩვევა',
+  },
+  {
+    id: 'data_tools',
+    tab: 'data',
+    tabLabel: 'მონაცემები & აპი',
+    sectionId: 'sec-data-tools',
+    title: 'სარეზერვო ასლი (JSON), Google Drive, გაზიარება & ისტორია',
+    keywords: 'json ექსპორტი backup სარეზერვო drive გაზიარება კვირის ისტორია',
+  },
+  {
+    id: 'app_version',
+    tab: 'data',
+    tabLabel: 'მონაცემები & აპი',
+    sectionId: 'sec-data-version',
+    title: 'აპლიკაციის ვერსია, სტატუსი & სისტემური შეტყობინებები',
+    keywords: 'ვერსია apk android ბილდი განახლება სტატუსი',
+  },
+];
 
 interface SettingsPageProps {
   initialTab?: SettingsTabId;
@@ -320,6 +453,29 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   const activeReminders: WorkoutReminderSettings = reminderSettings || DEFAULT_REMINDER_SETTINGS;
   const [reminderTestMsg, setReminderTestMsg] = useState<string | null>(null);
 
+  const isNativeAndroid = useMemo(() => isNativeAndroidWorkoutSupported(), []);
+  const [searchQuery, setSearchQuery] = useState('');
+  const searchResults = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return [];
+    const tokens = q.split(/\s+/).filter(Boolean);
+    return SETTINGS_SEARCH_INDEX.filter((item) => {
+      const haystack = `${item.title} ${item.tabLabel} ${item.keywords}`.toLowerCase();
+      return tokens.every((t) => haystack.includes(t));
+    });
+  }, [searchQuery]);
+
+  const navigateToSettingSection = (tab: SettingsTabId, sectionId: string) => {
+    setActiveTab(tab);
+    setSearchQuery('');
+    window.setTimeout(() => {
+      const el = document.getElementById(sectionId);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }, 60);
+  };
+
   // App Version & Live Refresh verification state
   const [versionCheck, setVersionCheck] = useState<VersionCheckResult | null>(null);
   const [lastCheckedAt, setLastCheckedAt] = useState<string | null>(null);
@@ -327,6 +483,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   const [isForcingRefresh, setIsForcingRefresh] = useState(false);
 
   const handleCheckVersion = async () => {
+    if (isNativeAndroid) return;
     setIsCheckingVersion(true);
     const res = await checkServerVersion();
     setVersionCheck(res);
@@ -341,13 +498,16 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   };
 
   const handleForceRefreshApp = async () => {
+    if (isNativeAndroid) return;
     setIsForcingRefresh(true);
     await forceUpdateAndReload(true);
   };
 
   useEffect(() => {
-    void handleCheckVersion();
-  }, []);
+    if (!isNativeAndroid) {
+      void handleCheckVersion();
+    }
+  }, [isNativeAndroid]);
 
   // Tab 1: Zhora & Slogans state
   const coachEnabled = state.coachEnabled === true;
@@ -579,11 +739,12 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   };
 
   const tabs: { id: SettingsTabId; label: string; icon: React.ReactNode }[] = [
-    { id: 'zhora', label: 'ჟორა & სლოგანები', icon: <Bot className="w-4 h-4 shrink-0" /> },
-    { id: 'workouts', label: 'ვარჯიშები & დღეები', icon: <Dumbbell className="w-4 h-4 shrink-0" /> },
+    { id: 'reminders', label: 'შეხსენება & ეკრანი', icon: <Bell className="w-4 h-4 shrink-0" /> },
+    { id: 'workouts', label: 'ვარჯიშები & გეგმა', icon: <Dumbbell className="w-4 h-4 shrink-0" /> },
+    { id: 'appearance', label: 'დიზაინი & ფონი', icon: <Palette className="w-4 h-4 shrink-0" /> },
+    { id: 'zhora', label: 'ასისტენტი & სლოგანები', icon: <Bot className="w-4 h-4 shrink-0" /> },
     { id: 'profile', label: 'პროფილი & ჩვევები', icon: <UserIcon className="w-4 h-4 shrink-0" /> },
-    { id: 'reminders', label: 'შეხსენებები', icon: <Bell className="w-4 h-4 shrink-0" /> },
-    { id: 'appearance', label: 'დიზაინი & სისტემა', icon: <Palette className="w-4 h-4 shrink-0" /> },
+    { id: 'data', label: 'მონაცემები & აპი', icon: <Database className="w-4 h-4 shrink-0" /> },
   ];
 
   const isBuiltInProgram = WORKOUT_PROGRAMS.some((p) => p.id === currentProgram.id);
@@ -656,6 +817,57 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         </button>
       </div>
 
+      {/* Instant Settings Search Bar */}
+      <div className="space-y-2">
+        <div className="relative">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="პარამეტრების სწრაფი ძებნა (მაგ: შეტყობინება, ფონი, ჟორა, წონა, სპლიტი)..."
+            aria-label="პარამეტრების ძებნა"
+            className="w-full min-h-[44px] pl-10 pr-10 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs sm:text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-500/40"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              aria-label="ძებნის გასუფთავება"
+              className="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white flex items-center justify-center absolute right-2 top-1/2 -translate-y-1/2"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+
+        {searchQuery.trim() && (
+          <div className="rounded-xl border border-orange-500/30 bg-white dark:bg-slate-900 p-2 shadow-sm space-y-1">
+            {searchResults.length === 0 ? (
+              <p className="text-xs text-slate-500 dark:text-slate-400 px-2.5 py-2">
+                „{searchQuery}“ — შესაბამისი პარამეტრი ვერ მოიძებნა.
+              </p>
+            ) : (
+              searchResults.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => navigateToSettingSection(item.tab, item.sectionId)}
+                  className="w-full text-left px-3 py-2 rounded-lg hover:bg-orange-500/10 flex items-center justify-between gap-2 transition-colors"
+                >
+                  <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                    {item.title}
+                  </span>
+                  <span className="text-[11px] font-bold text-orange-600 dark:text-orange-400 shrink-0">
+                    {item.tabLabel} →
+                  </span>
+                </button>
+              ))
+            )}
+          </div>
+        )}
+      </div>
+
       {/* Responsive Shell: Left Rail (Desktop) / Compact Horizontal Tabs (Mobile) */}
       <div className="flex flex-col lg:flex-row gap-3.5 lg:gap-4 items-start">
         <aside className="w-full lg:w-60 shrink-0">
@@ -690,7 +902,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           {activeTab === 'zhora' && (
             <div className="space-y-3.5">
               {/* Bust Assistant toggle, size scaling, frame shape, ring & background palettes */}
-              <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 sm:p-5 space-y-4">
+              <section id="sec-zhora-main" className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 sm:p-5 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <div>
                     <h2 className="text-sm sm:text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
@@ -1453,7 +1665,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               </section>
 
               {/* Set Difficulty Movements & Idle Dumbbell Workout */}
-              <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 space-y-4">
+              <section id="sec-zhora-moves" className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <h2 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
@@ -1566,7 +1778,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               </section>
 
               {/* Slogans & Friend Cloud Sync */}
-              <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 space-y-4">
+              <section id="sec-zhora-slogans" className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <h2 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
@@ -1742,7 +1954,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               )}
 
               {/* Active Program Manager */}
-              <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 space-y-4">
+              <section id="sec-workouts-program" className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <h2 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
@@ -1840,7 +2052,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
               {/* Day-by-Day & Exercise Inline Editor */}
               {activeEditDay && (
-                <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 space-y-5">
+                <section id="sec-workouts-days" className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 space-y-5">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>
                       <h2 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
@@ -2233,6 +2445,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             <div className="space-y-5">
               {/* Biometrics & Profile Editor */}
               <form
+                id="sec-profile-bio"
                 onSubmit={handleSubmitProfile}
                 className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 space-y-5"
               >
@@ -2477,7 +2690,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               </form>
 
               {/* Today's Daily Habits Editor */}
-              <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 space-y-4">
+              <section id="sec-profile-habits" className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 space-y-4">
                 <div>
                   <h2 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
                     <Droplet className="w-4 h-4 text-sky-500" />
@@ -2680,7 +2893,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           {/* ===================== TAB 4: REMINDERS & LIVE NOTIFICATIONS ===================== */}
           {activeTab === 'reminders' && (
             <div className="space-y-5">
-              <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 space-y-5">
+              <section id="sec-reminders-main" className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 space-y-5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <h2 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
@@ -2688,7 +2901,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                       <span>დღის შეხსენება & სისტემური შეტყობინებები</span>
                     </h2>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                      არჩეულ კვირის დღეებში ეკრანზე გამოჩნდება იმ დღის ვარჯიშის გეგმა ან დასვენების დღის შეტყობინება
+                      {isNativeAndroid
+                        ? 'ვარჯიშის დაწყებისას გარე ეკრანზე და ჩამოსაშლელ შეტყობინებების დაფაზე გამოდის ინტერაქტიული ჩექლისტი'
+                        : 'არჩეულ კვირის დღეებში ეკრანზე გამოჩნდება იმ დღის ვარჯიშის გეგმა ან დასვენების დღის შეტყობინება'}
                     </p>
                   </div>
 
@@ -2779,7 +2994,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                                   ? 'სისტემური შეტყობინებები ჩაირთო ✓'
                                   : 'გთხოვთ აპის პარამეტრებში ჩართოთ შეტყობინებები'
                               );
-                              window.setTimeout(() => setReminderTestMsg(null), 3500);
+                              window.setTimeout(() => setReminderTestMsg(null), 4000);
                             }}
                             className="min-h-[44px] px-3.5 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold flex items-center gap-1.5"
                           >
@@ -2795,10 +3010,25 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                       {onTriggerTestReminder && (
                         <button
                           type="button"
-                          onClick={() => {
+                          onClick={async () => {
+                            if (
+                              notificationPermission !== 'granted' &&
+                              onRequestNotificationPermission
+                            ) {
+                              const perm = await onRequestNotificationPermission();
+                              if (perm !== 'granted') {
+                                setReminderTestMsg('შეტყობინებების ნებართვა დაბლოკილია — ჩართეთ სისტემურ პარამეტრებში');
+                                window.setTimeout(() => setReminderTestMsg(null), 4000);
+                                return;
+                              }
+                            }
                             onTriggerTestReminder();
-                            setReminderTestMsg('დღევანდელი გეგმის შეხსენება გაიგზავნა ✓');
-                            window.setTimeout(() => setReminderTestMsg(null), 3500);
+                            setReminderTestMsg(
+                              isNativeAndroid
+                                ? 'შეხსენება და გარე ეკრანის ჩექლისტი გაიგზავნა შეტყობინებების დაფაზე ✓'
+                                : 'დღევანდელი გეგმის შეხსენება გაიგზავნა ✓'
+                            );
+                            window.setTimeout(() => setReminderTestMsg(null), 4000);
                           }}
                           className="min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-orange-500/60 text-slate-800 dark:text-slate-100 text-xs font-bold flex items-center gap-1.5"
                         >
@@ -2806,10 +3036,31 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                           <span>შეხსენების ტესტი</span>
                         </button>
                       )}
+
+                      {isNativeAndroid && (
+                        <button
+                          type="button"
+                          onClick={() => void openNativeNotificationSettings()}
+                          className="min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-orange-500/60 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5 text-orange-500" />
+                          <span>სისტემური პარამეტრები</span>
+                        </button>
+                      )}
                     </div>
 
+                    {isNativeAndroid && (
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                        თუ გარე ეკრანზე (Lock Screen) შეტყობინება დამალულია, სისტემურ პარამეტრებში გააქტიურეთ შეტყობინებები და „Lock screen → Show content“.
+                      </p>
+                    )}
+
                     {reminderTestMsg && (
-                      <p className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                      <p className={`text-[11px] font-bold ${
+                        reminderTestMsg.includes('დაბლოკილია')
+                          ? 'text-rose-500'
+                          : 'text-emerald-600 dark:text-emerald-400'
+                      }`}>
                         {reminderTestMsg}
                       </p>
                     )}
@@ -2975,11 +3226,11 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             </div>
           )}
 
-          {/* ===================== TAB 5: APPEARANCE & SYSTEM ===================== */}
+          {/* ===================== TAB 5: APPEARANCE ===================== */}
           {activeTab === 'appearance' && (
             <div className="space-y-5">
               {/* Custom App Background Wallpaper & Contrast Scrim */}
-              <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 space-y-4">
+              <section id="sec-appearance-bg" className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <h2 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
@@ -3059,7 +3310,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               </section>
 
               {/* General & Front Screen Visibility */}
-              <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 space-y-5">
+              <section id="sec-appearance-system" className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 space-y-5">
                 <h2 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
                   <Eye className="w-4 h-4 text-orange-500" />
                   <span>სისტემა, ხმა & ფრონტის ხედი</span>
@@ -3157,7 +3408,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               </section>
 
               {/* Color Themes, Menu Style & Fonts */}
-              <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 space-y-5">
+              <section id="sec-appearance-theme" className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 space-y-5">
                 <div className="flex items-center justify-between">
                   <h2 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
                     <Palette className="w-4 h-4 text-orange-500" />
@@ -3258,22 +3509,30 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   })}
                 </div>
               </section>
+            </div>
+          )}
 
+          {/* ===================== TAB 6: DATA, BACKUP & ANDROID APP ===================== */}
+          {activeTab === 'data' && (
+            <div className="space-y-5">
               {/* Files, Backup & Tools */}
-              <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 space-y-3">
-                <h2 className="text-base font-black text-slate-900 dark:text-white">
-                  ფაილები, გაზიარება და სარეზერვო ასლი
+              <section id="sec-data-tools" className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 space-y-3">
+                <h2 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+                  <Database className="w-4 h-4 text-orange-500" />
+                  <span>ფაილები, გაზიარება და სარეზერვო ასლი</span>
                 </h2>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                  <button
-                    type="button"
-                    onClick={onOpenLocalSync}
-                    className="min-h-[48px] px-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 hover:border-orange-500/50 text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2.5"
-                  >
-                    <Folder className="w-4 h-4 text-orange-500 shrink-0" />
-                    <span>ვიდეოების ფოლდერი (Sync)</span>
-                  </button>
+                  {!isNativeAndroid && (
+                    <button
+                      type="button"
+                      onClick={onOpenLocalSync}
+                      className="min-h-[48px] px-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 hover:border-orange-500/50 text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2.5"
+                    >
+                      <Folder className="w-4 h-4 text-orange-500 shrink-0" />
+                      <span>ვიდეოების ფოლდერი (Sync)</span>
+                    </button>
+                  )}
 
                   <button
                     type="button"
@@ -3308,60 +3567,81 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                     className="min-h-[48px] px-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 hover:border-orange-500/50 text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2.5"
                   >
                     <Download className="w-4 h-4 text-sky-500 shrink-0" />
-                    <span>JSON მონაცემების ექსპორტი</span>
+                    <span>{isNativeAndroid ? 'სარეზერვო ასლი (JSON გაზიარება)' : 'JSON მონაცემების ექსპორტი'}</span>
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={onOpenInstall}
-                    className="min-h-[48px] px-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 hover:border-orange-500/50 text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2.5"
-                  >
-                    <Smartphone className="w-4 h-4 text-orange-500 shrink-0" />
-                    <span>ეკრანზე დაყენება (PWA)</span>
-                  </button>
+                  {!isNativeAndroid && (
+                    <button
+                      type="button"
+                      onClick={onOpenInstall}
+                      className="min-h-[48px] px-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 hover:border-orange-500/50 text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2.5"
+                    >
+                      <Smartphone className="w-4 h-4 text-orange-500 shrink-0" />
+                      <span>ეკრანზე დაყენება (PWA)</span>
+                    </button>
+                  )}
                 </div>
               </section>
 
-              {/* App Version, Automatic Update & Verification Refresh Card (Bottom of System Tab) */}
-              <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 space-y-4">
+              {/* App Version & Android Native System Card */}
+              <section id="sec-data-version" className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <h2 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-                      <RefreshCw className="w-4 h-4 text-orange-500" />
-                      <span>ვერსია და ავტო-განახლება</span>
+                      {isNativeAndroid ? (
+                        <ShieldCheck className="w-4 h-4 text-emerald-500" />
+                      ) : (
+                        <RefreshCw className="w-4 h-4 text-orange-500" />
+                      )}
+                      <span>{isNativeAndroid ? 'Android APK ვერსია და სისტემა' : 'ვერსია და ავტო-განახლება'}</span>
                     </h2>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                      ყოველი განახლების შემდეგ აპი ავტომატურად ამოწმებს სერვერს და რეფრეშდება; აქვე შეგიძლიათ რეალურად გადაამოწმოთ ვერსია
+                      {isNativeAndroid
+                        ? 'დაინსტალირებულია ავტონომიური Android აპლიკაცია — მონაცემები და ვარჯიშები მუშაობს ინტერნეტის გარეშეც'
+                        : 'ყოველი განახლების შემდეგ აპი ავტომატურად ამოწმებს სერვერს და რეფრეშდება; აქვე შეგიძლიათ რეალურად გადაამოწმოთ ვერსია'}
                     </p>
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0 flex-wrap">
-                    <button
-                      type="button"
-                      disabled={isCheckingVersion || isForcingRefresh}
-                      onClick={handleCheckVersion}
-                      className="min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950/60 hover:border-orange-500/60 text-slate-800 dark:text-slate-100 text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
-                    >
-                      <RefreshCw className={`w-3.5 h-3.5 text-orange-500 ${isCheckingVersion ? 'animate-spin' : ''}`} />
-                      <span>{isCheckingVersion ? 'მოწმდება...' : 'ვერსიის შემოწმება'}</span>
-                    </button>
+                    {isNativeAndroid ? (
+                      <button
+                        type="button"
+                        onClick={() => void openNativeNotificationSettings()}
+                        className="min-h-[44px] px-4 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm"
+                      >
+                        <Bell className="w-3.5 h-3.5" />
+                        <span>შეტყობინებების სისტემური პარამეტრები</span>
+                      </button>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          disabled={isCheckingVersion || isForcingRefresh}
+                          onClick={handleCheckVersion}
+                          className="min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950/60 hover:border-orange-500/60 text-slate-800 dark:text-slate-100 text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
+                        >
+                          <RefreshCw className={`w-3.5 h-3.5 text-orange-500 ${isCheckingVersion ? 'animate-spin' : ''}`} />
+                          <span>{isCheckingVersion ? 'მოწმდება...' : 'ვერსიის შემოწმება'}</span>
+                        </button>
 
-                    <button
-                      type="button"
-                      disabled={isForcingRefresh}
-                      onClick={handleForceRefreshApp}
-                      className="min-h-[44px] px-4 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm disabled:opacity-60"
-                    >
-                      <RotateCcw className={`w-3.5 h-3.5 ${isForcingRefresh ? 'animate-spin' : ''}`} />
-                      <span>{isForcingRefresh ? 'ახლდება...' : 'სრული რეფრეში'}</span>
-                    </button>
+                        <button
+                          type="button"
+                          disabled={isForcingRefresh}
+                          onClick={handleForceRefreshApp}
+                          className="min-h-[44px] px-4 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm disabled:opacity-60"
+                        >
+                          <RotateCcw className={`w-3.5 h-3.5 ${isForcingRefresh ? 'animate-spin' : ''}`} />
+                          <span>{isForcingRefresh ? 'ახლდება...' : 'სრული რეფრეში'}</span>
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 p-3.5 space-y-1">
                     <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                      ეკრანზე გაშვებული ვერსია
+                      {isNativeAndroid ? 'Android APK ვერსია' : 'ეკრანზე გაშვებული ვერსია'}
                     </div>
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="font-mono text-lg font-black tabular-nums text-slate-900 dark:text-white">
@@ -3376,48 +3656,72 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 p-3.5 space-y-1">
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                      სერვერის სტატუსი {lastCheckedAt ? `(${lastCheckedAt})` : ''}
+                  {isNativeAndroid ? (
+                    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 p-3.5 space-y-1">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        შეტყობინებების სტატუსი
+                      </div>
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span
+                          className={`text-sm font-black ${
+                            notificationPermission === 'granted'
+                              ? 'text-emerald-600 dark:text-emerald-400'
+                              : 'text-amber-600 dark:text-amber-400'
+                          }`}
+                        >
+                          {notificationPermission === 'granted'
+                            ? 'აქტიურია ✓ (გარე ეკრანი + დაფა)'
+                            : 'საჭიროა ნებართვის ჩართვა'}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                        პაკეტი: ge.g50fitplan.app
+                      </div>
                     </div>
-                    {!versionCheck ? (
-                      <div className="text-xs font-bold text-slate-600 dark:text-slate-300 pt-1">
-                        სერვერთან შედარება მიმდინარეობს...
+                  ) : (
+                    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 p-3.5 space-y-1">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        სერვერის სტატუსი {lastCheckedAt ? `(${lastCheckedAt})` : ''}
                       </div>
-                    ) : !versionCheck.ok ? (
-                      <div className="text-xs font-bold text-amber-600 dark:text-amber-400 pt-1">
-                        {versionCheck.error || 'სერვერთან კავშირი ვერ შედგა'}
-                      </div>
-                    ) : versionCheck.hasNewer ? (
-                      <>
-                        <div className="flex items-baseline justify-between gap-2">
-                          <span className="font-mono text-lg font-black tabular-nums text-amber-600 dark:text-amber-400">
-                            {versionCheck.serverVersion}
-                          </span>
-                          <span className="font-mono text-[11px] tabular-nums text-amber-600 dark:text-amber-400">
-                            Build #{versionCheck.serverBuildId}
-                          </span>
+                      {!versionCheck ? (
+                        <div className="text-xs font-bold text-slate-600 dark:text-slate-300 pt-1">
+                          სერვერთან შედარება მიმდინარეობს...
                         </div>
-                        <div className="text-xs font-bold text-amber-600 dark:text-amber-400">
-                          ნაპოვნია ახალი განახლება — დააჭირეთ „სრული რეფრეშს“
+                      ) : !versionCheck.ok ? (
+                        <div className="text-xs font-bold text-amber-600 dark:text-amber-400 pt-1">
+                          {versionCheck.error || 'სერვერთან კავშირი ვერ შედგა'}
                         </div>
-                      </>
-                    ) : (
-                      <>
-                        <div className="flex items-baseline justify-between gap-2">
-                          <span className="font-mono text-lg font-black tabular-nums text-emerald-600 dark:text-emerald-400">
-                            {versionCheck.serverVersion} ✓
-                          </span>
-                          <span className="font-mono text-[11px] tabular-nums text-emerald-600 dark:text-emerald-400">
-                            Build #{versionCheck.serverBuildId}
-                          </span>
-                        </div>
-                        <div className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                          დადასტურებულია: გაშვებულია უახლესი ვერსია
-                        </div>
-                      </>
-                    )}
-                  </div>
+                      ) : versionCheck.hasNewer ? (
+                        <>
+                          <div className="flex items-baseline justify-between gap-2">
+                            <span className="font-mono text-lg font-black tabular-nums text-amber-600 dark:text-amber-400">
+                              {versionCheck.serverVersion}
+                            </span>
+                            <span className="font-mono text-[11px] tabular-nums text-amber-600 dark:text-amber-400">
+                              Build #{versionCheck.serverBuildId}
+                            </span>
+                          </div>
+                          <div className="text-xs font-bold text-amber-600 dark:text-amber-400">
+                            ნაპოვნია ახალი განახლება — დააჭირეთ „სრული რეფრეშს“
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <div className="flex items-baseline justify-between gap-2">
+                            <span className="font-mono text-lg font-black tabular-nums text-emerald-600 dark:text-emerald-400">
+                              {versionCheck.serverVersion} ✓
+                            </span>
+                            <span className="font-mono text-[11px] tabular-nums text-emerald-600 dark:text-emerald-400">
+                              Build #{versionCheck.serverBuildId}
+                            </span>
+                          </div>
+                          <div className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                            დადასტურებულია: გაშვებულია უახლესი ვერსია
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
                 </div>
               </section>
             </div>
@@ -3425,7 +3729,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         </div>
       </div>
 
-      {/* Bottom Settings Version & Live Refresh Strip (Always at the bottom) */}
+      {/* Bottom Settings Version Strip */}
       <footer className="pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="space-y-0.5">
           <div className="flex items-center gap-2 flex-wrap">
@@ -3438,7 +3742,11 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             <span className="font-mono text-[11px] tabular-nums text-slate-400">
               (#{APP_BUILD_ID})
             </span>
-            {versionCheck?.ok && (
+            {isNativeAndroid ? (
+              <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                · Android APK ✓
+              </span>
+            ) : versionCheck?.ok ? (
               <span
                 className={`text-[11px] font-bold ${
                   versionCheck.hasNewer
@@ -3450,34 +3758,47 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   ? `· ახალი ვერსია: ${versionCheck.serverVersion}`
                   : '· ბოლო ვერსიაა ✓'}
               </span>
-            )}
+            ) : null}
           </div>
           <p className="text-[11px] text-slate-400">
             აწყობის დრო: {formatBuildDateTime(APP_BUILD_TIME)}
-            {lastCheckedAt ? ` · შემოწმდა: ${lastCheckedAt}` : ''}
+            {!isNativeAndroid && lastCheckedAt ? ` · შემოწმდა: ${lastCheckedAt}` : ''}
           </p>
         </div>
 
         <div className="flex items-center gap-2 shrink-0 flex-wrap">
-          <button
-            type="button"
-            disabled={isCheckingVersion || isForcingRefresh}
-            onClick={handleCheckVersion}
-            className="min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-orange-500/60 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 text-orange-500 ${isCheckingVersion ? 'animate-spin' : ''}`} />
-            <span>{isCheckingVersion ? 'მოწმდება...' : 'შემოწმება'}</span>
-          </button>
+          {isNativeAndroid ? (
+            <button
+              type="button"
+              onClick={() => void openNativeNotificationSettings()}
+              className="min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-orange-500/60 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5"
+            >
+              <Bell className="w-3.5 h-3.5 text-orange-500" />
+              <span>შეტყობინებების პარამეტრები</span>
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                disabled={isCheckingVersion || isForcingRefresh}
+                onClick={handleCheckVersion}
+                className="min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-orange-500/60 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 text-orange-500 ${isCheckingVersion ? 'animate-spin' : ''}`} />
+                <span>{isCheckingVersion ? 'მოწმდება...' : 'შემოწმება'}</span>
+              </button>
 
-          <button
-            type="button"
-            disabled={isForcingRefresh}
-            onClick={handleForceRefreshApp}
-            className="min-h-[44px] px-4 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm disabled:opacity-60"
-          >
-            <RotateCcw className={`w-3.5 h-3.5 ${isForcingRefresh ? 'animate-spin' : ''}`} />
-            <span>{isForcingRefresh ? 'ახლდება...' : 'რეფრეში'}</span>
-          </button>
+              <button
+                type="button"
+                disabled={isForcingRefresh}
+                onClick={handleForceRefreshApp}
+                className="min-h-[44px] px-4 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm disabled:opacity-60"
+              >
+                <RotateCcw className={`w-3.5 h-3.5 ${isForcingRefresh ? 'animate-spin' : ''}`} />
+                <span>{isForcingRefresh ? 'ახლდება...' : 'რეფრეში'}</span>
+              </button>
+            </>
+          )}
         </div>
       </footer>
     </div>

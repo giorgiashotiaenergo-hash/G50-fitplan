@@ -1,4 +1,8 @@
 import { ExerciseProgress, ExerciseSet, WorkoutDay } from '../types/workout';
+import {
+  isNativeAndroidWorkoutSupported,
+  showNativeReminderNotification,
+} from './nativeWorkoutNotification';
 
 export type NotificationPermissionState = NotificationPermission | 'unsupported';
 
@@ -129,6 +133,15 @@ export interface SystemNotificationPayload {
 export async function showSystemNotification(
   payload: SystemNotificationPayload
 ): Promise<boolean> {
+  if (isNativeAndroidWorkoutSupported()) {
+    const hasWorkout = Boolean(payload.actions?.some((a) => a.action === 'start_today'));
+    return showNativeReminderNotification({
+      title: payload.title,
+      body: payload.body,
+      hasWorkout,
+    });
+  }
+
   const perm = getNotificationPermissionState();
   if (perm !== 'granted') return false;
 

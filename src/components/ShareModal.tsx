@@ -23,11 +23,13 @@ import {
   RefreshCw,
   ExternalLink,
   Link2,
+  Smartphone,
+  ShieldCheck,
 } from 'lucide-react';
 import { User } from 'firebase/auth';
 import { WorkoutDay, WorkoutProgram } from '../types/workout';
 import { encodeProgramPayload } from '../utils/shareEncoder';
-import { forceUpdateAndReload } from '../utils/appVersion';
+import { APP_VERSION, forceUpdateAndReload } from '../utils/appVersion';
 import { WheelSelect, WheelOption } from './WheelSelect';
 import { isValidGmailOrEmail, normalizeGmail } from '../utils/firebaseFolders';
 import {
@@ -56,8 +58,16 @@ import {
   revokeDriveFolderPermission,
   shareDriveFolderWithGmail,
   signInWithGoogleDrive,
+  uploadApkFileToDrive,
   uploadZipSplitToDrive,
 } from '../utils/driveStorage';
+import {
+  NativeApkInfo,
+  getNativeApkInfo,
+  isNativeAndroidWorkoutSupported,
+  shareNativeApk,
+  shareNativeText,
+} from '../utils/nativeWorkoutNotification';
 
 interface ShareModalProps {
   isOpen: boolean;
@@ -78,7 +88,7 @@ interface ShareModalProps {
   onSignIn?: () => Promise<void>;
 }
 
-export type ShareTab = 'link' | 'gmail' | 'zip';
+export type ShareTab = 'link' | 'gmail' | 'zip' | 'apk';
 
 export const ShareModal: React.FC<ShareModalProps> = ({
   isOpen,
@@ -108,6 +118,17 @@ export const ShareModal: React.FC<ShareModalProps> = ({
   const [copiedCustom, setCopiedCustom] = useState(false);
   const [copiedMain, setCopiedMain] = useState(false);
   const [copiedDriveLink, setCopiedDriveLink] = useState(false);
+
+  // APK share state
+  const isNativeAndroid = isNativeAndroidWorkoutSupported();
+  const [apkInfo, setApkInfo] = useState<NativeApkInfo | null>(null);
+  const [isSharingApk, setIsSharingApk] = useState(false);
+  const [apkStatus, setApkStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [selectedLocalApkFile, setSelectedLocalApkFile] = useState<File | null>(null);
+  const [apkUploadProgress, setApkUploadProgress] = useState<number | null>(null);
+  const [uploadedDriveApk, setUploadedDriveApk] = useState<DriveSplitZipFile | null>(null);
+  const [copiedApkLink, setCopiedApkLink] = useState(false);
+  const apkInputRef = useRef<HTMLInputElement | null>(null);
 
   // ZIP state
   const [zipBusyMode, setZipBusyMode] = useState<'export' | 'import' | 'drive_upload' | 'drive_import' | null>(null);
@@ -146,7 +167,12 @@ export const ShareModal: React.FC<ShareModalProps> = ({
       setConfirmDeleteId(null);
       setZipStatus(null);
       setZipProgress(null);
+      setApkStatus(null);
+      setApkUploadProgress(null);
       setConfirmRevokePermId(null);
+      if (isNativeAndroid) {
+        void getNativeApkInfo().then((info) => setApkInfo(info));
+      }
       const token = getCachedDriveToken();
       setDriveToken(token);
       if (token) {
@@ -157,7 +183,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
           .finally(() => setIsLoadingDriveList(false));
       }
     }
-  }, [isOpen, initialProgramId, initialTab, activeProgramId, programs]);
+  }, [isOpen, initialProgramId, initialTab, activeProgramId, programs, isNativeAndroid]);
 
   const selectedProgram = useMemo(() => {
     return (
@@ -253,11 +279,24 @@ export const ShareModal: React.FC<ShareModalProps> = ({
   };
 
   const handleNativeShare = async () => {
+    const shareMsg = `ჩემი სავარჯიშო სპლიტი: ${splitTitle} (${activeTrainingDaysCount} დღე, ${totalExercisesCount} ვარჯიში). გახსენი და დაამატე შენს გეგმებში!`;
+    if (isNativeAndroidWorkoutSupported()) {
+      const ok = await shareNativeText({
+        title: `G50 fitplan - ${splitTitle}`,
+        subject: `G50 fitplan - ${splitTitle}`,
+        text: `${shareMsg}\n${customProgramUrl}`,
+      });
+      if (!ok) {
+        copyToClipboard(customProgramUrl, 'custom');
+      }
+      return;
+    }
+
     if (navigator.share) {
       try {
         await navigator.share({
           title: `G50 fitplan - ${splitTitle}`,
-          text: `ჩემი სავარჯიშო სპლიტი: ${splitTitle} (${activeTrainingDaysCount} დღე, ${totalExercisesCount} ვარჯიში). გახსენი და დაამატე შენს გეგმებში!`,
+          text: shareMsg,
           url: customProgramUrl,
         });
       } catch {
@@ -627,6 +666,97 @@ export const ShareModal: React.FC<ShareModalProps> = ({
     }
   };
 
+  const handleShareInstalledApk = async () => {
+    if (isSharingApk) return;
+    setIsSharingApk(true);
+    setApkStatus(null);
+    try {
+      const res = await shareNativeApk(`G50 fitplan ${APP_VERSION} — APK გაზიარება`);
+      if (res.ok) {
+        setApkStatus({
+          type: 'success',
+          text: `${res.fileName || `G50-fitplan-${APP_VERSION}.apk`} გაზიარებისთვის მზადაა ✓`,
+        });
+      } else {
+        setApkStatus({
+          type: 'error',
+          text: res.error ? `APK ფაილის გაზიარება ვერ მოხერხდა (${res.error})` : 'APK ფაილის გაზიარება ვერ მოხერხდა.',
+        });
+      }
+    } finally {
+      setIsSharingApk(false);
+    }
+  };
+
+  const handleLocalApkSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (apkInputRef.current) {
+      apkInputRef.current.value = '';
+    }
+    if (!file) return;
+    setSelectedLocalApkFile(file);
+    setUploadedDriveApk(null);
+    setApkStatus(null);
+  };
+
+  const handleShareLocalApkViaBrowser = async () => {
+    if (!selectedLocalApkFile) return;
+    setApkStatus(null);
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      try {
+        const shareData: ShareData = {
+          title: `G50 fitplan (${selectedLocalApkFile.name})`,
+          text: 'G50 fitplan Android აპლიკაცია (.apk)',
+          files: [selectedLocalApkFile],
+        };
+        if (!navigator.canShare || navigator.canShare({ files: [selectedLocalApkFile] })) {
+          await navigator.share(shareData);
+          setApkStatus({
+            type: 'success',
+            text: `${selectedLocalApkFile.name} გაზიარდა ✓`,
+          });
+          return;
+        }
+      } catch (err: any) {
+        if (err?.name === 'AbortError') return;
+      }
+    }
+    setApkStatus({
+      type: 'error',
+      text: 'ეს ბრაუზერი პირდაპირ ფაილის გაგზავნას არ უჭერს მხარს — გამოიყენეთ Google Drive-ზე ატვირთვა და ბმულით გაზიარება.',
+    });
+  };
+
+  const handleUploadLocalApkToDrive = async () => {
+    if (!selectedLocalApkFile || isSharingApk) return;
+    const token = driveToken || getCachedDriveToken() || (await handleConnectDrive());
+    if (!token) return;
+
+    setIsSharingApk(true);
+    setApkStatus(null);
+    setApkUploadProgress(5);
+    try {
+      const uploaded = await uploadApkFileToDrive(selectedLocalApkFile, token, (pct) => {
+        setApkUploadProgress(pct);
+      });
+      await makeDriveFileAnyoneReadable(uploaded.id, token).catch(() => {});
+      setUploadedDriveApk(uploaded);
+      setApkStatus({
+        type: 'success',
+        text: `APK აიტვირთა Google Drive-ზე და საჯარო ბმული გახსნილია ✓`,
+      });
+    } catch (err: any) {
+      setApkStatus({
+        type: 'error',
+        text: err?.message || 'Google Drive-ზე APK ატვირთვა ვერ მოხერხდა.',
+      });
+      if (!getCachedDriveToken()) setDriveToken(null);
+    } finally {
+      setIsSharingApk(false);
+      setApkUploadProgress(null);
+    }
+  };
+
   const shareText = encodeURIComponent(
     `ჩემი სავარჯიშო სპლიტი (${splitTitle} — ${activeTrainingDaysCount} დღე) ვიდეოებითურთ:`
   );
@@ -651,57 +781,59 @@ export const ShareModal: React.FC<ShareModalProps> = ({
           </div>
           <div className="min-w-0">
             <h3 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white flex items-center gap-1.5">
-              <span>სპლიტის გაზიარება</span>
+              <span>{activeTab === 'apk' ? 'APK ფაილის გაზიარება' : 'სპლიტისა და აპის გაზიარება'}</span>
               <Sparkles className="w-4 h-4 text-orange-500 shrink-0" />
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              აირჩიეთ სასურველი ინდივიდუალური სპლიტი და გაუზიარეთ ბმულით ან Gmail-ით
+              გაუზიარეთ სპლიტი ბმულით, ZIP-ით, Gmail-ით ან გააზიარეთ Android APK ფაილი
             </p>
           </div>
         </div>
 
         {/* Individual Split Selector (WheelSelect) */}
-        <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 space-y-2.5 mb-4">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-              <Layers className="w-3.5 h-3.5 text-orange-500" />
-              <span>ასარჩევი სპლიტი</span>
-            </span>
-            {selectedProgram?.id === activeProgramId && (
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                აქტიური სპლიტი
+        {activeTab !== 'apk' && (
+          <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 space-y-2.5 mb-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                <Layers className="w-3.5 h-3.5 text-orange-500" />
+                <span>ასარჩევი სპლიტი</span>
               </span>
-            )}
-          </div>
-
-          <WheelSelect
-            value={selectedProgram?.id || ''}
-            options={wheelProgramOptions}
-            onChange={(val) => setSelectedProgramId(val)}
-            modalTitle="აირჩიეთ გასაზიარებელი სპლიტი"
-            triggerLabel={splitTitle}
-            triggerClassName="w-full justify-between px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-900 dark:text-white hover:border-orange-500/50 transition-colors text-left"
-          />
-
-          <div className="flex items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-300 px-0.5">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="px-2 py-0.5 rounded bg-orange-500/15 text-orange-600 dark:text-orange-400 font-bold">
-                {selectedProgram?.badge || 'სპლიტი'}
-              </span>
-              <span>{activeTrainingDaysCount} სავარჯიშო დღე</span>
-              <span>·</span>
-              <span>{totalExercisesCount} ვარჯიში</span>
+              {selectedProgram?.id === activeProgramId && (
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                  აქტიური სპლიტი
+                </span>
+              )}
             </div>
-            <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+
+            <WheelSelect
+              value={selectedProgram?.id || ''}
+              options={wheelProgramOptions}
+              onChange={(val) => setSelectedProgramId(val)}
+              modalTitle="აირჩიეთ გასაზიარებელი სპლიტი"
+              triggerLabel={splitTitle}
+              triggerClassName="w-full justify-between px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-900 dark:text-white hover:border-orange-500/50 transition-colors text-left"
+            />
+
+            <div className="flex items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-300 px-0.5">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="px-2 py-0.5 rounded bg-orange-500/15 text-orange-600 dark:text-orange-400 font-bold">
+                  {selectedProgram?.badge || 'სპლიტი'}
+                </span>
+                <span>{activeTrainingDaysCount} სავარჯიშო დღე</span>
+                <span>·</span>
+                <span>{totalExercisesCount} ვარჯიში</span>
+              </div>
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Share Mode Tabs */}
-        <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 mb-4">
+        <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 mb-4">
           <button
             type="button"
             onClick={() => setActiveTab('link')}
-            className={`py-2 px-2 rounded-lg text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+            className={`py-2 px-1.5 rounded-lg text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 transition-all ${
               activeTab === 'link'
                 ? 'bg-white dark:bg-slate-900 text-orange-600 dark:text-orange-400 shadow-sm'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -713,19 +845,31 @@ export const ShareModal: React.FC<ShareModalProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('zip')}
-            className={`py-2 px-2 rounded-lg text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+            className={`py-2 px-1.5 rounded-lg text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 transition-all ${
               activeTab === 'zip'
                 ? 'bg-white dark:bg-slate-900 text-orange-600 dark:text-orange-400 shadow-sm'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
             <FileArchive className="w-3.5 h-3.5 shrink-0" />
-            <span>ZIP ფაილი</span>
+            <span>ZIP</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('apk')}
+            className={`py-2 px-1.5 rounded-lg text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 transition-all ${
+              activeTab === 'apk'
+                ? 'bg-white dark:bg-slate-900 text-emerald-600 dark:text-emerald-400 shadow-sm'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <Smartphone className="w-3.5 h-3.5 shrink-0" />
+            <span>APK</span>
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('gmail')}
-            className={`py-2 px-2 rounded-lg text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1.5 transition-all relative ${
+            className={`py-2 px-1.5 rounded-lg text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 transition-all relative ${
               activeTab === 'gmail'
                 ? 'bg-white dark:bg-slate-900 text-orange-600 dark:text-orange-400 shadow-sm'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -820,7 +964,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
               </div>
             </div>
 
-            {typeof navigator !== 'undefined' && 'share' in navigator && (
+            {(isNativeAndroid || (typeof navigator !== 'undefined' && 'share' in navigator)) && (
               <button
                 type="button"
                 onClick={handleNativeShare}
@@ -1285,6 +1429,226 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                 }`}
               >
                 {zipStatus.text}
+              </div>
+            )}
+          </div>
+        ) : activeTab === 'apk' ? (
+          <div className="space-y-4">
+            {/* Installed Android APK Direct Share */}
+            {isNativeAndroid ? (
+              <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
+                    <Smartphone className="w-4 h-4 shrink-0" />
+                    <span>დაინსტალირებული APK ფაილის გაზიარება</span>
+                  </span>
+                  <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-600 text-white shrink-0">
+                    {apkInfo?.versionName ? `v${apkInfo.versionName}` : APP_VERSION}
+                  </span>
+                </div>
+
+                <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-emerald-500/25 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                      {apkInfo?.fileName || `G50-fitplan-${APP_VERSION}.apk`}
+                    </div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Android ინსტალაციის პაკეტი
+                      {apkInfo?.sizeBytes ? ` · ${formatBytesCompact(apkInfo.sizeBytes)}` : ''}
+                    </div>
+                  </div>
+                  <ShieldCheck className="w-5 h-5 text-emerald-500 shrink-0" />
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleShareInstalledApk}
+                  disabled={isSharingApk}
+                  className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-md shadow-emerald-600/20 disabled:opacity-60 transition-all"
+                >
+                  {isSharingApk ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Share2 className="w-4 h-4" />
+                  )}
+                  <span>
+                    {isSharingApk ? 'APK ფაილი მზადდება...' : 'APK ფაილის გაზიარება (.apk)'}
+                  </span>
+                </button>
+
+                <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                  გაიხსნება Android-ის გაზიარების მენიუ (Telegram, WhatsApp, Quick Share, Bluetooth, Gmail). მიმღებმა ფაილის გახსნისას უნდა დაუშვას „უცნობი აპების ინსტალაცია“.
+                </p>
+              </div>
+            ) : (
+              <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
+                    <Smartphone className="w-4 h-4 shrink-0" />
+                    <span>Android APK ფაილის გაზიარება</span>
+                  </span>
+                  <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-600 text-white shrink-0">
+                    {APP_VERSION}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                  Android აპლიკაციაში ერთი ღილაკით შეგიძლიათ გააგზავნოთ დაინსტალირებული `.apk` ფაილი პირდაპირ. ბრაუზერიდან გასაზიარებლად აირჩიეთ ჩამოტვირთული `.apk` ფაილი ქვემოთ და გააგზავნეთ ან ატვირთეთ Google Drive-ზე ბმულის მისაღებად.
+                </p>
+              </div>
+            )}
+
+            {/* Local .apk file share or Google Drive upload */}
+            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                  <Upload className="w-4 h-4 text-orange-500 shrink-0" />
+                  <span>ლოკალური .apk ფაილის არჩევა და გაზიარება</span>
+                </span>
+              </div>
+
+              <input
+                ref={apkInputRef}
+                type="file"
+                accept=".apk,application/vnd.android.package-archive"
+                onChange={handleLocalApkSelected}
+                className="hidden"
+              />
+
+              <button
+                type="button"
+                disabled={isSharingApk}
+                onClick={() => apkInputRef.current?.click()}
+                className="w-full py-2.5 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:border-orange-500/60 text-slate-800 dark:text-slate-100 text-xs font-bold flex items-center justify-center gap-2 transition-all"
+              >
+                <Upload className="w-4 h-4 text-orange-500" />
+                <span>
+                  {selectedLocalApkFile
+                    ? `არჩეულია: ${selectedLocalApkFile.name} (${formatBytesCompact(selectedLocalApkFile.size)})`
+                    : '.apk ფაილის არჩევა მოწყობილობიდან'}
+                </span>
+              </button>
+
+              {selectedLocalApkFile && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {typeof navigator !== 'undefined' && 'share' in navigator && (
+                    <button
+                      type="button"
+                      disabled={isSharingApk}
+                      onClick={handleShareLocalApkViaBrowser}
+                      className="py-2.5 px-3 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-60"
+                    >
+                      <Share2 className="w-3.5 h-3.5" />
+                      <span>ფაილის გაზიარება</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={isSharingApk}
+                    onClick={handleUploadLocalApkToDrive}
+                    className={`py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-60 ${
+                      typeof navigator !== 'undefined' && 'share' in navigator ? '' : 'sm:col-span-2'
+                    }`}
+                  >
+                    {isSharingApk ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Cloud className="w-3.5 h-3.5" />
+                    )}
+                    <span>Google Drive ბმული</span>
+                  </button>
+                </div>
+              )}
+
+              {apkUploadProgress !== null && (
+                <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-1.5">
+                  <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200">
+                    <span>Google Drive-ზე ატვირთვა...</span>
+                    <span className="font-mono text-indigo-500">{apkUploadProgress}%</span>
+                  </div>
+                  <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                    <div
+                      className="h-full bg-indigo-500 transition-all duration-150"
+                      style={{ width: `${apkUploadProgress}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {uploadedDriveApk && (() => {
+                const apkDriveLink =
+                  uploadedDriveApk.webViewLink ||
+                  `https://drive.google.com/file/d/${uploadedDriveApk.id}/view?usp=sharing`;
+                const apkMsg = encodeURIComponent(
+                  `G50 fitplan Android აპლიკაცია (${uploadedDriveApk.name}) — ჩამოტვირთე და დააინსტალირე:`
+                );
+                return (
+                  <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-indigo-500/30 space-y-2.5">
+                    <div className="text-[11px] font-bold text-slate-900 dark:text-white truncate">
+                      ✓ {uploadedDriveApk.name}
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        readOnly
+                        value={apkDriveLink}
+                        className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] font-mono text-slate-700 dark:text-slate-200 outline-none truncate"
+                      />
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(apkDriveLink);
+                          } catch {
+                            // fallback
+                          }
+                          setCopiedApkLink(true);
+                          setTimeout(() => setCopiedApkLink(false), 2000);
+                        }}
+                        className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1 shrink-0 ${
+                          copiedApkLink
+                            ? 'bg-emerald-500 text-white'
+                            : 'bg-indigo-600 text-white'
+                        }`}
+                      >
+                        {copiedApkLink ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                        <span>{copiedApkLink ? 'დაკოპირდა' : 'კოპირება'}</span>
+                      </button>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <a
+                        href={`https://t.me/share/url?url=${encodeURIComponent(apkDriveLink)}&text=${apkMsg}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex-1 py-1.5 rounded-lg bg-[#229ED9]/10 text-[#229ED9] text-[11px] font-bold flex items-center justify-center gap-1"
+                      >
+                        <Send className="w-3 h-3" />
+                        <span>Telegram</span>
+                      </a>
+                      <a
+                        href={`https://api.whatsapp.com/send?text=${apkMsg}%20${encodeURIComponent(apkDriveLink)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex-1 py-1.5 rounded-lg bg-[#25D366]/10 text-[#25D366] text-[11px] font-bold flex items-center justify-center gap-1"
+                      >
+                        <MessageCircle className="w-3 h-3" />
+                        <span>WhatsApp</span>
+                      </a>
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
+
+            {apkStatus && (
+              <div
+                className={`text-[11px] font-semibold px-3 py-2 rounded-xl ${
+                  apkStatus.type === 'success'
+                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30'
+                    : 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30'
+                }`}
+              >
+                {apkStatus.text}
               </div>
             )}
           </div>

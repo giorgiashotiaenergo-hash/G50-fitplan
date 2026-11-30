@@ -11,7 +11,9 @@ export type NativeWorkoutActionType =
   | 'open_instruction'
   | 'skip_rest'
   | 'add_rest_15'
-  | 'open_app';
+  | 'open_app'
+  | 'start_today'
+  | 'open_today';
 
 export interface NativeWorkoutActionEvent {
   action: NativeWorkoutActionType;
@@ -35,12 +37,40 @@ export interface NativeWorkoutSyncPayload {
   sets: LiveWorkoutNotificationSetItem[];
 }
 
+export interface NativeSyncResult {
+  ok: boolean;
+  enabled: boolean;
+  reason?: string;
+  error?: string;
+}
+
+export interface NativeApkInfo {
+  available: boolean;
+  versionName?: string;
+  versionCode?: number;
+  sizeBytes?: number;
+  fileName?: string;
+  error?: string;
+}
+
+export interface NativeApkShareResult {
+  ok: boolean;
+  fileName?: string;
+  sizeBytes?: number;
+  versionName?: string;
+  error?: string;
+}
+
 interface LiveWorkoutNativePlugin {
-  sync(payload: NativeWorkoutSyncPayload): Promise<void>;
+  sync(payload: NativeWorkoutSyncPayload): Promise<NativeSyncResult>;
+  showReminder(payload: { title: string; body: string; hasWorkout?: boolean }): Promise<{ ok: boolean; enabled: boolean }>;
+  shareText(payload: { title?: string; subject?: string; text: string }): Promise<{ ok: boolean; error?: string }>;
+  getApkInfo(): Promise<NativeApkInfo>;
+  shareApk(payload?: { title?: string }): Promise<NativeApkShareResult>;
   clear(): Promise<void>;
   consumePendingAction(): Promise<{ action?: NativeWorkoutActionType; setIndex?: number }>;
   checkNotificationPermission(): Promise<{ permission: 'granted' | 'denied' | 'default' }>;
-  requestNotificationPermission(): Promise<{ permission: 'granted' | 'denied' }>;
+  requestNotificationPermission(): Promise<{ permission: 'granted' | 'denied' | 'default' }>;
   openNotificationSettings(): Promise<void>;
   addListener(
     eventName: 'workoutAction',
@@ -89,14 +119,85 @@ export async function openNativeNotificationSettings(): Promise<void> {
 
 export async function syncNativeWorkoutNotification(
   payload: NativeWorkoutSyncPayload
-): Promise<boolean> {
-  if (!isNativeAndroidWorkoutSupported()) return false;
+): Promise<NativeSyncResult> {
+  if (!isNativeAndroidWorkoutSupported()) {
+    return { ok: false, enabled: false, reason: 'not_native' };
+  }
   try {
-    await LiveWorkout.sync(payload);
-    return true;
+    const res = await LiveWorkout.sync(payload);
+    return {
+      ok: Boolean(res?.ok),
+      enabled: Boolean(res?.enabled),
+      reason: res?.reason,
+    };
   } catch (err) {
     console.error('Native LiveWorkout sync error:', err);
+    return {
+      ok: false,
+      enabled: false,
+      reason: 'plugin_error',
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+}
+
+export async function showNativeReminderNotification(payload: {
+  title: string;
+  body: string;
+  hasWorkout?: boolean;
+}): Promise<boolean> {
+  if (!isNativeAndroidWorkoutSupported()) return false;
+  try {
+    const res = await LiveWorkout.showReminder(payload);
+    return Boolean(res?.ok);
+  } catch (err) {
+    console.error('Native showReminder error:', err);
     return false;
+  }
+}
+
+export async function shareNativeText(payload: {
+  title?: string;
+  subject?: string;
+  text: string;
+}): Promise<boolean> {
+  if (!isNativeAndroidWorkoutSupported()) return false;
+  try {
+    const res = await LiveWorkout.shareText(payload);
+    return Boolean(res?.ok);
+  } catch (err) {
+    console.error('Native shareText error:', err);
+    return false;
+  }
+}
+
+export async function getNativeApkInfo(): Promise<NativeApkInfo> {
+  if (!isNativeAndroidWorkoutSupported()) {
+    return { available: false };
+  }
+  try {
+    return await LiveWorkout.getApkInfo();
+  } catch (err) {
+    console.error('Native getApkInfo error:', err);
+    return {
+      available: false,
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+}
+
+export async function shareNativeApk(title = 'APK ფაილის გაზიარება'): Promise<NativeApkShareResult> {
+  if (!isNativeAndroidWorkoutSupported()) {
+    return { ok: false, error: 'not_native' };
+  }
+  try {
+    return await LiveWorkout.shareApk({ title });
+  } catch (err) {
+    console.error('Native shareApk error:', err);
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : String(err),
+    };
   }
 }
 
