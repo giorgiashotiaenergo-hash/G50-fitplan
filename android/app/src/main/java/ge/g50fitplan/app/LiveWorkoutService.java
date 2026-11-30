@@ -26,8 +26,8 @@ import org.json.JSONObject;
 import java.util.Locale;
 
 public class LiveWorkoutService extends Service {
-    public static final String CHANNEL_ID = "g50_live_workout_v4";
-    public static final String REMINDER_CHANNEL_ID = "g50_daily_reminders_v2";
+    public static final String CHANNEL_ID = "g50_live_workout_v5";
+    public static final String REMINDER_CHANNEL_ID = "g50_daily_reminders_v3";
     public static final int NOTIFICATION_ID = 5050;
     public static final int LEGACY_CHECKLIST_ID = 5051;
     public static final int REMINDER_NOTIFICATION_ID = 5052;
@@ -37,18 +37,34 @@ public class LiveWorkoutService extends Service {
     private static final String ACTION_STOP = "ge.g50fitplan.app.STOP_LIVE_WORKOUT";
     private static final String PREFS_NAME = "g50_live_workout_prefs";
     private static final String KEY_LAST_PAYLOAD = "last_payload_json";
+    public static volatile String lastPostStatus = "idle";
 
     private static final int MAX_SETS_UI = 6;
 
     public static String postNow(Context context, String payloadJson) {
-        if (context == null || payloadJson == null) return "missing_context_or_payload";
+        if (context == null || payloadJson == null) {
+            lastPostStatus = "missing_context_or_payload";
+            return lastPostStatus;
+        }
         SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         prefs.edit().putString(KEY_LAST_PAYLOAD, payloadJson).apply();
 
         ensureChannels(context);
 
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) {
-            return "notifications_disabled";
+            lastPostStatus = "notifications_disabled";
+            return lastPostStatus;
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) {
+                NotificationChannel ch = nm.getNotificationChannel(CHANNEL_ID);
+                if (ch != null && ch.getImportance() == NotificationManager.IMPORTANCE_NONE) {
+                    lastPostStatus = "live_channel_disabled";
+                    return lastPostStatus;
+                }
+            }
         }
 
         WorkoutData data = parsePayload(payloadJson);
@@ -59,9 +75,11 @@ public class LiveWorkoutService extends Service {
             nmCompat.notify(NOTIFICATION_ID, notification);
             nmCompat.cancel(LEGACY_CHECKLIST_ID);
         } catch (SecurityException sec) {
-            return "security_exception:" + sec.getMessage();
+            lastPostStatus = "security_exception:" + sec.getMessage();
+            return lastPostStatus;
         } catch (Exception e) {
-            return "notify_error:" + e.getMessage();
+            lastPostStatus = "notify_error:" + e.getMessage();
+            return lastPostStatus;
         }
 
         Intent intent = new Intent(context, LiveWorkoutService.class);
@@ -74,19 +92,29 @@ public class LiveWorkoutService extends Service {
             } catch (Exception ignored2) {
             }
         }
-        return "ok";
+        lastPostStatus = "ok";
+        return lastPostStatus;
     }
 
-    public static boolean showReminderNotification(
+    public static String showReminderNotificationDetailed(
         Context context,
         String title,
         String body,
         boolean hasWorkout
     ) {
-        if (context == null) return false;
+        if (context == null) return "missing_context";
         ensureChannels(context);
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) {
-            return false;
+            return "notifications_disabled";
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) {
+                NotificationChannel ch = nm.getNotificationChannel(REMINDER_CHANNEL_ID);
+                if (ch != null && ch.getImportance() == NotificationManager.IMPORTANCE_NONE) {
+                    return "reminder_channel_disabled";
+                }
+            }
         }
 
         String resolvedTitle = (title != null && !title.trim().isEmpty()) ? title.trim() : "G50 fitplan";
@@ -113,10 +141,21 @@ public class LiveWorkoutService extends Service {
 
         try {
             NotificationManagerCompat.from(context).notify(REMINDER_NOTIFICATION_ID, builder.build());
-            return true;
-        } catch (Exception ignored) {
-            return false;
+            return "ok";
+        } catch (SecurityException sec) {
+            return "security_exception:" + sec.getMessage();
+        } catch (Exception e) {
+            return "notify_error:" + e.getMessage();
         }
+    }
+
+    public static boolean showReminderNotification(
+        Context context,
+        String title,
+        String body,
+        boolean hasWorkout
+    ) {
+        return "ok".equals(showReminderNotificationDetailed(context, title, body, hasWorkout));
     }
 
     public static void stop(Context context) {
@@ -213,6 +252,27 @@ public class LiveWorkoutService extends Service {
         NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
 
+        // Clean up legacy channels so Samsung One UI never preserves muted/broken state
+        String[] legacyChannels = {
+            "g50_live_workout",
+            "g50_live_workout_v2",
+            "g50_live_workout_v3",
+            "g50_live_workout_v4",
+            "g50_daily_reminders",
+            "g50_daily_reminders_v2"
+        };
+        for (String oldId : legacyChannels) {
+            try {
+                if (nm.getNotificationChannel(oldId) != null) {
+                    nm.deleteNotificationChannel(oldId);
+                }
+            } catch (Exception ignored) {
+            }
+        }
+
+        // Note: Do NOT setSound(null, null) on IMPORTANCE_HIGH channel — Samsung One UI classifies
+        // soundless channels as "Silent" and hides them from Lock Screen by default.
+        // Repeated set/timer updates stay silent via .setOnlyAlertOnce(true) on the notification itself.
         NotificationChannel liveChannel = new NotificationChannel(
             CHANNEL_ID,
             "აქტიური ვარჯიშის ჩექლისტი",
@@ -223,7 +283,6 @@ public class LiveWorkoutService extends Service {
         liveChannel.setShowBadge(false);
         liveChannel.enableVibration(false);
         liveChannel.enableLights(false);
-        liveChannel.setSound(null, null);
         nm.createNotificationChannel(liveChannel);
 
         NotificationChannel reminderChannel = new NotificationChannel(

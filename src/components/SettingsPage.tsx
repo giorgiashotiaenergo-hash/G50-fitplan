@@ -56,8 +56,10 @@ import {
   X,
 } from 'lucide-react';
 import {
+  NativeSystemDiagnostics,
   isNativeAndroidWorkoutSupported,
   openNativeNotificationSettings,
+  openNativeSpecificSetting,
 } from '../utils/nativeWorkoutNotification';
 import {
   AppState,
@@ -140,8 +142,8 @@ const SETTINGS_SEARCH_INDEX: SettingsSearchItem[] = [
     tab: 'reminders',
     tabLabel: 'შეხსენება & ეკრანი',
     sectionId: 'sec-reminders-main',
-    title: 'გარე ეკრანის ჩექლისტი & სისტემური შეტყობინებები',
-    keywords: 'შეტყობინება notification გარე ეკრანი lock screen ჩამოსაშლელი ნებართვა ჩექლისტი ტესტი დაფა',
+    title: 'გარე ეკრანის ჩექლისტი & Samsung/Android სისტემური შემოწმება',
+    keywords: 'შეტყობინება notification გარე ეკრანი lock screen ჩამოსაშლელი ნებართვა ჩექლისტი ტესტი დაფა samsung ბატარეა არხი dnd',
   },
   {
     id: 'reminder_time',
@@ -236,8 +238,8 @@ const SETTINGS_SEARCH_INDEX: SettingsSearchItem[] = [
     tab: 'data',
     tabLabel: 'მონაცემები & აპი',
     sectionId: 'sec-data-tools',
-    title: 'სარეზერვო ასლი (JSON), Google Drive, გაზიარება & ისტორია',
-    keywords: 'json ექსპორტი backup სარეზერვო drive გაზიარება კვირის ისტორია',
+    title: 'APK ინსტალერი, სარეზერვო ასლი (JSON), Google Drive & გაზიარება',
+    keywords: 'json ექსპორტი backup სარეზერვო drive გაზიარება კვირის ისტორია apk საინსტალაციო',
   },
   {
     id: 'app_version',
@@ -245,7 +247,7 @@ const SETTINGS_SEARCH_INDEX: SettingsSearchItem[] = [
     tabLabel: 'მონაცემები & აპი',
     sectionId: 'sec-data-version',
     title: 'აპლიკაციის ვერსია, სტატუსი & სისტემური შეტყობინებები',
-    keywords: 'ვერსია apk android ბილდი განახლება სტატუსი',
+    keywords: 'ვერსია apk android ბილდი განახლება სტატუსი გაზიარება',
   },
 ];
 
@@ -336,6 +338,7 @@ interface SettingsPageProps {
   onOpenDriveImport: () => void;
   onOpenWeekOverview: () => void;
   onOpenShare: () => void;
+  onOpenApkShare?: () => void;
   onExportJson: () => void;
   onOpenInstall: () => void;
 
@@ -345,6 +348,8 @@ interface SettingsPageProps {
   notificationPermission?: NotificationPermissionState;
   onRequestNotificationPermission?: () => Promise<NotificationPermissionState>;
   onTriggerTestReminder?: () => void;
+  nativeDiagnostics?: NativeSystemDiagnostics | null;
+  onRefreshNativeDiagnostics?: () => Promise<void>;
 }
 
 const MUSCLE_GROUPS = [
@@ -437,6 +442,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   onOpenDriveImport,
   onOpenWeekOverview,
   onOpenShare,
+  onOpenApkShare,
   onExportJson,
   onOpenInstall,
   reminderSettings,
@@ -444,6 +450,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   notificationPermission = 'default',
   onRequestNotificationPermission,
   onTriggerTestReminder,
+  nativeDiagnostics = null,
+  onRefreshNativeDiagnostics,
 }) => {
   const [activeTab, setActiveTab] = useState<SettingsTabId>(initialTab);
   useEffect(() => {
@@ -3011,14 +3019,27 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                         <button
                           type="button"
                           onClick={async () => {
+                            if (isNativeAndroid && onRefreshNativeDiagnostics) {
+                              await onRefreshNativeDiagnostics();
+                            }
+                            if (isNativeAndroid && nativeDiagnostics?.firstBlockingIssue?.severity === 'critical') {
+                              const issue = nativeDiagnostics.firstBlockingIssue;
+                              setReminderTestMsg(`გამორთულია: ${issue.title} — გადაყვანილი ხართ კონკრეტულ პარამეტრში`);
+                              void openNativeSpecificSetting(issue.settingTarget);
+                              window.setTimeout(() => setReminderTestMsg(null), 5000);
+                              return;
+                            }
                             if (
                               notificationPermission !== 'granted' &&
                               onRequestNotificationPermission
                             ) {
                               const perm = await onRequestNotificationPermission();
                               if (perm !== 'granted') {
-                                setReminderTestMsg('შეტყობინებების ნებართვა დაბლოკილია — ჩართეთ სისტემურ პარამეტრებში');
-                                window.setTimeout(() => setReminderTestMsg(null), 4000);
+                                setReminderTestMsg('შეტყობინებების ნებართვა გამორთულია — გადაყვანილი ხართ სისტემურ პარამეტრებში');
+                                if (isNativeAndroid) {
+                                  void openNativeSpecificSetting('app_notifications');
+                                }
+                                window.setTimeout(() => setReminderTestMsg(null), 4500);
                                 return;
                               }
                             }
@@ -3049,15 +3070,121 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                       )}
                     </div>
 
-                    {isNativeAndroid && (
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
-                        თუ გარე ეკრანზე (Lock Screen) შეტყობინება დამალულია, სისტემურ პარამეტრებში გააქტიურეთ შეტყობინებები და „Lock screen → Show content“.
-                      </p>
+                    {isNativeAndroid && nativeDiagnostics && (
+                      <div className="mt-3 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <div>
+                            <div className="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5">
+                              <ShieldCheck className={`w-4 h-4 ${nativeDiagnostics.allOptimal ? 'text-emerald-500' : 'text-amber-500'}`} />
+                              <span>Samsung / Android სისტემური შემოწმება</span>
+                            </div>
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                              {nativeDiagnostics.deviceModel || 'Android'} · Android {nativeDiagnostics.androidVersion || ''}
+                            </div>
+                          </div>
+                          {onRefreshNativeDiagnostics && (
+                            <button
+                              type="button"
+                              onClick={() => void onRefreshNativeDiagnostics()}
+                              className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:border-orange-500/50 flex items-center gap-1"
+                            >
+                              <RefreshCw className="w-3 h-3 text-orange-500" />
+                              <span>განახლება</span>
+                            </button>
+                          )}
+                        </div>
+
+                        {nativeDiagnostics.firstBlockingIssue && (
+                          <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="text-xs font-black text-rose-600 dark:text-rose-400">
+                                {nativeDiagnostics.firstBlockingIssue.title}
+                              </div>
+                              <div className="text-[11px] text-slate-600 dark:text-slate-300">
+                                {nativeDiagnostics.firstBlockingIssue.description}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void openNativeSpecificSetting(
+                                  nativeDiagnostics.firstBlockingIssue!.settingTarget
+                                )
+                              }
+                              className="px-3 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-black shrink-0"
+                            >
+                              პირდაპირ გადასვლა →
+                            </button>
+                          </div>
+                        )}
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                          {[
+                            {
+                              label: '1. აპის შეტყობინებები',
+                              ok: nativeDiagnostics.appNotificationsEnabled && nativeDiagnostics.postNotificationsGranted,
+                              target: 'app_notifications' as const,
+                            },
+                            {
+                              label: '2. ვარჯიშის ჩექლისტის არხი',
+                              ok: nativeDiagnostics.liveChannelEnabled && nativeDiagnostics.liveChannelImportance >= 3,
+                              target: 'live_channel' as const,
+                            },
+                            {
+                              label: '3. დღის შეხსენების არხი',
+                              ok: nativeDiagnostics.reminderChannelEnabled,
+                              target: 'reminder_channel' as const,
+                            },
+                            {
+                              label: '4. დაბლოკილი ეკრანი (Lock Screen)',
+                              ok:
+                                nativeDiagnostics.lockscreenNotificationsEnabled &&
+                                nativeDiagnostics.lockscreenPrivateContentAllowed &&
+                                nativeDiagnostics.liveChannelLockscreenPublic,
+                              target: !nativeDiagnostics.liveChannelLockscreenPublic
+                                ? ('live_channel' as const)
+                                : ('lockscreen' as const),
+                            },
+                            {
+                              label: '5. ბატარეის შეზღუდვა (Unrestricted)',
+                              ok: nativeDiagnostics.batteryUnrestricted && !nativeDiagnostics.backgroundRestricted,
+                              target: 'battery' as const,
+                            },
+                            {
+                              label: '6. Do Not Disturb (DND)',
+                              ok: !nativeDiagnostics.dndActive,
+                              target: 'dnd' as const,
+                            },
+                          ].map((row) => (
+                            <button
+                              key={row.label}
+                              type="button"
+                              onClick={() => void openNativeSpecificSetting(row.target)}
+                              className={`p-2 rounded-lg border text-left flex items-center justify-between gap-2 transition-colors ${
+                                row.ok
+                                  ? 'border-emerald-500/25 bg-emerald-500/5 hover:border-emerald-500/40'
+                                  : 'border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/15'
+                              }`}
+                            >
+                              <span className="text-[11px] font-bold text-slate-800 dark:text-slate-100 truncate">
+                                {row.label}
+                              </span>
+                              <span
+                                className={`text-[10px] font-black shrink-0 ${
+                                  row.ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+                                }`}
+                              >
+                                {row.ok ? '✓ მზადაა' : 'ჩართვა →'}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
                     )}
 
                     {reminderTestMsg && (
                       <p className={`text-[11px] font-bold ${
-                        reminderTestMsg.includes('დაბლოკილია')
+                        reminderTestMsg.includes('დაბლოკილია') || reminderTestMsg.includes('გამორთულია')
                           ? 'text-rose-500'
                           : 'text-emerald-600 dark:text-emerald-400'
                       }`}>
@@ -3563,6 +3690,15 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
                   <button
                     type="button"
+                    onClick={onOpenApkShare || onOpenShare}
+                    className="min-h-[48px] px-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:border-emerald-500/60 text-xs font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-2.5"
+                  >
+                    <Smartphone className="w-4 h-4 text-emerald-500 shrink-0" />
+                    <span>APK ინსტალერის გაზიარება (.apk)</span>
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={onExportJson}
                     className="min-h-[48px] px-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 hover:border-orange-500/50 text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2.5"
                   >
@@ -3604,14 +3740,24 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
                   <div className="flex items-center gap-2 shrink-0 flex-wrap">
                     {isNativeAndroid ? (
-                      <button
-                        type="button"
-                        onClick={() => void openNativeNotificationSettings()}
-                        className="min-h-[44px] px-4 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm"
-                      >
-                        <Bell className="w-3.5 h-3.5" />
-                        <span>შეტყობინებების სისტემური პარამეტრები</span>
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          onClick={onOpenApkShare || onOpenShare}
+                          className="min-h-[44px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm"
+                        >
+                          <Smartphone className="w-3.5 h-3.5" />
+                          <span>APK ფაილის გაზიარება</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void openNativeNotificationSettings()}
+                          className="min-h-[44px] px-4 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm"
+                        >
+                          <Bell className="w-3.5 h-3.5" />
+                          <span>შეტყობინებების პარამეტრები</span>
+                        </button>
+                      </>
                     ) : (
                       <>
                         <button

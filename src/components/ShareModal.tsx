@@ -65,6 +65,7 @@ import {
   NativeApkInfo,
   getNativeApkInfo,
   isNativeAndroidWorkoutSupported,
+  saveNativeApkToDownloads,
   shareNativeApk,
   shareNativeText,
 } from '../utils/nativeWorkoutNotification';
@@ -688,6 +689,28 @@ export const ShareModal: React.FC<ShareModalProps> = ({
     }
   };
 
+  const handleSaveApkToDownloads = async () => {
+    if (isSharingApk) return;
+    setIsSharingApk(true);
+    setApkStatus(null);
+    try {
+      const res = await saveNativeApkToDownloads();
+      if (res.ok) {
+        setApkStatus({
+          type: 'success',
+          text: `შენახულია Downloads საქაღალდეში: ${res.fileName || `G50-fitplan-${APP_VERSION}.apk`} ✓`,
+        });
+      } else {
+        setApkStatus({
+          type: 'error',
+          text: res.error ? `Downloads-ში შენახვა ვერ მოხერხდა (${res.error})` : 'Downloads-ში შენახვა ვერ მოხერხდა.',
+        });
+      }
+    } finally {
+      setIsSharingApk(false);
+    }
+  };
+
   const handleLocalApkSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (apkInputRef.current) {
@@ -887,6 +910,36 @@ export const ShareModal: React.FC<ShareModalProps> = ({
 
         {activeTab === 'link' ? (
           <>
+            {/* Quick Direct APK Installer Share Card */}
+            <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between gap-2.5 mb-4">
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
+                  <Smartphone className="w-4 h-4 shrink-0" />
+                  <span className="truncate">APK საინსტალაციო ფაილის გაზიარება</span>
+                </div>
+                <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate">
+                  {isNativeAndroid
+                    ? `გაუგზავნე აპის .apk ფაილი (${APP_VERSION}) პირდაპირ მეგობარს`
+                    : 'აირჩიე ან გააზიარე Android .apk საინსტალაციო ფაილი'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (isNativeAndroid) {
+                    setActiveTab('apk');
+                    void handleShareInstalledApk();
+                  } else {
+                    setActiveTab('apk');
+                  }
+                }}
+                className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold flex items-center gap-1 shrink-0 shadow-sm"
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                <span>APK</span>
+              </button>
+            </div>
+
             {/* Individual Split Link Box */}
             {encodedProgramHash && (
               <div className="p-3.5 rounded-2xl bg-orange-500/10 border border-orange-500/30 space-y-2 mb-4 shadow-sm">
@@ -1460,24 +1513,36 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                   <ShieldCheck className="w-5 h-5 text-emerald-500 shrink-0" />
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleShareInstalledApk}
-                  disabled={isSharingApk}
-                  className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-md shadow-emerald-600/20 disabled:opacity-60 transition-all"
-                >
-                  {isSharingApk ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Share2 className="w-4 h-4" />
-                  )}
-                  <span>
-                    {isSharingApk ? 'APK ფაილი მზადდება...' : 'APK ფაილის გაზიარება (.apk)'}
-                  </span>
-                </button>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={handleShareInstalledApk}
+                    disabled={isSharingApk}
+                    className="py-3 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-md shadow-emerald-600/20 disabled:opacity-60 transition-all"
+                  >
+                    {isSharingApk ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Share2 className="w-4 h-4" />
+                    )}
+                    <span>
+                      {isSharingApk ? 'მზადდება...' : 'პირდაპირი გაზიარება (.apk)'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleSaveApkToDownloads}
+                    disabled={isSharingApk}
+                    className="py-3 px-3 rounded-xl bg-white dark:bg-slate-900 border border-emerald-500/40 hover:border-emerald-500 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-60 transition-all"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>Downloads-ში შენახვა</span>
+                  </button>
+                </div>
 
                 <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
-                  გაიხსნება Android-ის გაზიარების მენიუ (Telegram, WhatsApp, Quick Share, Bluetooth, Gmail). მიმღებმა ფაილის გახსნისას უნდა დაუშვას „უცნობი აპების ინსტალაცია“.
+                  გაიხსნება Android-ის გაზიარების მენიუ (Telegram, WhatsApp, Quick Share, Bluetooth, Gmail) ან შეინახება Downloads საქაღალდეში. მიმღებმა ფაილის გახსნისას უნდა დაუშვას „უცნობი აპების ინსტალაცია“.
                 </p>
               </div>
             ) : (

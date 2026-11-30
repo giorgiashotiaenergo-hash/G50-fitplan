@@ -759,6 +759,10 @@
     top: calc(var(--spacing) * 4);
   }
 
+  .top-16 {
+    top: calc(var(--spacing) * 16);
+  }
+
   .top-\[6\%\] {
     top: 6%;
   }
@@ -881,6 +885,10 @@
 
   .z-\[75\] {
     z-index: 75;
+  }
+
+  .z-\[76\] {
+    z-index: 76;
   }
 
   .z-\[85\] {
@@ -2941,6 +2949,16 @@
     background-color: var(--color-emerald-500);
   }
 
+  .bg-emerald-500\/5 {
+    background-color: #00bb7f0d;
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .bg-emerald-500\/5 {
+      background-color: color-mix(in oklab, var(--color-emerald-500) 5%, transparent);
+    }
+  }
+
   .bg-emerald-500\/10 {
     background-color: #00bb7f1a;
   }
@@ -3572,6 +3590,16 @@
   @supports (color: color-mix(in lab, red, red)) {
     .bg-slate-950\/80 {
       background-color: color-mix(in oklab, var(--color-slate-950) 80%, transparent);
+    }
+  }
+
+  .bg-slate-950\/95 {
+    background-color: #020618f2;
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .bg-slate-950\/95 {
+      background-color: color-mix(in oklab, var(--color-slate-950) 95%, transparent);
     }
   }
 
@@ -5227,6 +5255,30 @@
       --tw-scale-y: 105%;
       --tw-scale-z: 105%;
       scale: var(--tw-scale-x) var(--tw-scale-y);
+    }
+
+    .hover\:border-emerald-500:hover {
+      border-color: var(--color-emerald-500);
+    }
+
+    .hover\:border-emerald-500\/40:hover {
+      border-color: #00bb7f66;
+    }
+
+    @supports (color: color-mix(in lab, red, red)) {
+      .hover\:border-emerald-500\/40:hover {
+        border-color: color-mix(in oklab, var(--color-emerald-500) 40%, transparent);
+      }
+    }
+
+    .hover\:border-emerald-500\/60:hover {
+      border-color: #00bb7f99;
+    }
+
+    @supports (color: color-mix(in lab, red, red)) {
+      .hover\:border-emerald-500\/60:hover {
+        border-color: color-mix(in oklab, var(--color-emerald-500) 60%, transparent);
+      }
     }
 
     .hover\:border-orange-400:hover {

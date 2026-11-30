@@ -61,12 +61,54 @@ export interface NativeApkShareResult {
   error?: string;
 }
 
+export type NativeSystemSettingTarget =
+  | 'app_notifications'
+  | 'live_channel'
+  | 'reminder_channel'
+  | 'lockscreen'
+  | 'battery'
+  | 'dnd'
+  | 'app_details';
+
+export interface NativeDiagnosticIssue {
+  key: string;
+  severity: 'critical' | 'warning';
+  title: string;
+  description: string;
+  settingTarget: NativeSystemSettingTarget;
+}
+
+export interface NativeSystemDiagnostics {
+  postNotificationsGranted: boolean;
+  appNotificationsEnabled: boolean;
+  liveChannelEnabled: boolean;
+  liveChannelImportance: number;
+  liveChannelLockscreenPublic: boolean;
+  reminderChannelEnabled: boolean;
+  reminderChannelImportance: number;
+  lockscreenNotificationsEnabled: boolean;
+  lockscreenPrivateContentAllowed: boolean;
+  batteryUnrestricted: boolean;
+  backgroundRestricted: boolean;
+  dndActive: boolean;
+  allCriticalReady: boolean;
+  allOptimal: boolean;
+  issues: NativeDiagnosticIssue[];
+  firstBlockingIssue?: NativeDiagnosticIssue;
+  lastPostStatus?: string;
+  deviceModel?: string;
+  androidVersion?: string;
+}
+
 interface LiveWorkoutNativePlugin {
   sync(payload: NativeWorkoutSyncPayload): Promise<NativeSyncResult>;
-  showReminder(payload: { title: string; body: string; hasWorkout?: boolean }): Promise<{ ok: boolean; enabled: boolean }>;
+  showReminder(payload: { title: string; body: string; hasWorkout?: boolean }): Promise<{ ok: boolean; enabled: boolean; reason?: string }>;
   shareText(payload: { title?: string; subject?: string; text: string }): Promise<{ ok: boolean; error?: string }>;
   getApkInfo(): Promise<NativeApkInfo>;
   shareApk(payload?: { title?: string }): Promise<NativeApkShareResult>;
+  saveApkToDownloads(): Promise<NativeApkShareResult>;
+  getSystemDiagnostics(): Promise<NativeSystemDiagnostics>;
+  openSpecificSetting(payload: { target: NativeSystemSettingTarget }): Promise<{ ok: boolean; target?: string }>;
   clear(): Promise<void>;
   consumePendingAction(): Promise<{ action?: NativeWorkoutActionType; setIndex?: number }>;
   checkNotificationPermission(): Promise<{ permission: 'granted' | 'denied' | 'default' }>;
@@ -198,6 +240,42 @@ export async function shareNativeApk(title = 'APK ფაილის გაზ�
       ok: false,
       error: err instanceof Error ? err.message : String(err),
     };
+  }
+}
+
+export async function saveNativeApkToDownloads(): Promise<NativeApkShareResult> {
+  if (!isNativeAndroidWorkoutSupported()) {
+    return { ok: false, error: 'not_native' };
+  }
+  try {
+    return await LiveWorkout.saveApkToDownloads();
+  } catch (err) {
+    console.error('Native saveApkToDownloads error:', err);
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+}
+
+export async function getNativeSystemDiagnostics(): Promise<NativeSystemDiagnostics | null> {
+  if (!isNativeAndroidWorkoutSupported()) return null;
+  try {
+    return await LiveWorkout.getSystemDiagnostics();
+  } catch (err) {
+    console.error('Native getSystemDiagnostics error:', err);
+    return null;
+  }
+}
+
+export async function openNativeSpecificSetting(target: NativeSystemSettingTarget): Promise<boolean> {
+  if (!isNativeAndroidWorkoutSupported()) return false;
+  try {
+    const res = await LiveWorkout.openSpecificSetting({ target });
+    return Boolean(res?.ok);
+  } catch (err) {
+    console.error('Native openSpecificSetting error:', err);
+    return false;
   }
 }
 

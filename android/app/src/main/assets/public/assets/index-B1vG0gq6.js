@@ -15001,6 +15001,40 @@ async function shareNativeApk(title = "APK ფაილის გაზიარ
 		};
 	}
 }
+async function saveNativeApkToDownloads() {
+	if (!isNativeAndroidWorkoutSupported()) return {
+		ok: false,
+		error: "not_native"
+	};
+	try {
+		return await LiveWorkout.saveApkToDownloads();
+	} catch (err) {
+		console.error("Native saveApkToDownloads error:", err);
+		return {
+			ok: false,
+			error: err instanceof Error ? err.message : String(err)
+		};
+	}
+}
+async function getNativeSystemDiagnostics() {
+	if (!isNativeAndroidWorkoutSupported()) return null;
+	try {
+		return await LiveWorkout.getSystemDiagnostics();
+	} catch (err) {
+		console.error("Native getSystemDiagnostics error:", err);
+		return null;
+	}
+}
+async function openNativeSpecificSetting(target) {
+	if (!isNativeAndroidWorkoutSupported()) return false;
+	try {
+		const res = await LiveWorkout.openSpecificSetting({ target });
+		return Boolean(res?.ok);
+	} catch (err) {
+		console.error("Native openSpecificSetting error:", err);
+		return false;
+	}
+}
 async function clearNativeWorkoutNotification() {
 	if (!isNativeAndroidWorkoutSupported()) return;
 	try {
@@ -23221,9 +23255,9 @@ function decodeProgramPayload(encoded) {
 		return null;
 	}
 }
-var APP_VERSION = `v${"1.6.9".replace(/^v/i, "")}`;
-var APP_BUILD_ID = "mx393gru";
-var APP_BUILD_TIME = "2026-11-30T12:35:03.978Z";
+var APP_VERSION = `v${"1.7.0".replace(/^v/i, "")}`;
+var APP_BUILD_ID = "mx39tpru";
+var APP_BUILD_TIME = "2026-11-30T12:55:28.698Z";
 var AUTO_RELOAD_GUARD_KEY = "g50_auto_reloaded_build_v1";
 function formatBuildDateTime(iso) {
 	if (!iso) return "—";
@@ -23274,7 +23308,7 @@ async function checkServerVersion() {
 	const normalizedServerVersion = `v${server.version}`;
 	return {
 		ok: true,
-		hasNewer: normalizedServerVersion !== APP_VERSION || server.buildId !== "mx393gru",
+		hasNewer: normalizedServerVersion !== APP_VERSION || server.buildId !== "mx39tpru",
 		currentVersion: APP_VERSION,
 		currentBuildId: APP_BUILD_ID,
 		currentBuiltAt: APP_BUILD_TIME,
@@ -64658,6 +64692,24 @@ var ShareModal = ({ isOpen, onClose, shareUrl, liveShareUrl, publicShareUrl, pro
 			setIsSharingApk(false);
 		}
 	};
+	const handleSaveApkToDownloads = async () => {
+		if (isSharingApk) return;
+		setIsSharingApk(true);
+		setApkStatus(null);
+		try {
+			const res = await saveNativeApkToDownloads();
+			if (res.ok) setApkStatus({
+				type: "success",
+				text: `შენახულია Downloads საქაღალდეში: ${res.fileName || `G50-fitplan-${APP_VERSION}.apk`} ✓`
+			});
+			else setApkStatus({
+				type: "error",
+				text: res.error ? `Downloads-ში შენახვა ვერ მოხერხდა (${res.error})` : "Downloads-ში შენახვა ვერ მოხერხდა."
+			});
+		} finally {
+			setIsSharingApk(false);
+		}
+	};
 	const handleLocalApkSelected = (e) => {
 		const file = e.target.files?.[0];
 		if (apkInputRef.current) apkInputRef.current.value = "";
@@ -64825,6 +64877,32 @@ var ShareModal = ({ isOpen, onClose, shareUrl, liveShareUrl, publicShareUrl, pro
 					]
 				}),
 				activeTab === "link" ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between gap-2.5 mb-4",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "min-w-0",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "text-xs font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Smartphone, { className: "w-4 h-4 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "truncate",
+									children: "APK საინსტალაციო ფაილის გაზიარება"
+								})]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+								className: "text-[11px] text-slate-600 dark:text-slate-300 truncate",
+								children: isNativeAndroid ? `გაუგზავნე აპის .apk ფაილი (${APP_VERSION}) პირდაპირ მეგობარს` : "აირჩიე ან გააზიარე Android .apk საინსტალაციო ფაილი"
+							})]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							onClick: () => {
+								if (isNativeAndroid) {
+									setActiveTab("apk");
+									handleShareInstalledApk();
+								} else setActiveTab("apk");
+							},
+							className: "px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold flex items-center gap-1 shrink-0 shadow-sm",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Share2, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "APK" })]
+						})]
+					}),
 					encodedProgramHash && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "p-3.5 rounded-2xl bg-orange-500/10 border border-orange-500/30 space-y-2 mb-4 shadow-sm",
 						children: [
@@ -65295,16 +65373,25 @@ var ShareModal = ({ isOpen, onClose, shareUrl, liveShareUrl, publicShareUrl, pro
 										})]
 									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ShieldCheck, { className: "w-5 h-5 text-emerald-500 shrink-0" })]
 								}),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-									type: "button",
-									onClick: handleShareInstalledApk,
-									disabled: isSharingApk,
-									className: "w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-md shadow-emerald-600/20 disabled:opacity-60 transition-all",
-									children: [isSharingApk ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoaderCircle, { className: "w-4 h-4 animate-spin" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Share2, { className: "w-4 h-4" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: isSharingApk ? "APK ფაილი მზადდება..." : "APK ფაილის გაზიარება (.apk)" })]
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "grid grid-cols-1 sm:grid-cols-2 gap-2",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										onClick: handleShareInstalledApk,
+										disabled: isSharingApk,
+										className: "py-3 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-md shadow-emerald-600/20 disabled:opacity-60 transition-all",
+										children: [isSharingApk ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoaderCircle, { className: "w-4 h-4 animate-spin" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Share2, { className: "w-4 h-4" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: isSharingApk ? "მზადდება..." : "პირდაპირი გაზიარება (.apk)" })]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										onClick: handleSaveApkToDownloads,
+										disabled: isSharingApk,
+										className: "py-3 px-3 rounded-xl bg-white dark:bg-slate-900 border border-emerald-500/40 hover:border-emerald-500 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-60 transition-all",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Download, { className: "w-4 h-4" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Downloads-ში შენახვა" })]
+									})]
 								}),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 									className: "text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed",
-									children: "გაიხსნება Android-ის გაზიარების მენიუ (Telegram, WhatsApp, Quick Share, Bluetooth, Gmail). მიმღებმა ფაილის გახსნისას უნდა დაუშვას „უცნობი აპების ინსტალაცია“."
+									children: "გაიხსნება Android-ის გაზიარების მენიუ (Telegram, WhatsApp, Quick Share, Bluetooth, Gmail) ან შეინახება Downloads საქაღალდეში. მიმღებმა ფაილის გახსნისას უნდა დაუშვას „უცნობი აპების ინსტალაცია“."
 								})
 							]
 						}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -83644,8 +83731,8 @@ var SETTINGS_SEARCH_INDEX = [
 		tab: "reminders",
 		tabLabel: "შეხსენება & ეკრანი",
 		sectionId: "sec-reminders-main",
-		title: "გარე ეკრანის ჩექლისტი & სისტემური შეტყობინებები",
-		keywords: "შეტყობინება notification გარე ეკრანი lock screen ჩამოსაშლელი ნებართვა ჩექლისტი ტესტი დაფა"
+		title: "გარე ეკრანის ჩექლისტი & Samsung/Android სისტემური შემოწმება",
+		keywords: "შეტყობინება notification გარე ეკრანი lock screen ჩამოსაშლელი ნებართვა ჩექლისტი ტესტი დაფა samsung ბატარეა არხი dnd"
 	},
 	{
 		id: "reminder_time",
@@ -83740,8 +83827,8 @@ var SETTINGS_SEARCH_INDEX = [
 		tab: "data",
 		tabLabel: "მონაცემები & აპი",
 		sectionId: "sec-data-tools",
-		title: "სარეზერვო ასლი (JSON), Google Drive, გაზიარება & ისტორია",
-		keywords: "json ექსპორტი backup სარეზერვო drive გაზიარება კვირის ისტორია"
+		title: "APK ინსტალერი, სარეზერვო ასლი (JSON), Google Drive & გაზიარება",
+		keywords: "json ექსპორტი backup სარეზერვო drive გაზიარება კვირის ისტორია apk საინსტალაციო"
 	},
 	{
 		id: "app_version",
@@ -83749,7 +83836,7 @@ var SETTINGS_SEARCH_INDEX = [
 		tabLabel: "მონაცემები & აპი",
 		sectionId: "sec-data-version",
 		title: "აპლიკაციის ვერსია, სტატუსი & სისტემური შეტყობინებები",
-		keywords: "ვერსია apk android ბილდი განახლება სტატუსი"
+		keywords: "ვერსია apk android ბილდი განახლება სტატუსი გაზიარება"
 	}
 ];
 var MUSCLE_GROUPS = [
@@ -83764,7 +83851,7 @@ var MUSCLE_GROUPS = [
 	"FitPass",
 	"სხვა"
 ];
-var SettingsPage = ({ initialTab = "zhora", onBackToWorkout, state, days, selectedDayId, onSelectDay, currentProgram, allPrograms, todayHabits, onUpdateHabits, onSaveProfile, currentTheme, onSelectTheme, currentMenuStyle, onSelectMenuStyle, currentFontFamily, onSelectFontFamily, onToggleDarkMode, onToggleSound, onChangeRestTimer, onToggleActiveProgramBar, onToggleDailyHabitsBar, onToggleDaySelectorBar, onToggleCoach, onUnlockSecretAssistants, onLockSecretAssistants, onChangeCoachAssistantId, onChangeCoachAssistantName, onChangeCoachCustomName, onChangeCoachCustomAvatarImage, onDeleteCustomAssistant, onChangeCoachScale, onChangeCoachFrameShape, onChangeCoachRingStyle, onChangeCoachRingColor, onChangeCoachBgStyle, onChangeCoachBgColor, onChangeCoachBgImage, onChangeCoachEasyMove, onChangeCoachMediumMove, onChangeCoachHardMove, onToggleCoachIdleWorkout, onResetCoachPosition, onChangeAppBgImage, onChangeAppBgDim, onToggleSlogans, onChangeSloganTextSize, customSlogansText, onChangeCustomSlogansText, sharedSlogansCount, isCloudAdmin, authUserEmail, isSyncingSlogans, slogansSyncMessage, onSignInForSlogans, onSaveSlogansToCloud, onSelectProgram, onOpenProgramsModal, onOpenCreateProgram, onEditProgram, onDeleteProgram, onResetSplitToOriginal, onSaveDay, onMoveOrCopyDay, onSaveExerciseInDay, onDeleteExerciseInDay, onReorderExerciseInDay, onOpenAddExerciseForDay, onOpenFitPassForDay, onOpenEditExerciseModal, onResetWeekPrompt, onOpenAIAssistant, onOpenLocalSync, onOpenDriveImport, onOpenWeekOverview, onOpenShare, onExportJson, onOpenInstall, reminderSettings, onChangeReminderSettings, notificationPermission = "default", onRequestNotificationPermission, onTriggerTestReminder }) => {
+var SettingsPage = ({ initialTab = "zhora", onBackToWorkout, state, days, selectedDayId, onSelectDay, currentProgram, allPrograms, todayHabits, onUpdateHabits, onSaveProfile, currentTheme, onSelectTheme, currentMenuStyle, onSelectMenuStyle, currentFontFamily, onSelectFontFamily, onToggleDarkMode, onToggleSound, onChangeRestTimer, onToggleActiveProgramBar, onToggleDailyHabitsBar, onToggleDaySelectorBar, onToggleCoach, onUnlockSecretAssistants, onLockSecretAssistants, onChangeCoachAssistantId, onChangeCoachAssistantName, onChangeCoachCustomName, onChangeCoachCustomAvatarImage, onDeleteCustomAssistant, onChangeCoachScale, onChangeCoachFrameShape, onChangeCoachRingStyle, onChangeCoachRingColor, onChangeCoachBgStyle, onChangeCoachBgColor, onChangeCoachBgImage, onChangeCoachEasyMove, onChangeCoachMediumMove, onChangeCoachHardMove, onToggleCoachIdleWorkout, onResetCoachPosition, onChangeAppBgImage, onChangeAppBgDim, onToggleSlogans, onChangeSloganTextSize, customSlogansText, onChangeCustomSlogansText, sharedSlogansCount, isCloudAdmin, authUserEmail, isSyncingSlogans, slogansSyncMessage, onSignInForSlogans, onSaveSlogansToCloud, onSelectProgram, onOpenProgramsModal, onOpenCreateProgram, onEditProgram, onDeleteProgram, onResetSplitToOriginal, onSaveDay, onMoveOrCopyDay, onSaveExerciseInDay, onDeleteExerciseInDay, onReorderExerciseInDay, onOpenAddExerciseForDay, onOpenFitPassForDay, onOpenEditExerciseModal, onResetWeekPrompt, onOpenAIAssistant, onOpenLocalSync, onOpenDriveImport, onOpenWeekOverview, onOpenShare, onOpenApkShare, onExportJson, onOpenInstall, reminderSettings, onChangeReminderSettings, notificationPermission = "default", onRequestNotificationPermission, onTriggerTestReminder, nativeDiagnostics = null, onRefreshNativeDiagnostics }) => {
 	const [activeTab, setActiveTab] = (0, import_react.useState)(initialTab);
 	(0, import_react.useEffect)(() => {
 		setActiveTab(initialTab);
@@ -85980,10 +86067,19 @@ var SettingsPage = ({ initialTab = "zhora", onBackToWorkout, state, days, select
 														onTriggerTestReminder && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 															type: "button",
 															onClick: async () => {
+																if (isNativeAndroid && onRefreshNativeDiagnostics) await onRefreshNativeDiagnostics();
+																if (isNativeAndroid && nativeDiagnostics?.firstBlockingIssue?.severity === "critical") {
+																	const issue = nativeDiagnostics.firstBlockingIssue;
+																	setReminderTestMsg(`გამორთულია: ${issue.title} — გადაყვანილი ხართ კონკრეტულ პარამეტრში`);
+																	openNativeSpecificSetting(issue.settingTarget);
+																	window.setTimeout(() => setReminderTestMsg(null), 5e3);
+																	return;
+																}
 																if (notificationPermission !== "granted" && onRequestNotificationPermission) {
 																	if (await onRequestNotificationPermission() !== "granted") {
-																		setReminderTestMsg("შეტყობინებების ნებართვა დაბლოკილია — ჩართეთ სისტემურ პარამეტრებში");
-																		window.setTimeout(() => setReminderTestMsg(null), 4e3);
+																		setReminderTestMsg("შეტყობინებების ნებართვა გამორთულია — გადაყვანილი ხართ სისტემურ პარამეტრებში");
+																		if (isNativeAndroid) openNativeSpecificSetting("app_notifications");
+																		window.setTimeout(() => setReminderTestMsg(null), 4500);
 																		return;
 																	}
 																}
@@ -86002,12 +86098,96 @@ var SettingsPage = ({ initialTab = "zhora", onBackToWorkout, state, days, select
 														})
 													]
 												}),
-												isNativeAndroid && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-													className: "text-[11px] text-slate-500 dark:text-slate-400 leading-snug",
-													children: "თუ გარე ეკრანზე (Lock Screen) შეტყობინება დამალულია, სისტემურ პარამეტრებში გააქტიურეთ შეტყობინებები და „Lock screen → Show content“."
+												isNativeAndroid && nativeDiagnostics && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "mt-3 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2.5",
+													children: [
+														/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+															className: "flex items-center justify-between gap-2",
+															children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+																className: "text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5",
+																children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ShieldCheck, { className: `w-4 h-4 ${nativeDiagnostics.allOptimal ? "text-emerald-500" : "text-amber-500"}` }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Samsung / Android სისტემური შემოწმება" })]
+															}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+																className: "text-[11px] text-slate-500 dark:text-slate-400",
+																children: [
+																	nativeDiagnostics.deviceModel || "Android",
+																	" · Android ",
+																	nativeDiagnostics.androidVersion || ""
+																]
+															})] }), onRefreshNativeDiagnostics && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+																type: "button",
+																onClick: () => void onRefreshNativeDiagnostics(),
+																className: "px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:border-orange-500/50 flex items-center gap-1",
+																children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RefreshCw, { className: "w-3 h-3 text-orange-500" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "განახლება" })]
+															})]
+														}),
+														nativeDiagnostics.firstBlockingIssue && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+															className: "p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2",
+															children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+																className: "min-w-0",
+																children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+																	className: "text-xs font-black text-rose-600 dark:text-rose-400",
+																	children: nativeDiagnostics.firstBlockingIssue.title
+																}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+																	className: "text-[11px] text-slate-600 dark:text-slate-300",
+																	children: nativeDiagnostics.firstBlockingIssue.description
+																})]
+															}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+																type: "button",
+																onClick: () => void openNativeSpecificSetting(nativeDiagnostics.firstBlockingIssue.settingTarget),
+																className: "px-3 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-black shrink-0",
+																children: "პირდაპირ გადასვლა →"
+															})]
+														}),
+														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+															className: "grid grid-cols-1 sm:grid-cols-2 gap-1.5",
+															children: [
+																{
+																	label: "1. აპის შეტყობინებები",
+																	ok: nativeDiagnostics.appNotificationsEnabled && nativeDiagnostics.postNotificationsGranted,
+																	target: "app_notifications"
+																},
+																{
+																	label: "2. ვარჯიშის ჩექლისტის არხი",
+																	ok: nativeDiagnostics.liveChannelEnabled && nativeDiagnostics.liveChannelImportance >= 3,
+																	target: "live_channel"
+																},
+																{
+																	label: "3. დღის შეხსენების არხი",
+																	ok: nativeDiagnostics.reminderChannelEnabled,
+																	target: "reminder_channel"
+																},
+																{
+																	label: "4. დაბლოკილი ეკრანი (Lock Screen)",
+																	ok: nativeDiagnostics.lockscreenNotificationsEnabled && nativeDiagnostics.lockscreenPrivateContentAllowed && nativeDiagnostics.liveChannelLockscreenPublic,
+																	target: !nativeDiagnostics.liveChannelLockscreenPublic ? "live_channel" : "lockscreen"
+																},
+																{
+																	label: "5. ბატარეის შეზღუდვა (Unrestricted)",
+																	ok: nativeDiagnostics.batteryUnrestricted && !nativeDiagnostics.backgroundRestricted,
+																	target: "battery"
+																},
+																{
+																	label: "6. Do Not Disturb (DND)",
+																	ok: !nativeDiagnostics.dndActive,
+																	target: "dnd"
+																}
+															].map((row) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+																type: "button",
+																onClick: () => void openNativeSpecificSetting(row.target),
+																className: `p-2 rounded-lg border text-left flex items-center justify-between gap-2 transition-colors ${row.ok ? "border-emerald-500/25 bg-emerald-500/5 hover:border-emerald-500/40" : "border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/15"}`,
+																children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+																	className: "text-[11px] font-bold text-slate-800 dark:text-slate-100 truncate",
+																	children: row.label
+																}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+																	className: `text-[10px] font-black shrink-0 ${row.ok ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`,
+																	children: row.ok ? "✓ მზადაა" : "ჩართვა →"
+																})]
+															}, row.label))
+														})
+													]
 												}),
 												reminderTestMsg && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-													className: `text-[11px] font-bold ${reminderTestMsg.includes("დაბლოკილია") ? "text-rose-500" : "text-emerald-600 dark:text-emerald-400"}`,
+													className: `text-[11px] font-bold ${reminderTestMsg.includes("დაბლოკილია") || reminderTestMsg.includes("გამორთულია") ? "text-rose-500" : "text-emerald-600 dark:text-emerald-400"}`,
 													children: reminderTestMsg
 												})
 											]
@@ -86449,6 +86629,12 @@ var SettingsPage = ({ initialTab = "zhora", onBackToWorkout, state, days, select
 										}),
 										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 											type: "button",
+											onClick: onOpenApkShare || onOpenShare,
+											className: "min-h-[48px] px-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:border-emerald-500/60 text-xs font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-2.5",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Smartphone, { className: "w-4 h-4 text-emerald-500 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "APK ინსტალერის გაზიარება (.apk)" })]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+											type: "button",
 											onClick: onExportJson,
 											className: "min-h-[48px] px-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 hover:border-orange-500/50 text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2.5",
 											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Download, { className: "w-4 h-4 text-sky-500 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: isNativeAndroid ? "სარეზერვო ასლი (JSON გაზიარება)" : "JSON მონაცემების ექსპორტი" })]
@@ -86474,12 +86660,17 @@ var SettingsPage = ({ initialTab = "zhora", onBackToWorkout, state, days, select
 										children: isNativeAndroid ? "დაინსტალირებულია ავტონომიური Android აპლიკაცია — მონაცემები და ვარჯიშები მუშაობს ინტერნეტის გარეშეც" : "ყოველი განახლების შემდეგ აპი ავტომატურად ამოწმებს სერვერს და რეფრეშდება; აქვე შეგიძლიათ რეალურად გადაამოწმოთ ვერსია"
 									})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 										className: "flex items-center gap-2 shrink-0 flex-wrap",
-										children: isNativeAndroid ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										children: isNativeAndroid ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+											type: "button",
+											onClick: onOpenApkShare || onOpenShare,
+											className: "min-h-[44px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Smartphone, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "APK ფაილის გაზიარება" })]
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 											type: "button",
 											onClick: () => void openNativeNotificationSettings(),
 											className: "min-h-[44px] px-4 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm",
-											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Bell, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "შეტყობინებების სისტემური პარამეტრები" })]
-										}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Bell, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "შეტყობინებების პარამეტრები" })]
+										})] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 											type: "button",
 											disabled: isCheckingVersion || isForcingRefresh,
 											onClick: handleCheckVersion,
@@ -86509,12 +86700,12 @@ var SettingsPage = ({ initialTab = "zhora", onBackToWorkout, state, days, select
 													children: APP_VERSION
 												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 													className: "font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400",
-													children: ["Build #", "mx393gru"]
+													children: ["Build #", "mx39tpru"]
 												})]
 											}),
 											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 												className: "text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums",
-												children: ["აწყობის დრო: ", formatBuildDateTime("2026-11-30T12:35:03.978Z")]
+												children: ["აწყობის დრო: ", formatBuildDateTime("2026-11-30T12:55:28.698Z")]
 											})
 										]
 									}), isNativeAndroid ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -90751,6 +90942,8 @@ function App() {
 	const [liveWorkoutCelebrationOpen, setLiveWorkoutCelebrationOpen] = (0, import_react.useState)(false);
 	const [nativeNotifPermBump, setNativeNotifPermBump] = (0, import_react.useState)(0);
 	const [notificationPermission, setNotificationPermission] = (0, import_react.useState)(() => isNativeAndroidWorkoutSupported() ? "default" : getNotificationPermissionState());
+	const [nativeDiagnostics, setNativeDiagnostics] = (0, import_react.useState)(null);
+	const [nativeBlockingIssueToast, setNativeBlockingIssueToast] = (0, import_react.useState)(null);
 	const [reminderToast, setReminderToast] = (0, import_react.useState)(null);
 	const [dismissedReminderDate, setDismissedReminderDate] = (0, import_react.useState)(() => {
 		try {
@@ -92250,6 +92443,12 @@ function App() {
 		setLiveWorkoutCelebrationOpen(false);
 		setIsActiveWorkoutOpen(!openInContextualBar);
 		if (!isNativeAndroidWorkoutSupported() && reminderSettings.liveWorkoutNotification !== false && notificationPermission === "default") handleRequestNotifPermission();
+		else if (isNativeAndroidWorkoutSupported() && reminderSettings.liveWorkoutNotification !== false) getNativeSystemDiagnostics().then((diag) => {
+			if (diag) {
+				setNativeDiagnostics(diag);
+				if (diag.firstBlockingIssue?.severity === "critical") setNativeBlockingIssueToast(diag.firstBlockingIssue);
+			}
+		});
 	};
 	const handleStartWorkoutSession = () => {
 		launchWorkoutSessionForDay(void 0, false);
@@ -92455,19 +92654,34 @@ function App() {
 		liveWorkoutIsResting,
 		liveWorkoutRestLeft
 	]);
+	const refreshNativeDiagnostics = async () => {
+		if (!isNativeAndroidWorkoutSupported()) return null;
+		const diag = await getNativeSystemDiagnostics();
+		if (diag) {
+			setNativeDiagnostics(diag);
+			const granted = diag.appNotificationsEnabled && diag.postNotificationsGranted;
+			setNotificationPermission(granted ? "granted" : "denied");
+			if (diag.allCriticalReady) setNativeBlockingIssueToast((prev) => prev?.severity === "critical" ? null : prev);
+			if (diag.allOptimal) setNativeBlockingIssueToast(null);
+		}
+		return diag;
+	};
 	(0, import_react.useEffect)(() => {
 		const syncPerm = () => {
-			if (isNativeAndroidWorkoutSupported()) checkNativeWorkoutPermission().then((perm) => {
-				setNotificationPermission(perm);
-				if (perm === "granted" && isWorkoutSessionRunning) setNativeNotifPermBump((n) => n + 1);
-			});
-			else setNotificationPermission(getNotificationPermissionState());
+			if (isNativeAndroidWorkoutSupported()) {
+				checkNativeWorkoutPermission().then((perm) => {
+					setNotificationPermission(perm);
+					if (perm === "granted" && isWorkoutSessionRunning) setNativeNotifPermBump((n) => n + 1);
+				});
+				refreshNativeDiagnostics();
+			} else setNotificationPermission(getNotificationPermissionState());
 		};
 		const handleVisibility = () => {
 			if (isNativeAndroidWorkoutSupported()) {
 				checkNativeWorkoutPermission().then((perm) => {
 					setNotificationPermission(perm);
 				});
+				refreshNativeDiagnostics();
 				if (isWorkoutSessionRunning) setNativeNotifPermBump((n) => n + 1);
 			}
 		};
@@ -92544,8 +92758,16 @@ function App() {
 				instructionText,
 				sets: buildSetItemsForNotification(totalSets, activeSets, liveWorkoutExercise.suggestedWeights, liveWorkoutExercise.defaultReps)
 			}).then((res) => {
-				if (res.enabled) setNotificationPermission((prev) => prev === "granted" ? prev : "granted");
-				else if (res.reason === "permission_denied") setNotificationPermission("denied");
+				if (res.ok && res.enabled) setNotificationPermission((prev) => prev === "granted" ? prev : "granted");
+				else {
+					if (res.reason === "permission_denied" || res.reason === "notifications_disabled") setNotificationPermission("denied");
+					getNativeSystemDiagnostics().then((diag) => {
+						if (diag) {
+							setNativeDiagnostics(diag);
+							if (diag.firstBlockingIssue) setNativeBlockingIssueToast(diag.firstBlockingIssue);
+						}
+					});
+				}
 			});
 			return;
 		}
@@ -92745,11 +92967,30 @@ function App() {
 		sound.playTick();
 		const sendReminderNotif = async () => {
 			if (isNativeAndroidWorkoutSupported() && !markTriggeredInState) {
-				if (await checkNativeWorkoutPermission() !== "granted") {
+				const diag = await refreshNativeDiagnostics();
+				if (diag && !diag.postNotificationsGranted) {
 					const granted = await requestNativeWorkoutPermission();
 					setNotificationPermission(granted ? "granted" : "denied");
-					if (!granted) return;
+					if (!granted) {
+						setNativeBlockingIssueToast({
+							key: "app_notifications",
+							severity: "critical",
+							title: "შეტყობინებების ნებართვა გამორთულია",
+							description: "გადაგიყვანთ აპის შეტყობინებების პარამეტრში ჩასართავად",
+							settingTarget: "app_notifications"
+						});
+						openNativeSpecificSetting("app_notifications");
+						return;
+					}
+					await refreshNativeDiagnostics();
 				}
+				const freshDiag = await refreshNativeDiagnostics();
+				if (freshDiag?.firstBlockingIssue?.severity === "critical") {
+					setNativeBlockingIssueToast(freshDiag.firstBlockingIssue);
+					openNativeSpecificSetting(freshDiag.firstBlockingIssue.settingTarget);
+					return;
+				}
+				if (freshDiag?.firstBlockingIssue) setNativeBlockingIssueToast(freshDiag.firstBlockingIssue);
 			}
 			await showSystemNotification({
 				title: todayReminderSummary.title,
@@ -93426,6 +93667,53 @@ function App() {
 				canStartWorkout: !currentDay.isRestDay && currentDay.exercises.length > 0,
 				overallPercent: stats.overallPercent
 			}),
+			nativeBlockingIssueToast && isNativeAndroidWorkoutSupported() && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "fixed top-16 left-1/2 -translate-x-1/2 z-[76] w-[calc(100%-1rem)] max-w-md rounded-2xl border border-rose-500/40 bg-slate-950/95 text-white shadow-2xl p-3.5 space-y-2.5 animate-in fade-in",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex items-start justify-between gap-2",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "min-w-0",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "text-[11px] font-black uppercase tracking-wider text-rose-400",
+								children: nativeBlockingIssueToast.severity === "critical" ? "სისტემური პარამეტრი გათიშულია" : "Samsung / Android შეზღუდვა"
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "text-sm font-black text-white leading-snug mt-0.5",
+								children: nativeBlockingIssueToast.title
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+								className: "text-xs text-slate-300 mt-0.5 leading-snug",
+								children: nativeBlockingIssueToast.description
+							})
+						]
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						onClick: () => setNativeBlockingIssueToast(null),
+						className: "p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 shrink-0",
+						"aria-label": "დახურვა",
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X$1, { className: "w-4 h-4" })
+					})]
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex items-center gap-2",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						onClick: () => {
+							openNativeSpecificSetting(nativeBlockingIssueToast.settingTarget);
+						},
+						className: "flex-1 min-h-[42px] px-3.5 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-sm",
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "პირდაპირ გადასვლა და ჩართვა →" })
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						onClick: () => {
+							setNativeBlockingIssueToast(null);
+							openSettings("reminders");
+						},
+						className: "min-h-[42px] px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold shrink-0",
+						children: "შემოწმება"
+					})]
+				})]
+			}),
 			reminderToast && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				role: "status",
 				"aria-live": "polite",
@@ -93721,6 +94009,7 @@ function App() {
 					onOpenDriveImport: () => setIsDriveModalOpen(true),
 					onOpenWeekOverview: () => setIsWeekOverviewOpen(true),
 					onOpenShare: () => handleOpenShareForProgram(currentProgram.id),
+					onOpenApkShare: () => handleOpenShareForProgram(currentProgram.id, "apk"),
 					onExportJson: () => exportDataAsJson(state, days),
 					onOpenInstall: () => setIsInstallModalOpen(true),
 					reminderSettings,
@@ -93730,7 +94019,11 @@ function App() {
 					})),
 					notificationPermission,
 					onRequestNotificationPermission: handleRequestNotifPermission,
-					onTriggerTestReminder: () => triggerTodayReminderNotice(false)
+					onTriggerTestReminder: () => triggerTodayReminderNotice(false),
+					nativeDiagnostics,
+					onRefreshNativeDiagnostics: async () => {
+						await refreshNativeDiagnostics();
+					}
 				})
 			}) : activeView === "statistics" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("main", {
 				className: "relative z-10 flex-1 w-full overflow-x-hidden pb-16",

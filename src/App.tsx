@@ -37,12 +37,16 @@ import {
   syncLiveWorkoutNotification,
 } from './utils/notifications';
 import {
+  NativeDiagnosticIssue,
+  NativeSystemDiagnostics,
   addNativeWorkoutActionListener,
   checkNativeWorkoutPermission,
   clearNativeWorkoutNotification,
   consumeNativePendingWorkoutAction,
+  getNativeSystemDiagnostics,
   isNativeAndroidWorkoutSupported,
   openNativeNotificationSettings,
+  openNativeSpecificSetting,
   requestNativeWorkoutPermission,
   syncNativeWorkoutNotification,
 } from './utils/nativeWorkoutNotification';
@@ -213,6 +217,8 @@ export default function App() {
   const [notificationPermission, setNotificationPermission] = useState<NotificationPermissionState>(() =>
     isNativeAndroidWorkoutSupported() ? 'default' : getNotificationPermissionState()
   );
+  const [nativeDiagnostics, setNativeDiagnostics] = useState<NativeSystemDiagnostics | null>(null);
+  const [nativeBlockingIssueToast, setNativeBlockingIssueToast] = useState<NativeDiagnosticIssue | null>(null);
   const [reminderToast, setReminderToast] = useState<{
     id: number;
     title: string;
@@ -1994,6 +2000,18 @@ export default function App() {
       notificationPermission === 'default'
     ) {
       void handleRequestNotifPermission();
+    } else if (
+      isNativeAndroidWorkoutSupported() &&
+      reminderSettings.liveWorkoutNotification !== false
+    ) {
+      void getNativeSystemDiagnostics().then((diag) => {
+        if (diag) {
+          setNativeDiagnostics(diag);
+          if (diag.firstBlockingIssue?.severity === 'critical') {
+            setNativeBlockingIssueToast(diag.firstBlockingIssue);
+          }
+        }
+      });
     }
   };
 
@@ -2271,6 +2289,25 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, [isWorkoutSessionRunning, liveWorkoutIsResting, liveWorkoutRestLeft]);
 
+  const refreshNativeDiagnostics = async () => {
+    if (!isNativeAndroidWorkoutSupported()) return null;
+    const diag = await getNativeSystemDiagnostics();
+    if (diag) {
+      setNativeDiagnostics(diag);
+      const granted = diag.appNotificationsEnabled && diag.postNotificationsGranted;
+      setNotificationPermission(granted ? 'granted' : 'denied');
+      if (diag.allCriticalReady) {
+        setNativeBlockingIssueToast((prev) =>
+          prev?.severity === 'critical' ? null : prev
+        );
+      }
+      if (diag.allOptimal) {
+        setNativeBlockingIssueToast(null);
+      }
+    }
+    return diag;
+  };
+
   // Sync permission state on mount/focus & re-sync native notification on minimize/resume
   useEffect(() => {
     const syncPerm = () => {
@@ -2281,6 +2318,7 @@ export default function App() {
             setNativeNotifPermBump((n) => n + 1);
           }
         });
+        void refreshNativeDiagnostics();
       } else {
         setNotificationPermission(getNotificationPermissionState());
       }
@@ -2290,6 +2328,7 @@ export default function App() {
         void checkNativeWorkoutPermission().then((perm) => {
           setNotificationPermission(perm);
         });
+        void refreshNativeDiagnostics();
         if (isWorkoutSessionRunning) {
           setNativeNotifPermBump((n) => n + 1);
         }
@@ -2408,10 +2447,20 @@ export default function App() {
           liveWorkoutExercise.defaultReps
         ),
       }).then((res) => {
-        if (res.enabled) {
+        if (res.ok && res.enabled) {
           setNotificationPermission((prev) => (prev === 'granted' ? prev : 'granted'));
-        } else if (res.reason === 'permission_denied') {
-          setNotificationPermission('denied');
+        } else {
+          if (res.reason === 'permission_denied' || res.reason === 'notifications_disabled') {
+            setNotificationPermission('denied');
+          }
+          void getNativeSystemDiagnostics().then((diag) => {
+            if (diag) {
+              setNativeDiagnostics(diag);
+              if (diag.firstBlockingIssue) {
+                setNativeBlockingIssueToast(diag.firstBlockingIssue);
+              }
+            }
+          });
         }
       });
       return;
@@ -2650,11 +2699,31 @@ export default function App() {
 
     const sendReminderNotif = async () => {
       if (isNativeAndroidWorkoutSupported() && !markTriggeredInState) {
-        const currentPerm = await checkNativeWorkoutPermission();
-        if (currentPerm !== 'granted') {
+        const diag = await refreshNativeDiagnostics();
+        if (diag && !diag.postNotificationsGranted) {
           const granted = await requestNativeWorkoutPermission();
           setNotificationPermission(granted ? 'granted' : 'denied');
-          if (!granted) return;
+          if (!granted) {
+            setNativeBlockingIssueToast({
+              key: 'app_notifications',
+              severity: 'critical',
+              title: 'შეტყობინებების ნებართვა გამორთულია',
+              description: 'გადაგიყვანთ აპის შეტყობინებების პარამეტრში ჩასართავად',
+              settingTarget: 'app_notifications',
+            });
+            void openNativeSpecificSetting('app_notifications');
+            return;
+          }
+          await refreshNativeDiagnostics();
+        }
+        const freshDiag = await refreshNativeDiagnostics();
+        if (freshDiag?.firstBlockingIssue?.severity === 'critical') {
+          setNativeBlockingIssueToast(freshDiag.firstBlockingIssue);
+          void openNativeSpecificSetting(freshDiag.firstBlockingIssue.settingTarget);
+          return;
+        }
+        if (freshDiag?.firstBlockingIssue) {
+          setNativeBlockingIssueToast(freshDiag.firstBlockingIssue);
         }
       }
 
@@ -3523,6 +3592,56 @@ export default function App() {
         overallPercent={stats.overallPercent}
       />
 
+      {/* Android / Samsung Blocking System Setting Direct Redirect Alert */}
+      {nativeBlockingIssueToast && isNativeAndroidWorkoutSupported() && (
+        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-[76] w-[calc(100%-1rem)] max-w-md rounded-2xl border border-rose-500/40 bg-slate-950/95 text-white shadow-2xl p-3.5 space-y-2.5 animate-in fade-in">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div className="text-[11px] font-black uppercase tracking-wider text-rose-400">
+                {nativeBlockingIssueToast.severity === 'critical'
+                  ? 'სისტემური პარამეტრი გათიშულია'
+                  : 'Samsung / Android შეზღუდვა'}
+              </div>
+              <div className="text-sm font-black text-white leading-snug mt-0.5">
+                {nativeBlockingIssueToast.title}
+              </div>
+              <p className="text-xs text-slate-300 mt-0.5 leading-snug">
+                {nativeBlockingIssueToast.description}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setNativeBlockingIssueToast(null)}
+              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 shrink-0"
+              aria-label="დახურვა"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                void openNativeSpecificSetting(nativeBlockingIssueToast.settingTarget);
+              }}
+              className="flex-1 min-h-[42px] px-3.5 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-sm"
+            >
+              <span>პირდაპირ გადასვლა და ჩართვა →</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setNativeBlockingIssueToast(null);
+                openSettings('reminders');
+              }}
+              className="min-h-[42px] px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold shrink-0"
+            >
+              შემოწმება
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Scheduled Daily Workout / Rest-Day Reminder Window (Main App Style) */}
       {reminderToast && (
         <div
@@ -3811,6 +3930,7 @@ export default function App() {
             onOpenDriveImport={() => setIsDriveModalOpen(true)}
             onOpenWeekOverview={() => setIsWeekOverviewOpen(true)}
             onOpenShare={() => handleOpenShareForProgram(currentProgram.id)}
+            onOpenApkShare={() => handleOpenShareForProgram(currentProgram.id, 'apk')}
             onExportJson={() => exportDataAsJson(state, days)}
             onOpenInstall={() => setIsInstallModalOpen(true)}
             reminderSettings={reminderSettings}
@@ -3820,6 +3940,10 @@ export default function App() {
             notificationPermission={notificationPermission}
             onRequestNotificationPermission={handleRequestNotifPermission}
             onTriggerTestReminder={() => triggerTodayReminderNotice(false)}
+            nativeDiagnostics={nativeDiagnostics}
+            onRefreshNativeDiagnostics={async () => {
+              await refreshNativeDiagnostics();
+            }}
           />
         </main>
       ) : activeView === 'statistics' ? (

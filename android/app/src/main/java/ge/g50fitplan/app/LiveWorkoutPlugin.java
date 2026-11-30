@@ -1,16 +1,26 @@
 package ge.g50fitplan.app;
 
 import android.Manifest;
+import android.app.ActivityManager;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.content.ClipData;
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Environment;
+import android.os.PowerManager;
+import android.provider.MediaStore;
 import android.provider.Settings;
 
 import androidx.core.app.NotificationManagerCompat;
+import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
 
 import java.io.File;
@@ -19,6 +29,7 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
@@ -130,19 +141,11 @@ public class LiveWorkoutPlugin extends Plugin {
         String body = call.getString("body", "");
         boolean hasWorkout = Boolean.TRUE.equals(call.getBoolean("hasWorkout", false));
 
-        boolean enabled = NotificationManagerCompat.from(getContext()).areNotificationsEnabled();
-        if (!enabled) {
-            JSObject ret = new JSObject();
-            ret.put("ok", false);
-            ret.put("enabled", false);
-            call.resolve(ret);
-            return;
-        }
-
-        boolean posted = LiveWorkoutService.showReminderNotification(getContext(), title, body, hasWorkout);
+        String result = LiveWorkoutService.showReminderNotificationDetailed(getContext(), title, body, hasWorkout);
         JSObject ret = new JSObject();
-        ret.put("ok", posted);
-        ret.put("enabled", true);
+        ret.put("ok", "ok".equals(result));
+        ret.put("enabled", !"notifications_disabled".equals(result));
+        ret.put("reason", result);
         call.resolve(ret);
     }
 
@@ -277,7 +280,11 @@ public class LiveWorkoutPlugin extends Plugin {
 
                 Uri apkUri = FileProvider.getUriForFile(ctx, ctx.getPackageName() + ".fileprovider", outFile);
                 Intent sendIntent = new Intent(Intent.ACTION_SEND);
-                sendIntent.setType("application/vnd.android.package-archive");
+                sendIntent.setType("*/*");
+                sendIntent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{
+                    "application/vnd.android.package-archive",
+                    "application/octet-stream"
+                });
                 sendIntent.putExtra(Intent.EXTRA_STREAM, apkUri);
                 sendIntent.putExtra(Intent.EXTRA_SUBJECT, "G50 fitplan v" + versionName + " (Android APK)");
                 sendIntent.putExtra(Intent.EXTRA_TEXT, "G50 fitplan Android აპლიკაცია (v" + versionName + ")");
@@ -319,6 +326,94 @@ public class LiveWorkoutPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void saveApkToDownloads(PluginCall call) {
+        final Context ctx = getContext();
+        new Thread(() -> {
+            try {
+                PackageInfo pInfo = getSelfPackageInfo(ctx);
+                String versionName = (pInfo.versionName != null && !pInfo.versionName.isEmpty()) ? pInfo.versionName : "1.0.0";
+                String sourceDir = ctx.getApplicationInfo().sourceDir;
+                if (sourceDir == null || sourceDir.isEmpty()) {
+                    JSObject err = new JSObject();
+                    err.put("ok", false);
+                    err.put("error", "apk_source_missing");
+                    call.resolve(err);
+                    return;
+                }
+                File srcFile = new File(sourceDir);
+                if (!srcFile.exists() || !srcFile.isFile()) {
+                    JSObject err = new JSObject();
+                    err.put("ok", false);
+                    err.put("error", "apk_file_not_found");
+                    call.resolve(err);
+                    return;
+                }
+
+                String safeVer = versionName.replaceAll("[^a-zA-Z0-9._-]", "");
+                String fileName = "G50-fitplan-v" + safeVer + ".apk";
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    ContentValues values = new ContentValues();
+                    values.put(MediaStore.Downloads.DISPLAY_NAME, fileName);
+                    values.put(MediaStore.Downloads.MIME_TYPE, "application/vnd.android.package-archive");
+                    values.put(MediaStore.Downloads.IS_PENDING, 1);
+
+                    ContentResolver resolver = ctx.getContentResolver();
+                    Uri collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+                    Uri itemUri = resolver.insert(collection, values);
+                    if (itemUri == null) {
+                        JSObject err = new JSObject();
+                        err.put("ok", false);
+                        err.put("error", "mediastore_insert_failed");
+                        call.resolve(err);
+                        return;
+                    }
+
+                    try (InputStream in = new FileInputStream(srcFile);
+                         OutputStream out = resolver.openOutputStream(itemUri)) {
+                        if (out == null) throw new Exception("openOutputStream returned null");
+                        byte[] buf = new byte[16384];
+                        int len;
+                        while ((len = in.read(buf)) > 0) {
+                            out.write(buf, 0, len);
+                        }
+                        out.flush();
+                    }
+
+                    values.clear();
+                    values.put(MediaStore.Downloads.IS_PENDING, 0);
+                    resolver.update(itemUri, values, null, null);
+                } else {
+                    File downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+                    if (!downloadsDir.exists()) downloadsDir.mkdirs();
+                    File outFile = new File(downloadsDir, fileName);
+                    try (InputStream in = new FileInputStream(srcFile);
+                         OutputStream out = new FileOutputStream(outFile, false)) {
+                        byte[] buf = new byte[16384];
+                        int len;
+                        while ((len = in.read(buf)) > 0) {
+                            out.write(buf, 0, len);
+                        }
+                        out.flush();
+                    }
+                }
+
+                JSObject ret = new JSObject();
+                ret.put("ok", true);
+                ret.put("fileName", fileName);
+                ret.put("sizeBytes", srcFile.length());
+                ret.put("versionName", versionName);
+                call.resolve(ret);
+            } catch (Exception e) {
+                JSObject err = new JSObject();
+                err.put("ok", false);
+                err.put("error", e.getMessage());
+                call.resolve(err);
+            }
+        }).start();
+    }
+
+    @PluginMethod
     public void clear(PluginCall call) {
         pendingSyncPayload = null;
         LiveWorkoutService.stop(getContext());
@@ -339,19 +434,22 @@ public class LiveWorkoutPlugin extends Plugin {
 
     @PluginMethod
     public void checkNotificationPermission(PluginCall call) {
+        Context ctx = getContext();
         JSObject ret = new JSObject();
-        boolean systemEnabled = NotificationManagerCompat.from(getContext()).areNotificationsEnabled();
+        boolean systemEnabled = NotificationManagerCompat.from(ctx).areNotificationsEnabled();
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             ret.put("permission", systemEnabled ? "granted" : "denied");
             call.resolve(ret);
             return;
         }
+        boolean osGranted = ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS)
+            == PackageManager.PERMISSION_GRANTED;
         PermissionState capState = getPermissionState("notifications");
-        if (capState == PermissionState.GRANTED && systemEnabled) {
+        if ((osGranted || capState == PermissionState.GRANTED) && systemEnabled) {
             deniedInSession = false;
             ret.put("permission", "granted");
-        } else if (capState == PermissionState.DENIED || !systemEnabled) {
-            ret.put("permission", deniedInSession || capState == PermissionState.DENIED ? "denied" : "default");
+        } else if (capState == PermissionState.DENIED || !systemEnabled || deniedInSession) {
+            ret.put("permission", "denied");
         } else {
             ret.put("permission", "default");
         }
@@ -360,15 +458,18 @@ public class LiveWorkoutPlugin extends Plugin {
 
     @PluginMethod
     public void requestNotificationPermission(PluginCall call) {
+        Context ctx = getContext();
         deniedInSession = false;
-        boolean systemEnabled = NotificationManagerCompat.from(getContext()).areNotificationsEnabled();
+        boolean systemEnabled = NotificationManagerCompat.from(ctx).areNotificationsEnabled();
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             JSObject ret = new JSObject();
             ret.put("permission", systemEnabled ? "granted" : "denied");
             call.resolve(ret);
             return;
         }
-        if (getPermissionState("notifications") == PermissionState.GRANTED && systemEnabled) {
+        boolean osGranted = ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS)
+            == PackageManager.PERMISSION_GRANTED;
+        if ((osGranted || getPermissionState("notifications") == PermissionState.GRANTED) && systemEnabled) {
             JSObject ret = new JSObject();
             ret.put("permission", "granted");
             call.resolve(ret);
@@ -386,14 +487,19 @@ public class LiveWorkoutPlugin extends Plugin {
 
     @PermissionCallback
     private void notificationsPermCallback(PluginCall call) {
+        Context ctx = getContext();
         isRequestingPermission = false;
+        boolean osGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
+            || ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+        boolean enabled = (osGranted || getPermissionState("notifications") == PermissionState.GRANTED)
+            && NotificationManagerCompat.from(ctx).areNotificationsEnabled();
+
         JSObject ret = new JSObject();
-        if (getPermissionState("notifications") == PermissionState.GRANTED
-            || NotificationManagerCompat.from(getContext()).areNotificationsEnabled()) {
+        if (enabled) {
             deniedInSession = false;
             ret.put("permission", "granted");
             if (pendingSyncPayload != null) {
-                LiveWorkoutService.postNow(getContext(), pendingSyncPayload);
+                LiveWorkoutService.postNow(ctx, pendingSyncPayload);
                 pendingSyncPayload = null;
             }
         } else {
@@ -403,21 +509,334 @@ public class LiveWorkoutPlugin extends Plugin {
         call.resolve(ret);
     }
 
+    private JSObject buildDiagnosticIssue(
+        String key,
+        String severity,
+        String title,
+        String description,
+        String settingTarget
+    ) {
+        JSObject obj = new JSObject();
+        obj.put("key", key);
+        obj.put("severity", severity);
+        obj.put("title", title);
+        obj.put("description", description);
+        obj.put("settingTarget", settingTarget);
+        return obj;
+    }
+
     @PluginMethod
-    public void openNotificationSettings(PluginCall call) {
-        try {
-            Intent intent = new Intent();
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                intent.setAction(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
-                intent.putExtra(Settings.EXTRA_APP_PACKAGE, getContext().getPackageName());
-            } else {
-                intent.setAction(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
-                intent.setData(Uri.fromParts("package", getContext().getPackageName(), null));
+    public void getSystemDiagnostics(PluginCall call) {
+        Context ctx = getContext();
+        LiveWorkoutService.ensureChannels(ctx);
+
+        String pkg = ctx.getPackageName();
+        NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+        PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+        ActivityManager am = (ActivityManager) ctx.getSystemService(Context.ACTIVITY_SERVICE);
+
+        boolean postNotificationsGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
+            || ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+        boolean appNotificationsEnabled = NotificationManagerCompat.from(ctx).areNotificationsEnabled();
+
+        boolean liveChannelEnabled = true;
+        int liveChannelImportance = 4;
+        boolean liveChannelLockscreenPublic = true;
+        boolean reminderChannelEnabled = true;
+        int reminderChannelImportance = 4;
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && nm != null) {
+            NotificationChannel liveCh = nm.getNotificationChannel(LiveWorkoutService.CHANNEL_ID);
+            if (liveCh != null) {
+                liveChannelImportance = liveCh.getImportance();
+                liveChannelEnabled = liveChannelImportance != NotificationManager.IMPORTANCE_NONE;
+                liveChannelLockscreenPublic = liveCh.getLockscreenVisibility() != Notification.VISIBILITY_SECRET;
             }
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            getContext().startActivity(intent);
+            NotificationChannel remCh = nm.getNotificationChannel(LiveWorkoutService.REMINDER_CHANNEL_ID);
+            if (remCh != null) {
+                reminderChannelImportance = remCh.getImportance();
+                reminderChannelEnabled = reminderChannelImportance != NotificationManager.IMPORTANCE_NONE;
+            }
+        }
+
+        boolean lockscreenNotificationsEnabled = true;
+        boolean lockscreenPrivateContentAllowed = true;
+        try {
+            ContentResolver cr = ctx.getContentResolver();
+            lockscreenNotificationsEnabled = Settings.Secure.getInt(cr, "lock_screen_show_notifications", 1) != 0;
+            lockscreenPrivateContentAllowed = Settings.Secure.getInt(cr, "lock_screen_allow_private_notifications", 1) != 0;
         } catch (Exception ignored) {
         }
+
+        boolean batteryUnrestricted = true;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && pm != null) {
+            try {
+                batteryUnrestricted = pm.isIgnoringBatteryOptimizations(pkg);
+            } catch (Exception ignored) {
+            }
+        }
+
+        boolean backgroundRestricted = false;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && am != null) {
+            try {
+                backgroundRestricted = am.isBackgroundRestricted();
+            } catch (Exception ignored) {
+            }
+        }
+
+        boolean dndActive = false;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && nm != null) {
+            try {
+                int filter = nm.getCurrentInterruptionFilter();
+                dndActive = filter != NotificationManager.INTERRUPTION_FILTER_ALL
+                    && filter != NotificationManager.INTERRUPTION_FILTER_UNKNOWN;
+            } catch (Exception ignored) {
+            }
+        }
+
+        JSArray issues = new JSArray();
+        JSObject firstCritical = null;
+        JSObject firstAny = null;
+
+        if (!postNotificationsGranted || !appNotificationsEnabled) {
+            JSObject issue = buildDiagnosticIssue(
+                "app_notifications",
+                "critical",
+                "აპის შეტყობინებები გამორთულია",
+                "ჩართეთ შეტყობინებების უფლება G50 fitplan-ისთვის სისტემურ პარამეტრებში",
+                "app_notifications"
+            );
+            issues.put(issue);
+            if (firstCritical == null) firstCritical = issue;
+            if (firstAny == null) firstAny = issue;
+        }
+
+        if (!liveChannelEnabled) {
+            JSObject issue = buildDiagnosticIssue(
+                "live_channel",
+                "critical",
+                "ვარჯიშის ჩექლისტის არხი გათიშულია",
+                "შეტყობინებების კატეგორია «აქტიური ვარჯიშის ჩექლისტი» გამორთულია",
+                "live_channel"
+            );
+            issues.put(issue);
+            if (firstCritical == null) firstCritical = issue;
+            if (firstAny == null) firstAny = issue;
+        } else if (liveChannelImportance < NotificationManager.IMPORTANCE_DEFAULT) {
+            JSObject issue = buildDiagnosticIssue(
+                "live_channel_low",
+                "warning",
+                "ვარჯიშის არხი ჩუმ რეჟიმზეა",
+                "გაზარდეთ არხის პრიორიტეტი (Alert / High), რომ Samsung-მა არ დამალოს",
+                "live_channel"
+            );
+            issues.put(issue);
+            if (firstAny == null) firstAny = issue;
+        }
+
+        if (!reminderChannelEnabled) {
+            JSObject issue = buildDiagnosticIssue(
+                "reminder_channel",
+                "critical",
+                "დღის შეხსენებების არხი გათიშულია",
+                "ჩართეთ «დღის ვარჯიშის შეხსენებები» კატეგორია",
+                "reminder_channel"
+            );
+            issues.put(issue);
+            if (firstCritical == null) firstCritical = issue;
+            if (firstAny == null) firstAny = issue;
+        }
+
+        if (backgroundRestricted) {
+            JSObject issue = buildDiagnosticIssue(
+                "background_restricted",
+                "critical",
+                "ბატარეა / ფონური მუშაობა შეზღუდულია",
+                "Samsung ბლოკავს ფონურ ჩექლისტს — გადართეთ Battery → Unrestricted",
+                "battery"
+            );
+            issues.put(issue);
+            if (firstCritical == null) firstCritical = issue;
+            if (firstAny == null) firstAny = issue;
+        } else if (!batteryUnrestricted) {
+            JSObject issue = buildDiagnosticIssue(
+                "battery_optimized",
+                "warning",
+                "ბატარეის ოპტიმიზაცია ჩართულია",
+                "Samsung Galaxy-ზე ჩაკეცვისას რომ არ გაითიშოს, დაუშვით Unrestricted / Allow",
+                "battery"
+            );
+            issues.put(issue);
+            if (firstAny == null) firstAny = issue;
+        }
+
+        if (!lockscreenNotificationsEnabled || !lockscreenPrivateContentAllowed || !liveChannelLockscreenPublic) {
+            JSObject issue = buildDiagnosticIssue(
+                "lockscreen",
+                "warning",
+                "გარე (დაბლოკილი) ეკრანის ჩვენება შეზღუდულია",
+                "ჩართეთ Lock screen notifications → Show content, რომ ჩექლისტი დაბლოკილ ეკრანზეც ჩანდეს",
+                !liveChannelLockscreenPublic ? "live_channel" : "lockscreen"
+            );
+            issues.put(issue);
+            if (firstAny == null) firstAny = issue;
+        }
+
+        if (dndActive) {
+            JSObject issue = buildDiagnosticIssue(
+                "dnd",
+                "warning",
+                "ჩართულია Do Not Disturb / რეჟიმი",
+                "DND რეჟიმი შეიძლება მალავდეს შეტყობინებებს — დაუშვით გამონაკლისი",
+                "dnd"
+            );
+            issues.put(issue);
+            if (firstAny == null) firstAny = issue;
+        }
+
+        JSObject ret = new JSObject();
+        ret.put("postNotificationsGranted", postNotificationsGranted);
+        ret.put("appNotificationsEnabled", appNotificationsEnabled);
+        ret.put("liveChannelEnabled", liveChannelEnabled);
+        ret.put("liveChannelImportance", liveChannelImportance);
+        ret.put("liveChannelLockscreenPublic", liveChannelLockscreenPublic);
+        ret.put("reminderChannelEnabled", reminderChannelEnabled);
+        ret.put("reminderChannelImportance", reminderChannelImportance);
+        ret.put("lockscreenNotificationsEnabled", lockscreenNotificationsEnabled);
+        ret.put("lockscreenPrivateContentAllowed", lockscreenPrivateContentAllowed);
+        ret.put("batteryUnrestricted", batteryUnrestricted);
+        ret.put("backgroundRestricted", backgroundRestricted);
+        ret.put("dndActive", dndActive);
+        ret.put("allCriticalReady", firstCritical == null);
+        ret.put("allOptimal", issues.length() == 0);
+        ret.put("issues", issues);
+        JSObject chosenBlocking = firstCritical != null ? firstCritical : firstAny;
+        if (chosenBlocking != null) {
+            ret.put("firstBlockingIssue", chosenBlocking);
+        }
+        ret.put("lastPostStatus", LiveWorkoutService.lastPostStatus);
+        ret.put("deviceModel", Build.MANUFACTURER + " " + Build.MODEL);
+        ret.put("androidVersion", Build.VERSION.RELEASE + " (SDK " + Build.VERSION.SDK_INT + ")");
+        call.resolve(ret);
+    }
+
+    private boolean launchFirstResolvableIntent(Context ctx, Intent... candidates) {
+        PackageManager pm = ctx.getPackageManager();
+        for (Intent intent : candidates) {
+            if (intent == null) continue;
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try {
+                if (intent.resolveActivity(pm) != null) {
+                    ctx.startActivity(intent);
+                    return true;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        for (Intent intent : candidates) {
+            if (intent == null) continue;
+            try {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(intent);
+                return true;
+            } catch (Exception ignored) {
+            }
+        }
+        return false;
+    }
+
+    @PluginMethod
+    public void openSpecificSetting(PluginCall call) {
+        String target = call.getString("target", "app_notifications");
+        Context ctx = getContext();
+        String pkg = ctx.getPackageName();
+        LiveWorkoutService.ensureChannels(ctx);
+
+        Intent appNotifIntent = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+            ? new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, pkg)
+            : new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).setData(Uri.fromParts("package", pkg, null));
+
+        Intent appDetailsIntent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+            .setData(Uri.fromParts("package", pkg, null));
+
+        boolean opened;
+        switch (target != null ? target : "app_notifications") {
+            case "live_channel":
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    Intent chIntent = new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, pkg)
+                        .putExtra(Settings.EXTRA_CHANNEL_ID, LiveWorkoutService.CHANNEL_ID);
+                    opened = launchFirstResolvableIntent(ctx, chIntent, appNotifIntent, appDetailsIntent);
+                } else {
+                    opened = launchFirstResolvableIntent(ctx, appNotifIntent, appDetailsIntent);
+                }
+                break;
+
+            case "reminder_channel":
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    Intent chIntent = new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, pkg)
+                        .putExtra(Settings.EXTRA_CHANNEL_ID, LiveWorkoutService.REMINDER_CHANNEL_ID);
+                    opened = launchFirstResolvableIntent(ctx, chIntent, appNotifIntent, appDetailsIntent);
+                } else {
+                    opened = launchFirstResolvableIntent(ctx, appNotifIntent, appDetailsIntent);
+                }
+                break;
+
+            case "battery":
+                Intent reqIgnoreIntent = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                    ? new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                        .setData(Uri.parse("package:" + pkg))
+                    : null;
+                Intent batteryListIntent = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                    ? new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                    : null;
+                opened = launchFirstResolvableIntent(ctx, reqIgnoreIntent, batteryListIntent, appDetailsIntent);
+                break;
+
+            case "lockscreen":
+                Intent lockIntent = new Intent("android.settings.LOCK_SCREEN_SETTINGS");
+                Intent notifSettingsIntent = new Intent("android.settings.NOTIFICATION_SETTINGS");
+                Intent securityIntent = new Intent(Settings.ACTION_SECURITY_SETTINGS);
+                opened = launchFirstResolvableIntent(ctx, lockIntent, notifSettingsIntent, appNotifIntent, securityIntent);
+                break;
+
+            case "dnd":
+                Intent zenPriority = new Intent("android.settings.ZEN_MODE_PRIORITY_SETTINGS");
+                Intent zenMode = new Intent("android.settings.ZEN_MODE_SETTINGS");
+                Intent policyAccess = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                    ? new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
+                    : null;
+                Intent soundIntent = new Intent(Settings.ACTION_SOUND_SETTINGS);
+                opened = launchFirstResolvableIntent(ctx, zenPriority, zenMode, policyAccess, soundIntent);
+                break;
+
+            case "app_details":
+                opened = launchFirstResolvableIntent(ctx, appDetailsIntent);
+                break;
+
+            case "app_notifications":
+            default:
+                opened = launchFirstResolvableIntent(ctx, appNotifIntent, appDetailsIntent);
+                break;
+        }
+
+        JSObject ret = new JSObject();
+        ret.put("ok", opened);
+        ret.put("target", target);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void openNotificationSettings(PluginCall call) {
+        Context ctx = getContext();
+        String pkg = ctx.getPackageName();
+        Intent appNotifIntent = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+            ? new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, pkg)
+            : new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).setData(Uri.fromParts("package", pkg, null));
+        Intent appDetailsIntent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+            .setData(Uri.fromParts("package", pkg, null));
+        launchFirstResolvableIntent(ctx, appNotifIntent, appDetailsIntent);
         call.resolve();
     }
 
