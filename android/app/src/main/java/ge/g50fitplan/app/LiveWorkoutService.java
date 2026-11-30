@@ -124,6 +124,8 @@ public class LiveWorkoutService extends Service {
         boolean isResting = false;
         int restSecondsLeft = 0;
         boolean hasInstruction = true;
+        boolean showInstructionBox = false;
+        String instructionText = "";
         int nextIncompleteIdx = 0;
         JSONArray setsArray = new JSONArray();
 
@@ -140,6 +142,8 @@ public class LiveWorkoutService extends Service {
                 isResting = obj.optBoolean("isResting", false);
                 restSecondsLeft = Math.max(0, obj.optInt("restSecondsLeft", 0));
                 hasInstruction = obj.optBoolean("hasInstruction", true);
+                showInstructionBox = obj.optBoolean("showInstructionBox", false);
+                instructionText = obj.optString("instructionText", "");
                 nextIncompleteIdx = Math.max(0, obj.optInt("nextSetNumber", 1) - 1);
                 JSONArray arr = obj.optJSONArray("sets");
                 if (arr != null) setsArray = arr;
@@ -208,8 +212,22 @@ public class LiveWorkoutService extends Service {
         expanded.setOnClickPendingIntent(R.id.btn_toggle_exercise, buildActionBroadcast("toggle_exercise", -1, 201));
         expanded.setOnClickPendingIntent(R.id.header_info_box, buildActivityIntent("open_app", -1, 202));
 
-        expanded.setViewVisibility(R.id.btn_instruction, hasInstruction ? View.VISIBLE : View.GONE);
-        expanded.setOnClickPendingIntent(R.id.btn_instruction, buildActivityIntent("open_instruction", -1, 203));
+        expanded.setViewVisibility(R.id.btn_instruction, (hasInstruction || !instructionText.isEmpty()) ? View.VISIBLE : View.GONE);
+        expanded.setTextViewText(R.id.btn_instruction, showInstructionBox ? "✕ დახურვა" : "▶ ინსტრუქცია");
+        expanded.setOnClickPendingIntent(
+            R.id.btn_instruction,
+            !instructionText.isEmpty()
+                ? buildActionBroadcast("toggle_instruction", -1, 203)
+                : buildActivityIntent("open_instruction", -1, 203)
+        );
+
+        boolean showBox = showInstructionBox && !instructionText.isEmpty();
+        expanded.setViewVisibility(R.id.layout_instruction_box, showBox ? View.VISIBLE : View.GONE);
+        if (showBox) {
+            expanded.setTextViewText(R.id.tv_instruction_text, instructionText);
+            expanded.setViewVisibility(R.id.btn_open_video, hasInstruction ? View.VISIBLE : View.GONE);
+            expanded.setOnClickPendingIntent(R.id.btn_open_video, buildActivityIntent("open_instruction", -1, 206));
+        }
 
         // Rest strip
         expanded.setViewVisibility(R.id.layout_rest_bar, isResting ? View.VISIBLE : View.GONE);

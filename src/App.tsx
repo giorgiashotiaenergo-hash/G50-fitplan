@@ -205,6 +205,7 @@ export default function App() {
   const [liveWorkoutIsResting, setLiveWorkoutIsResting] = useState(false);
   const [liveWorkoutElapsed, setLiveWorkoutElapsed] = useState(0);
   const [liveWorkoutIsPaused, setLiveWorkoutIsPaused] = useState(false);
+  const [liveWorkoutShowInstruction, setLiveWorkoutShowInstruction] = useState(false);
   const [liveWorkoutCelebrationOpen, setLiveWorkoutCelebrationOpen] = useState(false);
   const [notificationPermission, setNotificationPermission] = useState<NotificationPermissionState>(() =>
     getNotificationPermissionState()
@@ -2304,6 +2305,13 @@ export default function App() {
           (liveWorkoutExercise.videos && liveWorkoutExercise.videos.length > 0) ||
           liveWorkoutExercise.tips?.length
       );
+      const tipParts = [
+        liveWorkoutExercise.tips?.[0],
+        liveWorkoutExercise.breathingCue ? `სუნთქვა: ${liveWorkoutExercise.breathingCue}` : '',
+      ].filter(Boolean);
+      const instructionText =
+        tipParts.join(' • ') ||
+        (liveWorkoutExercise.setsReps ? `გეგმა: ${liveWorkoutExercise.setsReps}` : '');
 
       void syncNativeWorkoutNotification({
         exerciseName: liveWorkoutExercise.name,
@@ -2317,6 +2325,8 @@ export default function App() {
         isResting: liveWorkoutIsResting,
         restSecondsLeft: liveWorkoutRestLeft,
         hasInstruction,
+        showInstructionBox: liveWorkoutShowInstruction,
+        instructionText,
         sets: buildSetItemsForNotification(
           totalSets,
           activeSets,
@@ -2347,6 +2357,7 @@ export default function App() {
     liveWorkoutIsResting,
     liveWorkoutRestLeft,
     liveWorkoutIsPaused,
+    liveWorkoutShowInstruction,
     elapsedBucket30s,
     reminderSettings.liveWorkoutNotification,
     notificationPermission,
@@ -2444,6 +2455,9 @@ export default function App() {
           break;
         case 'next_exercise':
           liveSwHandlersRef.current.nextExercise();
+          break;
+        case 'toggle_instruction':
+          setLiveWorkoutShowInstruction((prev) => !prev);
           break;
         case 'open_instruction':
           liveSwHandlersRef.current.openInstruction();
