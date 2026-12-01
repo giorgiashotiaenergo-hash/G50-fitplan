@@ -7,9 +7,9 @@
     android:gravity="center_vertical"
     android:orientation="horizontal"
     android:paddingLeft="10dp"
-    android:paddingTop="4dp"
+    android:paddingTop="5dp"
     android:paddingRight="10dp"
-    android:paddingBottom="4dp">
+    android:paddingBottom="5dp">
 
     <TextView
         android:id="@+id/collapsed_checkbox"
@@ -37,7 +37,7 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="Leg Press (1/12)"
+            android:text="Leg Press • მისვლა 1/3"
             android:textColor="#FFFFFF"
             android:textSize="13sp"
             android:textStyle="bold" />
@@ -49,8 +49,8 @@
             android:layout_marginTop="1dp"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="სეტი 1/3 • 20კგ × 15"
-            android:textColor="#94A3B8"
+            android:text="20კგ × 15 • შესრულდა 0/3 • ვარჯიში 1/12"
+            android:textColor="#CBD5E1"
             android:textSize="11sp" />
     </LinearLayout>
 

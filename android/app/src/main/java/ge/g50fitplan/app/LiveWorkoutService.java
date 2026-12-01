@@ -9,9 +9,12 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.IBinder;
+import android.util.LruCache;
 import android.view.View;
 import android.widget.RemoteViews;
 
@@ -23,7 +26,15 @@ import androidx.core.content.ContextCompat;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class LiveWorkoutService extends Service {
     public static final String CHANNEL_ID = "g50_live_workout_v5";
@@ -40,6 +51,9 @@ public class LiveWorkoutService extends Service {
     public static volatile String lastPostStatus = "idle";
 
     private static final int MAX_SETS_UI = 6;
+    private static final LruCache<String, Bitmap[]> FRAME_CACHE = new LruCache<>(6);
+    private static final Set<String> FETCHING_VIDEO_IDS = Collections.synchronizedSet(new HashSet<>());
+    private static final ExecutorService FRAME_EXECUTOR = Executors.newSingleThreadExecutor();
 
     public static String postNow(Context context, String payloadJson) {
         if (context == null || payloadJson == null) {
@@ -299,6 +313,8 @@ public class LiveWorkoutService extends Service {
     private static class WorkoutData {
         String exerciseName = "G50 fitplan";
         String muscleGroup = "";
+        String dayTitle = "";
+        String setsRepsTarget = "";
         boolean exerciseCompleted = false;
         int exerciseIndex = 0;
         int totalExercises = 1;
@@ -309,7 +325,10 @@ public class LiveWorkoutService extends Service {
         boolean hasInstruction = true;
         boolean showInstructionBox = false;
         String instructionText = "";
+        String youtubeVideoId = "";
         int nextIncompleteIdx = 0;
+        int totalSets = 0;
+        int completedSetsCount = 0;
         JSONArray setsArray = new JSONArray();
     }
 
@@ -320,6 +339,8 @@ public class LiveWorkoutService extends Service {
                 JSONObject obj = new JSONObject(payloadJson);
                 d.exerciseName = obj.optString("exerciseName", d.exerciseName);
                 d.muscleGroup = obj.optString("muscleGroup", "");
+                d.dayTitle = obj.optString("dayTitle", "");
+                d.setsRepsTarget = obj.optString("setsRepsTarget", "");
                 d.exerciseCompleted = obj.optBoolean("exerciseCompleted", false);
                 d.exerciseIndex = obj.optInt("exerciseIndex", 0);
                 d.totalExercises = Math.max(1, obj.optInt("totalExercises", 1));
@@ -330,53 +351,168 @@ public class LiveWorkoutService extends Service {
                 d.hasInstruction = obj.optBoolean("hasInstruction", true);
                 d.showInstructionBox = obj.optBoolean("showInstructionBox", false);
                 d.instructionText = obj.optString("instructionText", "");
+                d.youtubeVideoId = obj.optString("youtubeVideoId", "").replaceAll("[^a-zA-Z0-9_-]", "");
                 d.nextIncompleteIdx = Math.max(0, obj.optInt("nextSetNumber", 1) - 1);
                 JSONArray arr = obj.optJSONArray("sets");
                 if (arr != null) d.setsArray = arr;
+
+                int completedCalc = 0;
+                for (int i = 0; i < d.setsArray.length(); i++) {
+                    JSONObject s = d.setsArray.optJSONObject(i);
+                    if (s != null && s.optBoolean("completed", false)) {
+                        completedCalc++;
+                    }
+                }
+                int parsedTotal = obj.optInt("totalSets", 0);
+                d.totalSets = Math.max(1, parsedTotal > 0 ? parsedTotal : Math.max(1, d.setsArray.length()));
+                int parsedCompleted = obj.optInt("completedSetsCount", -1);
+                d.completedSetsCount = parsedCompleted >= 0 ? Math.min(parsedCompleted, d.totalSets) : Math.min(completedCalc, d.totalSets);
             } catch (Exception ignored) {
             }
         }
         return d;
     }
 
+    private static Bitmap downloadScaledFrame(String urlStr) {
+        HttpURLConnection conn = null;
+        InputStream in = null;
+        try {
+            URL url = new URL(urlStr);
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setConnectTimeout(4500);
+            conn.setReadTimeout(4500);
+            conn.setInstanceFollowRedirects(true);
+            conn.setRequestMethod("GET");
+            if (conn.getResponseCode() != HttpURLConnection.HTTP_OK) {
+                return null;
+            }
+            in = conn.getInputStream();
+            Bitmap raw = BitmapFactory.decodeStream(in);
+            if (raw == null) return null;
+            Bitmap scaled = Bitmap.createScaledBitmap(raw, 144, 108, true);
+            if (scaled != raw) {
+                raw.recycle();
+            }
+            return scaled;
+        } catch (Exception ignored) {
+            return null;
+        } finally {
+            if (in != null) {
+                try {
+                    in.close();
+                } catch (Exception ignored) {
+                }
+            }
+            if (conn != null) {
+                conn.disconnect();
+            }
+        }
+    }
+
+    private static void fetchYoutubeMotionFramesAsync(Context context, String videoId) {
+        if (context == null || videoId == null || videoId.isEmpty()) return;
+        if (FRAME_CACHE.get(videoId) != null) return;
+        if (!FETCHING_VIDEO_IDS.add(videoId)) return;
+
+        final Context appCtx = context.getApplicationContext();
+        FRAME_EXECUTOR.execute(() -> {
+            try {
+                Bitmap[] frames = new Bitmap[3];
+                String[] urls = {
+                    "https://img.youtube.com/vi/" + videoId + "/1.jpg",
+                    "https://img.youtube.com/vi/" + videoId + "/2.jpg",
+                    "https://img.youtube.com/vi/" + videoId + "/3.jpg"
+                };
+                Bitmap fallback = null;
+                for (int i = 0; i < 3; i++) {
+                    frames[i] = downloadScaledFrame(urls[i]);
+                    if (frames[i] != null && fallback == null) {
+                        fallback = frames[i];
+                    }
+                }
+                if (fallback != null) {
+                    for (int i = 0; i < 3; i++) {
+                        if (frames[i] == null) {
+                            frames[i] = fallback;
+                        }
+                    }
+                    FRAME_CACHE.put(videoId, frames);
+
+                    SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+                    String latestPayload = prefs.getString(KEY_LAST_PAYLOAD, null);
+                    if (latestPayload != null) {
+                        WorkoutData latest = parsePayload(latestPayload);
+                        if (latest.showInstructionBox && videoId.equals(latest.youtubeVideoId)) {
+                            if (NotificationManagerCompat.from(appCtx).areNotificationsEnabled()) {
+                                Notification updated = buildChecklistNotification(appCtx, latest);
+                                try {
+                                    NotificationManagerCompat.from(appCtx).notify(NOTIFICATION_ID, updated);
+                                } catch (SecurityException ignored) {
+                                }
+                            }
+                        }
+                    }
+                }
+            } finally {
+                FETCHING_VIDEO_IDS.remove(videoId);
+            }
+        });
+    }
+
+    private static String getActiveSetTargetLabel(WorkoutData d) {
+        int idx = Math.min(d.nextIncompleteIdx, Math.max(0, d.setsArray.length() - 1));
+        if (idx >= 0 && idx < d.setsArray.length()) {
+            JSONObject sObj = d.setsArray.optJSONObject(idx);
+            if (sObj != null) {
+                String w = sObj.optString("weightLabel", "");
+                String r = sObj.optString("repsLabel", "");
+                if (!w.isEmpty() && !r.isEmpty()) return w + " ×" + r;
+                if (!w.isEmpty()) return w;
+                if (!r.isEmpty()) return "×" + r;
+            }
+        }
+        return "";
+    }
+
     private static String formatActiveSubtitle(WorkoutData d) {
         String restStr = String.format(Locale.US, "%02d:%02d", d.restSecondsLeft / 60, d.restSecondsLeft % 60);
-        int setCount = Math.max(1, Math.min(MAX_SETS_UI, d.setsArray.length()));
+        int setTotal = Math.max(1, d.totalSets);
+        int currentApproach = Math.min(d.nextIncompleteIdx + 1, setTotal);
         if (d.showInstructionBox && !d.instructionText.isEmpty()) {
             return "ℹ " + d.instructionText;
         }
         if (d.isResting) {
-            return "⏳ შესვენება: " + restStr + " • შემდეგი: სეტი " + Math.min(d.nextIncompleteIdx + 1, setCount) + "/" + setCount;
+            return "⏳ შესვენება: " + restStr + " • შემდეგი: მისვლა " + currentApproach + "/" + setTotal;
         }
-        if (d.exerciseCompleted) {
-            return "✓ ყველა სეტი შესრულდა (" + setCount + "/" + setCount + ")";
+        if (d.exerciseCompleted || d.completedSetsCount >= setTotal) {
+            return "✓ შესრულდა ყველა (" + d.completedSetsCount + "/" + setTotal + ") • ვარჯიში " + (d.exerciseIndex + 1) + "/" + d.totalExercises;
         }
-        String activeSummary = "";
-        if (d.nextIncompleteIdx < d.setsArray.length()) {
-            JSONObject sObj = d.setsArray.optJSONObject(d.nextIncompleteIdx);
-            if (sObj != null) {
-                String w = sObj.optString("weightLabel", "");
-                String r = sObj.optString("repsLabel", "");
-                if (!w.isEmpty() && !r.isEmpty()) activeSummary = " • " + w + " ×" + r;
-                else if (!w.isEmpty()) activeSummary = " • " + w;
-                else if (!r.isEmpty()) activeSummary = " • ×" + r;
-            }
-        }
-        String musclePrefix = d.muscleGroup.isEmpty() ? "" : (d.muscleGroup + " • ");
-        return musclePrefix + "სეტი " + Math.min(d.nextIncompleteIdx + 1, setCount) + "/" + setCount + activeSummary;
+        String activeSummary = getActiveSetTargetLabel(d);
+        String prefix = activeSummary.isEmpty() ? "" : (activeSummary + " • ");
+        return prefix + "შესრულდა " + d.completedSetsCount + "/" + setTotal + " • ვარჯ. " + (d.exerciseIndex + 1) + "/" + d.totalExercises;
     }
 
     private static Notification buildChecklistNotification(Context ctx, WorkoutData d) {
         String restStr = String.format(Locale.US, "%02d:%02d", d.restSecondsLeft / 60, d.restSecondsLeft % 60);
+        int totalSetsAll = Math.max(1, d.totalSets);
+        int completedSets = Math.min(d.completedSetsCount, totalSetsAll);
+        int remainingSets = Math.max(0, totalSetsAll - completedSets);
+        int currentApproach = Math.min(d.nextIncompleteIdx + 1, totalSetsAll);
+        boolean allSetsDone = d.exerciseCompleted || completedSets >= totalSetsAll;
+        String activeSummary = getActiveSetTargetLabel(d);
+
         String collapsedSub = formatActiveSubtitle(d);
-        String title = d.exerciseName + " (" + (d.exerciseIndex + 1) + "/" + d.totalExercises + ")";
+        String collapsedTitle = allSetsDone
+            ? (d.exerciseName + " • ✓ " + totalSetsAll + "/" + totalSetsAll)
+            : (d.exerciseName + " • მისვლა " + currentApproach + "/" + totalSetsAll);
+        String fallbackTitle = d.exerciseName + " (" + (d.exerciseIndex + 1) + "/" + d.totalExercises + ")";
 
         try {
             int setCount = Math.min(MAX_SETS_UI, d.setsArray.length());
             String pkg = ctx.getPackageName();
 
             RemoteViews collapsed = new RemoteViews(pkg, R.layout.notification_workout_collapsed);
-            collapsed.setTextViewText(R.id.collapsed_title, title);
+            collapsed.setTextViewText(R.id.collapsed_title, collapsedTitle);
             collapsed.setTextViewText(R.id.collapsed_subtitle, collapsedSub);
 
             collapsed.setInt(
@@ -398,10 +534,17 @@ public class LiveWorkoutService extends Service {
 
             RemoteViews expanded = new RemoteViews(pkg, R.layout.notification_workout_expanded);
             expanded.setTextViewText(R.id.tv_exercise_name, d.exerciseName);
-            expanded.setTextViewText(
-                R.id.tv_muscle_group,
-                d.muscleGroup.isEmpty() ? ("ვარჯიში " + (d.exerciseIndex + 1) + "/" + d.totalExercises) : d.muscleGroup
-            );
+            StringBuilder subInfo = new StringBuilder();
+            if (!d.muscleGroup.isEmpty()) subInfo.append(d.muscleGroup);
+            if (!d.setsRepsTarget.isEmpty()) {
+                if (subInfo.length() > 0) subInfo.append(" • ");
+                subInfo.append("გეგმა: ").append(d.setsRepsTarget);
+            }
+            if (subInfo.length() == 0) {
+                subInfo.append("ვარჯიში ").append(d.exerciseIndex + 1).append("/").append(d.totalExercises);
+            }
+            expanded.setTextViewText(R.id.tv_muscle_group, subInfo.toString());
+
             expanded.setInt(
                 R.id.btn_toggle_exercise,
                 "setBackgroundResource",
@@ -411,21 +554,56 @@ public class LiveWorkoutService extends Service {
             expanded.setOnClickPendingIntent(R.id.btn_toggle_exercise, buildActionBroadcast(ctx, "toggle_exercise", -1, 201));
             expanded.setOnClickPendingIntent(R.id.header_info_box, buildActivityIntent(ctx, "open_app", -1, 202));
 
+            // Dedicated Approach / Total Sets Status Banner & Progress Bar
+            String badgeText = allSetsDone
+                ? ("✓ შესრულდა " + completedSets + " / სულ " + totalSetsAll)
+                : ("მისვლა " + currentApproach + " / სულ " + totalSetsAll);
+            expanded.setTextViewText(R.id.tv_set_status_badge, badgeText);
+            expanded.setTextColor(R.id.tv_set_status_badge, Color.parseColor(allSetsDone ? "#34D399" : "#FB923C"));
+
+            String targetDetail = (activeSummary.isEmpty() ? "" : (activeSummary + " • "))
+                + "შესრ. " + completedSets + " • დარჩა " + remainingSets;
+            expanded.setTextViewText(R.id.tv_set_target_detail, targetDetail);
+
+            int progressPct = Math.round((completedSets * 100f) / totalSetsAll);
+            expanded.setProgressBar(R.id.pb_sets_progress, 100, progressPct, false);
+            expanded.setTextViewText(R.id.tv_sets_progress_pct, progressPct + "%");
+
             expanded.setViewVisibility(R.id.btn_instruction, (d.hasInstruction || !d.instructionText.isEmpty()) ? View.VISIBLE : View.GONE);
             expanded.setTextViewText(R.id.btn_instruction, d.showInstructionBox ? "✕ დახურვა" : "▶ ინსტრუქცია");
             expanded.setOnClickPendingIntent(
                 R.id.btn_instruction,
-                !d.instructionText.isEmpty()
+                (!d.instructionText.isEmpty() || !d.youtubeVideoId.isEmpty())
                     ? buildActionBroadcast(ctx, "toggle_instruction", -1, 203)
                     : buildActivityIntent(ctx, "open_instruction", -1, 203)
             );
 
-            boolean showBox = d.showInstructionBox && !d.instructionText.isEmpty();
+            boolean showBox = d.showInstructionBox && (!d.instructionText.isEmpty() || !d.youtubeVideoId.isEmpty());
             expanded.setViewVisibility(R.id.layout_instruction_box, showBox ? View.VISIBLE : View.GONE);
             if (showBox) {
-                expanded.setTextViewText(R.id.tv_instruction_text, d.instructionText);
+                expanded.setTextViewText(
+                    R.id.tv_instruction_text,
+                    d.instructionText.isEmpty() ? "დააჭირეთ ვიდეოს სანახავად" : d.instructionText
+                );
                 expanded.setViewVisibility(R.id.btn_open_video, d.hasInstruction ? View.VISIBLE : View.GONE);
                 expanded.setOnClickPendingIntent(R.id.btn_open_video, buildActivityIntent(ctx, "open_instruction", -1, 206));
+
+                if (!d.youtubeVideoId.isEmpty()) {
+                    Bitmap[] frames = FRAME_CACHE.get(d.youtubeVideoId);
+                    if (frames != null && frames.length == 3) {
+                        expanded.setViewVisibility(R.id.vf_exercise_preview, View.VISIBLE);
+                        expanded.setImageViewBitmap(R.id.iv_preview_0, frames[0]);
+                        expanded.setImageViewBitmap(R.id.iv_preview_1, frames[1]);
+                        expanded.setImageViewBitmap(R.id.iv_preview_2, frames[2]);
+                    } else {
+                        expanded.setViewVisibility(R.id.vf_exercise_preview, View.GONE);
+                        fetchYoutubeMotionFramesAsync(ctx, d.youtubeVideoId);
+                    }
+                } else {
+                    expanded.setViewVisibility(R.id.vf_exercise_preview, View.GONE);
+                }
+            } else {
+                expanded.setViewVisibility(R.id.vf_exercise_preview, View.GONE);
             }
 
             expanded.setViewVisibility(R.id.layout_rest_bar, d.isResting ? View.VISIBLE : View.GONE);
@@ -442,6 +620,10 @@ public class LiveWorkoutService extends Service {
             int[] numIds = {
                 R.id.tv_set_num_0, R.id.tv_set_num_1, R.id.tv_set_num_2,
                 R.id.tv_set_num_3, R.id.tv_set_num_4, R.id.tv_set_num_5
+            };
+            int[] labelIds = {
+                R.id.tv_set_label_0, R.id.tv_set_label_1, R.id.tv_set_label_2,
+                R.id.tv_set_label_3, R.id.tv_set_label_4, R.id.tv_set_label_5
             };
             int[] weightIds = {
                 R.id.tv_set_weight_0, R.id.tv_set_weight_1, R.id.tv_set_weight_2,
@@ -473,7 +655,13 @@ public class LiveWorkoutService extends Service {
 
                 expanded.setInt(boxIds[i], "setBackgroundResource", bgRes);
                 expanded.setTextViewText(numIds[i], done ? "✓" : String.valueOf(i + 1));
-                expanded.setTextColor(numIds[i], Color.parseColor(done ? "#6EE7B7" : "#CBD5E1"));
+                expanded.setTextColor(numIds[i], Color.parseColor(done ? "#6EE7B7" : (isTargetNext ? "#FDBA74" : "#CBD5E1")));
+
+                expanded.setTextViewText(
+                    labelIds[i],
+                    done ? ("შესრ. " + (i + 1)) : (isTargetNext ? ("▶ მისვ. " + (i + 1)) : ("მისვ. " + (i + 1)))
+                );
+                expanded.setTextColor(labelIds[i], Color.parseColor(done ? "#6EE7B7" : (isTargetNext ? "#FB923C" : "#94A3B8")));
 
                 if (!wLabel.isEmpty()) {
                     expanded.setViewVisibility(weightIds[i], View.VISIBLE);
@@ -486,7 +674,7 @@ public class LiveWorkoutService extends Service {
                 if (!rLabel.isEmpty()) {
                     expanded.setViewVisibility(repsIds[i], View.VISIBLE);
                     expanded.setTextViewText(repsIds[i], "×" + rLabel);
-                    expanded.setTextColor(repsIds[i], Color.parseColor(done ? "#6EE7B7" : "#94A3B8"));
+                    expanded.setTextColor(repsIds[i], Color.parseColor(done ? "#6EE7B7" : "#CBD5E1"));
                 } else {
                     expanded.setViewVisibility(repsIds[i], View.GONE);
                 }
@@ -496,14 +684,14 @@ public class LiveWorkoutService extends Service {
 
             expanded.setTextColor(R.id.btn_prev_exercise, Color.parseColor(d.hasPrev ? "#FFFFFF" : "#475569"));
             expanded.setOnClickPendingIntent(R.id.btn_prev_exercise, buildActionBroadcast(ctx, "prev_exercise", -1, 401));
-            expanded.setTextViewText(R.id.tv_exercise_counter, (d.exerciseIndex + 1) + " / " + d.totalExercises);
+            expanded.setTextViewText(R.id.tv_exercise_counter, "ვარჯიში " + (d.exerciseIndex + 1) + " / " + d.totalExercises);
             expanded.setOnClickPendingIntent(R.id.tv_exercise_counter, buildActivityIntent(ctx, "open_app", -1, 402));
             expanded.setTextViewText(R.id.btn_next_exercise, d.hasNext ? "შემდეგი ▶" : "🏆 დასრულება");
             expanded.setOnClickPendingIntent(R.id.btn_next_exercise, buildActionBroadcast(ctx, "next_exercise", -1, 403));
 
             return new NotificationCompat.Builder(ctx, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_workout)
-                .setContentTitle(title)
+                .setContentTitle(collapsedTitle)
                 .setContentText(collapsedSub)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
@@ -518,7 +706,7 @@ public class LiveWorkoutService extends Service {
         } catch (Exception ignored) {
             return new NotificationCompat.Builder(ctx, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_workout)
-                .setContentTitle(title)
+                .setContentTitle(fallbackTitle)
                 .setContentText(collapsedSub)
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(
                     collapsedSub + (d.instructionText.isEmpty() ? "" : ("\nℹ " + d.instructionText))

@@ -5,9 +5,9 @@
     android:layout_height="wrap_content"
     android:background="@drawable/bg_notif_card"
     android:orientation="vertical"
-    android:padding="8dp">
+    android:padding="10dp">
 
-    <!-- Header Row: Checkbox + Title/Muscle + Instruction Pill -->
+    <!-- Header Row: Checkbox + Exercise Name / Muscle + Instruction Button -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -16,13 +16,13 @@
 
         <TextView
             android:id="@+id/btn_toggle_exercise"
-            android:layout_width="28dp"
-            android:layout_height="28dp"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
             android:background="@drawable/bg_notif_checkbox_unchecked"
             android:gravity="center"
             android:text=""
             android:textColor="#FFFFFF"
-            android:textSize="14sp"
+            android:textSize="15sp"
             android:textStyle="bold" />
 
         <LinearLayout
@@ -42,7 +42,7 @@
                 android:maxLines="1"
                 android:text="Leg Press"
                 android:textColor="#FFFFFF"
-                android:textSize="14sp"
+                android:textSize="15sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -52,7 +52,7 @@
                 android:layout_marginTop="1dp"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="ფეხები"
+                android:text="ფეხები • გეგმა: 3×12-15"
                 android:textColor="#94A3B8"
                 android:textSize="11sp" />
         </LinearLayout>
@@ -60,7 +60,7 @@
         <TextView
             android:id="@+id/btn_instruction"
             android:layout_width="wrap_content"
-            android:layout_height="30dp"
+            android:layout_height="32dp"
             android:background="@drawable/bg_notif_instruction_btn"
             android:gravity="center"
             android:paddingLeft="11dp"
@@ -71,20 +71,123 @@
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- Collapsible Instruction Mini-Frame inside Notification -->
+    <!-- Prominent Approach / Set Progress Banner -->
+    <LinearLayout
+        android:id="@+id/layout_set_summary"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="7dp"
+        android:background="@drawable/bg_notif_status_banner"
+        android:orientation="vertical"
+        android:paddingLeft="10dp"
+        android:paddingTop="7dp"
+        android:paddingRight="10dp"
+        android:paddingBottom="7dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/tv_set_status_badge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="მისვლა 1 / სულ 3"
+                android:textColor="#FB923C"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tv_set_target_detail"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:gravity="end"
+                android:maxLines="1"
+                android:text="20კგ × 15 • შესრ. 0 • დარჩა 3"
+                android:textColor="#E2E8F0"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="5dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ProgressBar
+                android:id="@+id/pb_sets_progress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="0dp"
+                android:layout_height="6dp"
+                android:layout_weight="1"
+                android:max="100"
+                android:progress="0"
+                android:progressDrawable="@drawable/bg_notif_progress" />
+
+            <TextView
+                android:id="@+id/tv_sets_progress_pct"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:text="0%"
+                android:textColor="#94A3B8"
+                android:textSize="10.5sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Collapsible Instruction + ViewFlipper Motion Preview inside Notification -->
     <LinearLayout
         android:id="@+id/layout_instruction_box"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="7dp"
+        android:layout_marginTop="6dp"
         android:background="@drawable/bg_notif_set_unchecked"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingLeft="9dp"
+        android:paddingLeft="8dp"
         android:paddingTop="6dp"
-        android:paddingRight="7dp"
+        android:paddingRight="8dp"
         android:paddingBottom="6dp"
         android:visibility="gone">
+
+        <ViewFlipper
+            android:id="@+id/vf_exercise_preview"
+            android:layout_width="76dp"
+            android:layout_height="56dp"
+            android:layout_marginEnd="8dp"
+            android:autoStart="true"
+            android:background="#020617"
+            android:flipInterval="850"
+            android:visibility="gone">
+
+            <ImageView
+                android:id="@+id/iv_preview_0"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="კადრი 1"
+                android:scaleType="centerCrop" />
+
+            <ImageView
+                android:id="@+id/iv_preview_1"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="კადრი 2"
+                android:scaleType="centerCrop" />
+
+            <ImageView
+                android:id="@+id/iv_preview_2"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="კადრი 3"
+                android:scaleType="centerCrop" />
+        </ViewFlipper>
 
         <TextView
             android:id="@+id/tv_instruction_text"
@@ -101,14 +204,14 @@
         <TextView
             android:id="@+id/btn_open_video"
             android:layout_width="wrap_content"
-            android:layout_height="26dp"
+            android:layout_height="28dp"
             android:background="@drawable/bg_notif_instruction_btn"
             android:gravity="center"
-            android:paddingLeft="8dp"
-            android:paddingRight="8dp"
+            android:paddingLeft="9dp"
+            android:paddingRight="9dp"
             android:text="▶ ვიდეო"
             android:textColor="#FFFFFF"
-            android:textSize="10sp"
+            android:textSize="10.5sp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -117,7 +220,7 @@
         android:id="@+id/layout_rest_bar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="7dp"
+        android:layout_marginTop="6dp"
         android:background="@drawable/bg_notif_set_active"
         android:gravity="center_vertical"
         android:orientation="horizontal"
@@ -134,26 +237,26 @@
             android:layout_weight="1"
             android:text="⏳ შესვენება: 00:45"
             android:textColor="#FDBA74"
-            android:textSize="11sp"
+            android:textSize="11.5sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/btn_add_rest"
             android:layout_width="wrap_content"
-            android:layout_height="24dp"
+            android:layout_height="26dp"
             android:background="@drawable/bg_notif_nav_btn"
             android:gravity="center"
             android:paddingLeft="8dp"
             android:paddingRight="8dp"
             android:text="+15წმ"
             android:textColor="#FFFFFF"
-            android:textSize="10sp"
+            android:textSize="10.5sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/btn_skip_rest"
             android:layout_width="wrap_content"
-            android:layout_height="24dp"
+            android:layout_height="26dp"
             android:layout_marginStart="5dp"
             android:background="@drawable/bg_notif_instruction_btn"
             android:gravity="center"
@@ -161,7 +264,7 @@
             android:paddingRight="8dp"
             android:text="⏭ მოხსნა"
             android:textColor="#FFFFFF"
-            android:textSize="10sp"
+            android:textSize="10.5sp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -169,11 +272,11 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:layout_marginTop="6dp"
-        android:layout_marginBottom="6dp"
+        android:layout_marginTop="7dp"
+        android:layout_marginBottom="7dp"
         android:background="#1E293B" />
 
-    <!-- Set Boxes Row 1 (Sets 1..4) -->
+    <!-- Enlarged Set Boxes Row 1 (Sets 1..4) -->
     <LinearLayout
         android:id="@+id/layout_sets_row1"
         android:layout_width="match_parent"
@@ -184,31 +287,48 @@
         <LinearLayout
             android:id="@+id/btn_set_0"
             android:layout_width="0dp"
-            android:layout_height="44dp"
+            android:layout_height="52dp"
             android:layout_weight="1"
             android:background="@drawable/bg_notif_set_unchecked"
             android:gravity="center"
-            android:orientation="horizontal"
-            android:paddingLeft="5dp"
-            android:paddingRight="5dp">
-
-            <TextView
-                android:id="@+id/tv_set_num_0"
-                android:layout_width="17dp"
-                android:layout_height="17dp"
-                android:background="@drawable/bg_notif_set_badge"
-                android:gravity="center"
-                android:text="1"
-                android:textColor="#CBD5E1"
-                android:textSize="10sp"
-                android:textStyle="bold" />
+            android:orientation="vertical"
+            android:padding="4dp">
 
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="5dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/tv_set_num_0"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:background="@drawable/bg_notif_set_badge"
+                    android:gravity="center"
+                    android:text="1"
+                    android:textColor="#CBD5E1"
+                    android:textSize="9.5sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tv_set_label_0"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:maxLines="1"
+                    android:text="მისვ. 1"
+                    android:textColor="#94A3B8"
+                    android:textSize="9.5sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
                 android:gravity="center"
-                android:orientation="vertical">
+                android:orientation="horizontal">
 
                 <TextView
                     android:id="@+id/tv_set_weight_0"
@@ -217,17 +337,18 @@
                     android:maxLines="1"
                     android:text="20კგ"
                     android:textColor="#FFFFFF"
-                    android:textSize="11sp"
+                    android:textSize="11.5sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/tv_set_reps_0"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="2dp"
                     android:maxLines="1"
                     android:text="×15"
-                    android:textColor="#94A3B8"
-                    android:textSize="10sp" />
+                    android:textColor="#CBD5E1"
+                    android:textSize="10.5sp" />
             </LinearLayout>
         </LinearLayout>
 
@@ -235,32 +356,49 @@
         <LinearLayout
             android:id="@+id/btn_set_1"
             android:layout_width="0dp"
-            android:layout_height="44dp"
+            android:layout_height="52dp"
             android:layout_marginStart="5dp"
             android:layout_weight="1"
             android:background="@drawable/bg_notif_set_unchecked"
             android:gravity="center"
-            android:orientation="horizontal"
-            android:paddingLeft="5dp"
-            android:paddingRight="5dp">
-
-            <TextView
-                android:id="@+id/tv_set_num_1"
-                android:layout_width="17dp"
-                android:layout_height="17dp"
-                android:background="@drawable/bg_notif_set_badge"
-                android:gravity="center"
-                android:text="2"
-                android:textColor="#CBD5E1"
-                android:textSize="10sp"
-                android:textStyle="bold" />
+            android:orientation="vertical"
+            android:padding="4dp">
 
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="5dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/tv_set_num_1"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:background="@drawable/bg_notif_set_badge"
+                    android:gravity="center"
+                    android:text="2"
+                    android:textColor="#CBD5E1"
+                    android:textSize="9.5sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tv_set_label_1"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:maxLines="1"
+                    android:text="მისვ. 2"
+                    android:textColor="#94A3B8"
+                    android:textSize="9.5sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
                 android:gravity="center"
-                android:orientation="vertical">
+                android:orientation="horizontal">
 
                 <TextView
                     android:id="@+id/tv_set_weight_1"
@@ -269,17 +407,18 @@
                     android:maxLines="1"
                     android:text="20კგ"
                     android:textColor="#FFFFFF"
-                    android:textSize="11sp"
+                    android:textSize="11.5sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/tv_set_reps_1"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="2dp"
                     android:maxLines="1"
                     android:text="×12"
-                    android:textColor="#94A3B8"
-                    android:textSize="10sp" />
+                    android:textColor="#CBD5E1"
+                    android:textSize="10.5sp" />
             </LinearLayout>
         </LinearLayout>
 
@@ -287,32 +426,49 @@
         <LinearLayout
             android:id="@+id/btn_set_2"
             android:layout_width="0dp"
-            android:layout_height="44dp"
+            android:layout_height="52dp"
             android:layout_marginStart="5dp"
             android:layout_weight="1"
             android:background="@drawable/bg_notif_set_unchecked"
             android:gravity="center"
-            android:orientation="horizontal"
-            android:paddingLeft="5dp"
-            android:paddingRight="5dp">
-
-            <TextView
-                android:id="@+id/tv_set_num_2"
-                android:layout_width="17dp"
-                android:layout_height="17dp"
-                android:background="@drawable/bg_notif_set_badge"
-                android:gravity="center"
-                android:text="3"
-                android:textColor="#CBD5E1"
-                android:textSize="10sp"
-                android:textStyle="bold" />
+            android:orientation="vertical"
+            android:padding="4dp">
 
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="5dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/tv_set_num_2"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:background="@drawable/bg_notif_set_badge"
+                    android:gravity="center"
+                    android:text="3"
+                    android:textColor="#CBD5E1"
+                    android:textSize="9.5sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tv_set_label_2"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:maxLines="1"
+                    android:text="მისვ. 3"
+                    android:textColor="#94A3B8"
+                    android:textSize="9.5sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
                 android:gravity="center"
-                android:orientation="vertical">
+                android:orientation="horizontal">
 
                 <TextView
                     android:id="@+id/tv_set_weight_2"
@@ -321,17 +477,18 @@
                     android:maxLines="1"
                     android:text="20კგ"
                     android:textColor="#FFFFFF"
-                    android:textSize="11sp"
+                    android:textSize="11.5sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/tv_set_reps_2"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="2dp"
                     android:maxLines="1"
                     android:text="×12"
-                    android:textColor="#94A3B8"
-                    android:textSize="10sp" />
+                    android:textColor="#CBD5E1"
+                    android:textSize="10.5sp" />
             </LinearLayout>
         </LinearLayout>
 
@@ -339,33 +496,50 @@
         <LinearLayout
             android:id="@+id/btn_set_3"
             android:layout_width="0dp"
-            android:layout_height="44dp"
+            android:layout_height="52dp"
             android:layout_marginStart="5dp"
             android:layout_weight="1"
             android:background="@drawable/bg_notif_set_unchecked"
             android:gravity="center"
-            android:orientation="horizontal"
-            android:paddingLeft="5dp"
-            android:paddingRight="5dp"
+            android:orientation="vertical"
+            android:padding="4dp"
             android:visibility="gone">
-
-            <TextView
-                android:id="@+id/tv_set_num_3"
-                android:layout_width="17dp"
-                android:layout_height="17dp"
-                android:background="@drawable/bg_notif_set_badge"
-                android:gravity="center"
-                android:text="4"
-                android:textColor="#CBD5E1"
-                android:textSize="10sp"
-                android:textStyle="bold" />
 
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="5dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/tv_set_num_3"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:background="@drawable/bg_notif_set_badge"
+                    android:gravity="center"
+                    android:text="4"
+                    android:textColor="#CBD5E1"
+                    android:textSize="9.5sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tv_set_label_3"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:maxLines="1"
+                    android:text="მისვ. 4"
+                    android:textColor="#94A3B8"
+                    android:textSize="9.5sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
                 android:gravity="center"
-                android:orientation="vertical">
+                android:orientation="horizontal">
 
                 <TextView
                     android:id="@+id/tv_set_weight_3"
@@ -374,17 +548,18 @@
                     android:maxLines="1"
                     android:text="20კგ"
                     android:textColor="#FFFFFF"
-                    android:textSize="11sp"
+                    android:textSize="11.5sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/tv_set_reps_3"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="2dp"
                     android:maxLines="1"
                     android:text="×12"
-                    android:textColor="#94A3B8"
-                    android:textSize="10sp" />
+                    android:textColor="#CBD5E1"
+                    android:textSize="10.5sp" />
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>
@@ -402,7 +577,7 @@
         <LinearLayout
             android:id="@+id/btn_set_4"
             android:layout_width="0dp"
-            android:layout_height="40dp"
+            android:layout_height="44dp"
             android:layout_weight="1"
             android:background="@drawable/bg_notif_set_unchecked"
             android:gravity="center"
@@ -422,6 +597,17 @@
                 android:textStyle="bold" />
 
             <TextView
+                android:id="@+id/tv_set_label_4"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="5dp"
+                android:maxLines="1"
+                android:text="მისვ. 5"
+                android:textColor="#94A3B8"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+
+            <TextView
                 android:id="@+id/tv_set_weight_4"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -429,7 +615,7 @@
                 android:maxLines="1"
                 android:text="20კგ"
                 android:textColor="#FFFFFF"
-                android:textSize="11sp"
+                android:textSize="11.5sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -439,15 +625,15 @@
                 android:layout_marginStart="3dp"
                 android:maxLines="1"
                 android:text="×12"
-                android:textColor="#94A3B8"
-                android:textSize="10sp" />
+                android:textColor="#CBD5E1"
+                android:textSize="10.5sp" />
         </LinearLayout>
 
         <!-- Set 5 -->
         <LinearLayout
             android:id="@+id/btn_set_5"
             android:layout_width="0dp"
-            android:layout_height="40dp"
+            android:layout_height="44dp"
             android:layout_marginStart="5dp"
             android:layout_weight="1"
             android:background="@drawable/bg_notif_set_unchecked"
@@ -469,6 +655,17 @@
                 android:textStyle="bold" />
 
             <TextView
+                android:id="@+id/tv_set_label_5"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="5dp"
+                android:maxLines="1"
+                android:text="მისვ. 6"
+                android:textColor="#94A3B8"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+
+            <TextView
                 android:id="@+id/tv_set_weight_5"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -476,7 +673,7 @@
                 android:maxLines="1"
                 android:text="20კგ"
                 android:textColor="#FFFFFF"
-                android:textSize="11sp"
+                android:textSize="11.5sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -486,56 +683,56 @@
                 android:layout_marginStart="3dp"
                 android:maxLines="1"
                 android:text="×12"
-                android:textColor="#94A3B8"
-                android:textSize="10sp" />
+                android:textColor="#CBD5E1"
+                android:textSize="10.5sp" />
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Bottom Prev / Counter / Next Checklist Switcher Bar -->
+    <!-- Bottom Prev / Exercise Counter / Next Switcher Bar -->
     <LinearLayout
         android:id="@+id/layout_nav_row"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="7dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
         <TextView
             android:id="@+id/btn_prev_exercise"
             android:layout_width="0dp"
-            android:layout_height="30dp"
+            android:layout_height="34dp"
             android:layout_weight="1"
             android:background="@drawable/bg_notif_nav_btn"
             android:gravity="center"
             android:text="◀ წინა"
             android:textColor="#E2E8F0"
-            android:textSize="11sp"
+            android:textSize="11.5sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/tv_exercise_counter"
             android:layout_width="wrap_content"
-            android:layout_height="30dp"
+            android:layout_height="34dp"
             android:layout_marginStart="6dp"
             android:layout_marginEnd="6dp"
             android:gravity="center"
             android:paddingLeft="8dp"
             android:paddingRight="8dp"
-            android:text="1 / 12"
-            android:textColor="#94A3B8"
-            android:textSize="11sp"
+            android:text="ვარჯიში 1 / 12"
+            android:textColor="#CBD5E1"
+            android:textSize="11.5sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/btn_next_exercise"
             android:layout_width="0dp"
-            android:layout_height="30dp"
+            android:layout_height="34dp"
             android:layout_weight="1"
             android:background="@drawable/bg_notif_nav_btn"
             android:gravity="center"
             android:text="შემდეგი ▶"
             android:textColor="#FFFFFF"
-            android:textSize="11sp"
+            android:textSize="11.5sp"
             android:textStyle="bold" />
     </LinearLayout>
 

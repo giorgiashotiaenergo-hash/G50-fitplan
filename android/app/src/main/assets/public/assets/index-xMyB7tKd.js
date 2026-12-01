@@ -14791,6 +14791,90 @@ var WORKOUT_PROGRAMS = [
 		]
 	}
 ];
+// src/data/exerciseVideos.ts
+/**
+* @license
+* SPDX-License-Identifier: Apache-2.0
+*/
+var EXERCISE_VIDEO_MAP = {
+	"chest press": "rT7DgCr-3pg",
+	"incline chest press": "8iPEnn-ltC8",
+	"pec deck": "eGjt4lkGeZ4",
+	"triceps pushdown": "2-LAMcpzODU",
+	"overhead triceps extension": "_gsUwh3hmFw",
+	"მკერდის პრესი": "rT7DgCr-3pg",
+	"ტრიცეფსი": "2-LAMcpzODU",
+	"lat pulldown": "CAwf7n6Luuc",
+	"seated cable row": "GZbfZ033f74",
+	"straight arm pulldown": "jS8w-n3J2h4",
+	"dumbbell biceps curl": "ykJmrZ5v0Oo",
+	"hammer curl": "zC3nLlEvin4",
+	"ზურგი": "CAwf7n6Luuc",
+	"ბიცეფსი": "ykJmrZ5v0Oo",
+	"leg press": "IZxyjW7MPJQ",
+	"leg extension": "YyvSfV64228",
+	"leg curl": "1Tq3QdYUuHs",
+	"calf raises": "gwLzBJYoWlI",
+	"abdominal crunch": "5ER58d-ZsAg",
+	"plank": "ASdvN_XEl_c",
+	"ფეხის პრესი": "IZxyjW7MPJQ",
+	"პრესი": "5ER58d-ZsAg",
+	"პლანკა": "ASdvN_XEl_c",
+	"goblet squat": "MeIiIdhvXT4",
+	"shoulder press": "qEwKCR5JCog",
+	"seated row": "GZbfZ033f74",
+	"dumbbell lunges": "D7KaRcUTQeE",
+	"lateral raises": "3VcKaXpzqRo",
+	"მხრების პრესი": "qEwKCR5JCog",
+	"განტელებით აწევა": "3VcKaXpzqRo",
+	"კარდიო": "ml6cT4AZdqI",
+	"cardio": "ml6cT4AZdqI",
+	"treadmill": "ml6cT4AZdqI",
+	"bench press": "rT7DgCr-3pg",
+	"push-ups": "IODxDxX7oi4",
+	"აზიდვები": "IODxDxX7oi4",
+	"pull-ups": "eGo4IYlbE5g",
+	"ტურნიკი": "eGo4IYlbE5g",
+	"dips": "2z8JmcrW-As",
+	"squats": "aclHkVaku9U",
+	"ჩაჯდომები": "aclHkVaku9U",
+	"jumping jacks": "iSSAk4XCsRA",
+	"mountain climbers": "nmwgirg11KU",
+	"burpees": "dZgVxmf6jkA",
+	"ცურვა": "pFN2n7CRqhw",
+	"swimming": "pFN2n7CRqhw",
+	"იოგა": "v7AYKMP6rOE",
+	"yoga": "v7AYKMP6rOE",
+	"პილატესი": "1f8yoFFdkLU",
+	"pilates": "1f8yoFFdkLU",
+	"ბოქსი": "5sI_w2N8b4w",
+	"boxing": "5sI_w2N8b4w",
+	"პადელი": "zB1N7bLh-pA",
+	"padel": "zB1N7bLh-pA",
+	"სპინინგი": "r3U_pA9K56k",
+	"spinning": "r3U_pA9K56k",
+	"კროსფიტი": "tzD9BkXGJ1M",
+	"crossfit": "tzD9BkXGJ1M",
+	"საუნა": "35p_Z_fD4yY"
+};
+function extractYoutubeId(input) {
+	if (!input) return null;
+	const trimmed = input.trim();
+	if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+	const match = trimmed.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|shorts\/|embed\/))([a-zA-Z0-9_-]{11})/i);
+	return match ? match[1] : null;
+}
+function getExerciseVideoId(exerciseName, explicitId, videoUrl) {
+	if (videoUrl) {
+		const fromUrl = extractYoutubeId(videoUrl);
+		if (fromUrl) return fromUrl;
+	}
+	if (explicitId) return explicitId;
+	const normalized = exerciseName.toLowerCase().trim();
+	if (EXERCISE_VIDEO_MAP[normalized]) return EXERCISE_VIDEO_MAP[normalized];
+	for (const [key, videoId] of Object.entries(EXERCISE_VIDEO_MAP)) if (normalized.includes(key) || key.includes(normalized)) return videoId;
+	return "rT7DgCr-3pg";
+}
 // src/utils/profileCalculator.ts
 var DEFAULT_USER_PROFILE = {
 	name: "გიორგი",
@@ -21213,90 +21297,6 @@ var RestTimerModal = ({ initialSeconds, isOpen, onClose }) => {
 		})
 	});
 };
-// src/data/exerciseVideos.ts
-/**
-* @license
-* SPDX-License-Identifier: Apache-2.0
-*/
-var EXERCISE_VIDEO_MAP = {
-	"chest press": "rT7DgCr-3pg",
-	"incline chest press": "8iPEnn-ltC8",
-	"pec deck": "eGjt4lkGeZ4",
-	"triceps pushdown": "2-LAMcpzODU",
-	"overhead triceps extension": "_gsUwh3hmFw",
-	"მკერდის პრესი": "rT7DgCr-3pg",
-	"ტრიცეფსი": "2-LAMcpzODU",
-	"lat pulldown": "CAwf7n6Luuc",
-	"seated cable row": "GZbfZ033f74",
-	"straight arm pulldown": "jS8w-n3J2h4",
-	"dumbbell biceps curl": "ykJmrZ5v0Oo",
-	"hammer curl": "zC3nLlEvin4",
-	"ზურგი": "CAwf7n6Luuc",
-	"ბიცეფსი": "ykJmrZ5v0Oo",
-	"leg press": "IZxyjW7MPJQ",
-	"leg extension": "YyvSfV64228",
-	"leg curl": "1Tq3QdYUuHs",
-	"calf raises": "gwLzBJYoWlI",
-	"abdominal crunch": "5ER58d-ZsAg",
-	"plank": "ASdvN_XEl_c",
-	"ფეხის პრესი": "IZxyjW7MPJQ",
-	"პრესი": "5ER58d-ZsAg",
-	"პლანკა": "ASdvN_XEl_c",
-	"goblet squat": "MeIiIdhvXT4",
-	"shoulder press": "qEwKCR5JCog",
-	"seated row": "GZbfZ033f74",
-	"dumbbell lunges": "D7KaRcUTQeE",
-	"lateral raises": "3VcKaXpzqRo",
-	"მხრების პრესი": "qEwKCR5JCog",
-	"განტელებით აწევა": "3VcKaXpzqRo",
-	"კარდიო": "ml6cT4AZdqI",
-	"cardio": "ml6cT4AZdqI",
-	"treadmill": "ml6cT4AZdqI",
-	"bench press": "rT7DgCr-3pg",
-	"push-ups": "IODxDxX7oi4",
-	"აზიდვები": "IODxDxX7oi4",
-	"pull-ups": "eGo4IYlbE5g",
-	"ტურნიკი": "eGo4IYlbE5g",
-	"dips": "2z8JmcrW-As",
-	"squats": "aclHkVaku9U",
-	"ჩაჯდომები": "aclHkVaku9U",
-	"jumping jacks": "iSSAk4XCsRA",
-	"mountain climbers": "nmwgirg11KU",
-	"burpees": "dZgVxmf6jkA",
-	"ცურვა": "pFN2n7CRqhw",
-	"swimming": "pFN2n7CRqhw",
-	"იოგა": "v7AYKMP6rOE",
-	"yoga": "v7AYKMP6rOE",
-	"პილატესი": "1f8yoFFdkLU",
-	"pilates": "1f8yoFFdkLU",
-	"ბოქსი": "5sI_w2N8b4w",
-	"boxing": "5sI_w2N8b4w",
-	"პადელი": "zB1N7bLh-pA",
-	"padel": "zB1N7bLh-pA",
-	"სპინინგი": "r3U_pA9K56k",
-	"spinning": "r3U_pA9K56k",
-	"კროსფიტი": "tzD9BkXGJ1M",
-	"crossfit": "tzD9BkXGJ1M",
-	"საუნა": "35p_Z_fD4yY"
-};
-function extractYoutubeId(input) {
-	if (!input) return null;
-	const trimmed = input.trim();
-	if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
-	const match = trimmed.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|shorts\/|embed\/))([a-zA-Z0-9_-]{11})/i);
-	return match ? match[1] : null;
-}
-function getExerciseVideoId(exerciseName, explicitId, videoUrl) {
-	if (videoUrl) {
-		const fromUrl = extractYoutubeId(videoUrl);
-		if (fromUrl) return fromUrl;
-	}
-	if (explicitId) return explicitId;
-	const normalized = exerciseName.toLowerCase().trim();
-	if (EXERCISE_VIDEO_MAP[normalized]) return EXERCISE_VIDEO_MAP[normalized];
-	for (const [key, videoId] of Object.entries(EXERCISE_VIDEO_MAP)) if (normalized.includes(key) || key.includes(normalized)) return videoId;
-	return "rT7DgCr-3pg";
-}
 // src/utils/videoStorage.ts
 /**
 * @license
@@ -23281,9 +23281,9 @@ function decodeProgramPayload(encoded) {
 		return null;
 	}
 }
-var APP_VERSION = `v${"1.7.1".replace(/^v/i, "")}`;
-var APP_BUILD_ID = "mx3ak12k";
-var APP_BUILD_TIME = "2026-11-30T13:15:56.396Z";
+var APP_VERSION = `v${"1.7.2".replace(/^v/i, "")}`;
+var APP_BUILD_ID = "mx49icwk";
+var APP_BUILD_TIME = "2026-12-01T05:34:24.980Z";
 var AUTO_RELOAD_GUARD_KEY = "g50_auto_reloaded_build_v1";
 function formatBuildDateTime(iso) {
 	if (!iso) return "—";
@@ -23334,7 +23334,7 @@ async function checkServerVersion() {
 	const normalizedServerVersion = `v${server.version}`;
 	return {
 		ok: true,
-		hasNewer: normalizedServerVersion !== APP_VERSION || server.buildId !== "mx3ak12k",
+		hasNewer: normalizedServerVersion !== APP_VERSION || server.buildId !== "mx49icwk",
 		currentVersion: APP_VERSION,
 		currentBuildId: APP_BUILD_ID,
 		currentBuiltAt: APP_BUILD_TIME,
@@ -86749,12 +86749,12 @@ var SettingsPage = ({ initialTab = "zhora", onBackToWorkout, state, days, select
 													children: APP_VERSION
 												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 													className: "font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400",
-													children: ["Build #", "mx3ak12k"]
+													children: ["Build #", "mx49icwk"]
 												})]
 											}),
 											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 												className: "text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums",
-												children: ["აწყობის დრო: ", formatBuildDateTime("2026-11-30T13:15:56.396Z")]
+												children: ["აწყობის დრო: ", formatBuildDateTime("2026-12-01T05:34:24.980Z")]
 											})
 										]
 									}), isNativeAndroid ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -92808,16 +92808,22 @@ function App() {
 			const activeProg = state.progress[activeKey];
 			const activeSets = activeProg?.sets || [];
 			const totalSets = liveWorkoutMeta.totalSets;
+			const completedSetsCount = Array.from({ length: totalSets }).filter((_, i) => activeSets[i]?.completed).length;
 			const totalExercises = liveWorkoutDay.exercises.length;
-			const hasInstruction = Boolean(liveWorkoutExercise.youtubeVideoId || liveWorkoutExercise.videoUrl || liveWorkoutExercise.videos && liveWorkoutExercise.videos.length > 0 || liveWorkoutExercise.tips?.length);
+			const resolvedYtId = getExerciseVideoId(liveWorkoutExercise.name, liveWorkoutExercise.youtubeVideoId, liveWorkoutExercise.videoUrl);
+			const hasInstruction = Boolean(resolvedYtId || liveWorkoutExercise.youtubeVideoId || liveWorkoutExercise.videoUrl || liveWorkoutExercise.videos && liveWorkoutExercise.videos.length > 0 || liveWorkoutExercise.tips?.length);
 			const instructionText = [liveWorkoutExercise.tips?.[0], liveWorkoutExercise.breathingCue ? `სუნთქვა: ${liveWorkoutExercise.breathingCue}` : ""].filter(Boolean).join(" • ") || (liveWorkoutExercise.setsReps ? `გეგმა: ${liveWorkoutExercise.setsReps}` : "");
 			syncNativeWorkoutNotification({
 				exerciseName: liveWorkoutExercise.name,
 				muscleGroup: liveWorkoutExercise.muscleGroup || "",
+				dayTitle: liveWorkoutDay.title || liveWorkoutDay.name,
+				setsRepsTarget: liveWorkoutExercise.setsReps || `${totalSets} სეტი`,
 				exerciseCompleted: Boolean(activeProg?.completed),
 				exerciseIndex: liveWorkoutExerciseIdx,
 				totalExercises,
 				nextSetNumber: liveWorkoutMeta.nextSetNumber,
+				totalSets,
+				completedSetsCount,
 				hasPrev: liveWorkoutExerciseIdx > 0,
 				hasNext: liveWorkoutExerciseIdx + 1 < totalExercises,
 				isResting: liveWorkoutIsResting,
@@ -92825,6 +92831,7 @@ function App() {
 				hasInstruction,
 				showInstructionBox: liveWorkoutShowInstruction,
 				instructionText,
+				youtubeVideoId: resolvedYtId || "",
 				sets: buildSetItemsForNotification(totalSets, activeSets, liveWorkoutExercise.suggestedWeights, liveWorkoutExercise.defaultReps)
 			}).then((res) => {
 				if (res.ok && res.enabled) setNotificationPermission((prev) => prev === "granted" ? prev : "granted");

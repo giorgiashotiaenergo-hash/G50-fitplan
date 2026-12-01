@@ -23,10 +23,14 @@ export interface NativeWorkoutActionEvent {
 export interface NativeWorkoutSyncPayload {
   exerciseName: string;
   muscleGroup: string;
+  dayTitle?: string;
+  setsRepsTarget?: string;
   exerciseCompleted: boolean;
   exerciseIndex: number;
   totalExercises: number;
   nextSetNumber: number;
+  totalSets?: number;
+  completedSetsCount?: number;
   hasPrev: boolean;
   hasNext: boolean;
   isResting: boolean;
@@ -34,6 +38,7 @@ export interface NativeWorkoutSyncPayload {
   hasInstruction: boolean;
   showInstructionBox?: boolean;
   instructionText?: string;
+  youtubeVideoId?: string;
   sets: LiveWorkoutNotificationSetItem[];
 }
 

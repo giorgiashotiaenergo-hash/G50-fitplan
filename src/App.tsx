@@ -8,6 +8,7 @@ import { DEFAULT_WORKOUT_DAYS } from './data/defaultPlan';
 import { getRandomMotivationSlogan, parseSlogansFromText } from './data/motivationSlogans';
 import { WorkoutDay, Exercise, ExerciseProgress, AppState, WorkoutSessionHistory, WorkoutProgram, DailyHabits, ExerciseVideoSource, UserProfile, WeeklyArchiveSnapshot, WeightRecommendation } from './types/workout';
 import { WORKOUT_PROGRAMS } from './data/programs';
+import { getExerciseVideoId } from './data/exerciseVideos';
 import {
   DEFAULT_REMINDER_SETTINGS,
   formatLocalIsoDate,
@@ -2438,9 +2439,18 @@ export default function App() {
       const activeProg = state.progress[activeKey];
       const activeSets = activeProg?.sets || [];
       const totalSets = liveWorkoutMeta.totalSets;
+      const completedSetsCount = Array.from({ length: totalSets }).filter(
+        (_, i) => activeSets[i]?.completed
+      ).length;
       const totalExercises = liveWorkoutDay.exercises.length;
+      const resolvedYtId = getExerciseVideoId(
+        liveWorkoutExercise.name,
+        liveWorkoutExercise.youtubeVideoId,
+        liveWorkoutExercise.videoUrl
+      );
       const hasInstruction = Boolean(
-        liveWorkoutExercise.youtubeVideoId ||
+        resolvedYtId ||
+          liveWorkoutExercise.youtubeVideoId ||
           liveWorkoutExercise.videoUrl ||
           (liveWorkoutExercise.videos && liveWorkoutExercise.videos.length > 0) ||
           liveWorkoutExercise.tips?.length
@@ -2456,10 +2466,14 @@ export default function App() {
       void syncNativeWorkoutNotification({
         exerciseName: liveWorkoutExercise.name,
         muscleGroup: liveWorkoutExercise.muscleGroup || '',
+        dayTitle: liveWorkoutDay.title || liveWorkoutDay.name,
+        setsRepsTarget: liveWorkoutExercise.setsReps || `${totalSets} სეტი`,
         exerciseCompleted: Boolean(activeProg?.completed),
         exerciseIndex: liveWorkoutExerciseIdx,
         totalExercises,
         nextSetNumber: liveWorkoutMeta.nextSetNumber,
+        totalSets,
+        completedSetsCount,
         hasPrev: liveWorkoutExerciseIdx > 0,
         hasNext: liveWorkoutExerciseIdx + 1 < totalExercises,
         isResting: liveWorkoutIsResting,
@@ -2467,6 +2481,7 @@ export default function App() {
         hasInstruction,
         showInstructionBox: liveWorkoutShowInstruction,
         instructionText,
+        youtubeVideoId: resolvedYtId || '',
         sets: buildSetItemsForNotification(
           totalSets,
           activeSets,
