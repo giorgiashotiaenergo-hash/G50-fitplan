@@ -8,6 +8,7 @@ export type NativeWorkoutActionType =
   | 'prev_exercise'
   | 'next_exercise'
   | 'toggle_instruction'
+  | 'toggle_details'
   | 'open_instruction'
   | 'skip_rest'
   | 'add_rest_15'
@@ -37,6 +38,7 @@ export interface NativeWorkoutSyncPayload {
   restSecondsLeft: number;
   hasInstruction: boolean;
   showInstructionBox?: boolean;
+  showDetailsBox?: boolean;
   instructionText?: string;
   youtubeVideoId?: string;
   sets: LiveWorkoutNotificationSetItem[];

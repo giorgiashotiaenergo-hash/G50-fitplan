@@ -324,6 +324,7 @@ public class LiveWorkoutService extends Service {
         int restSecondsLeft = 0;
         boolean hasInstruction = true;
         boolean showInstructionBox = false;
+        boolean showDetailsBox = false;
         String instructionText = "";
         String youtubeVideoId = "";
         int nextIncompleteIdx = 0;
@@ -350,6 +351,7 @@ public class LiveWorkoutService extends Service {
                 d.restSecondsLeft = Math.max(0, obj.optInt("restSecondsLeft", 0));
                 d.hasInstruction = obj.optBoolean("hasInstruction", true);
                 d.showInstructionBox = obj.optBoolean("showInstructionBox", false);
+                d.showDetailsBox = obj.optBoolean("showDetailsBox", false);
                 d.instructionText = obj.optString("instructionText", "");
                 d.youtubeVideoId = obj.optString("youtubeVideoId", "").replaceAll("[^a-zA-Z0-9_-]", "");
                 d.nextIncompleteIdx = Math.max(0, obj.optInt("nextSetNumber", 1) - 1);
@@ -534,16 +536,14 @@ public class LiveWorkoutService extends Service {
 
             RemoteViews expanded = new RemoteViews(pkg, R.layout.notification_workout_expanded);
             expanded.setTextViewText(R.id.tv_exercise_name, d.exerciseName);
-            StringBuilder subInfo = new StringBuilder();
-            if (!d.muscleGroup.isEmpty()) subInfo.append(d.muscleGroup);
-            if (!d.setsRepsTarget.isEmpty()) {
-                if (subInfo.length() > 0) subInfo.append(" • ");
-                subInfo.append("გეგმა: ").append(d.setsRepsTarget);
+
+            String primarySub = d.muscleGroup.isEmpty()
+                ? ("მისვლა " + currentApproach + "/" + totalSetsAll)
+                : (d.muscleGroup + " • მისვლა " + currentApproach + "/" + totalSetsAll);
+            if (allSetsDone) {
+                primarySub = (d.muscleGroup.isEmpty() ? "" : (d.muscleGroup + " • ")) + "✓ ყველა მისვლა (" + completedSets + "/" + totalSetsAll + ")";
             }
-            if (subInfo.length() == 0) {
-                subInfo.append("ვარჯიში ").append(d.exerciseIndex + 1).append("/").append(d.totalExercises);
-            }
-            expanded.setTextViewText(R.id.tv_muscle_group, subInfo.toString());
+            expanded.setTextViewText(R.id.tv_muscle_group, primarySub);
 
             expanded.setInt(
                 R.id.btn_toggle_exercise,
@@ -554,29 +554,45 @@ public class LiveWorkoutService extends Service {
             expanded.setOnClickPendingIntent(R.id.btn_toggle_exercise, buildActionBroadcast(ctx, "toggle_exercise", -1, 201));
             expanded.setOnClickPendingIntent(R.id.header_info_box, buildActivityIntent(ctx, "open_app", -1, 202));
 
-            // Dedicated Approach / Total Sets Status Banner & Progress Bar
-            String badgeText = allSetsDone
-                ? ("✓ შესრულდა " + completedSets + " / სულ " + totalSetsAll)
-                : ("მისვლა " + currentApproach + " / სულ " + totalSetsAll);
-            expanded.setTextViewText(R.id.tv_set_status_badge, badgeText);
-            expanded.setTextColor(R.id.tv_set_status_badge, Color.parseColor(allSetsDone ? "#34D399" : "#FB923C"));
-
-            String targetDetail = (activeSummary.isEmpty() ? "" : (activeSummary + " • "))
-                + "შესრ. " + completedSets + " • დარჩა " + remainingSets;
-            expanded.setTextViewText(R.id.tv_set_target_detail, targetDetail);
-
-            int progressPct = Math.round((completedSets * 100f) / totalSetsAll);
-            expanded.setProgressBar(R.id.pb_sets_progress, 100, progressPct, false);
-            expanded.setTextViewText(R.id.tv_sets_progress_pct, progressPct + "%");
-
+            // Compact icon-only instruction button so full exercise name stays visible
             expanded.setViewVisibility(R.id.btn_instruction, (d.hasInstruction || !d.instructionText.isEmpty()) ? View.VISIBLE : View.GONE);
-            expanded.setTextViewText(R.id.btn_instruction, d.showInstructionBox ? "✕ დახურვა" : "▶ ინსტრუქცია");
+            expanded.setTextViewText(R.id.btn_instruction, d.showInstructionBox ? "✕" : "▶");
             expanded.setOnClickPendingIntent(
                 R.id.btn_instruction,
                 (!d.instructionText.isEmpty() || !d.youtubeVideoId.isEmpty())
                     ? buildActionBroadcast(ctx, "toggle_instruction", -1, 203)
                     : buildActivityIntent(ctx, "open_instruction", -1, 203)
             );
+
+            // Expandable Extra Details Drawer (toggled via bottom 1/6 ▾ pill)
+            expanded.setViewVisibility(R.id.layout_details_box, d.showDetailsBox ? View.VISIBLE : View.GONE);
+            if (d.showDetailsBox) {
+                String badgeText = allSetsDone
+                    ? ("✓ შესრულდა " + completedSets + " / სულ " + totalSetsAll)
+                    : ("მისვლა " + currentApproach + " / სულ " + totalSetsAll);
+                expanded.setTextViewText(R.id.tv_set_status_badge, badgeText);
+                expanded.setTextColor(R.id.tv_set_status_badge, Color.parseColor(allSetsDone ? "#34D399" : "#FB923C"));
+
+                String targetDetail = (activeSummary.isEmpty() ? "" : (activeSummary + " • "))
+                    + "შესრ. " + completedSets + " • დარჩა " + remainingSets;
+                expanded.setTextViewText(R.id.tv_set_target_detail, targetDetail);
+
+                int progressPct = Math.round((completedSets * 100f) / totalSetsAll);
+                expanded.setProgressBar(R.id.pb_sets_progress, 100, progressPct, false);
+                expanded.setTextViewText(R.id.tv_sets_progress_pct, progressPct + "%");
+
+                StringBuilder extraInfo = new StringBuilder();
+                if (!d.dayTitle.isEmpty()) extraInfo.append(d.dayTitle);
+                if (!d.setsRepsTarget.isEmpty()) {
+                    if (extraInfo.length() > 0) extraInfo.append(" • ");
+                    extraInfo.append("გეგმა: ").append(d.setsRepsTarget);
+                }
+                if (extraInfo.length() == 0 && !d.muscleGroup.isEmpty()) {
+                    extraInfo.append(d.muscleGroup);
+                }
+                expanded.setTextViewText(R.id.tv_details_extra, extraInfo.toString());
+                expanded.setOnClickPendingIntent(R.id.btn_open_app_details, buildActivityIntent(ctx, "open_app", -1, 207));
+            }
 
             boolean showBox = d.showInstructionBox && (!d.instructionText.isEmpty() || !d.youtubeVideoId.isEmpty());
             expanded.setViewVisibility(R.id.layout_instruction_box, showBox ? View.VISIBLE : View.GONE);
@@ -617,17 +633,13 @@ public class LiveWorkoutService extends Service {
                 R.id.btn_set_0, R.id.btn_set_1, R.id.btn_set_2,
                 R.id.btn_set_3, R.id.btn_set_4, R.id.btn_set_5
             };
+            int[] checkIds = {
+                R.id.tv_set_check_0, R.id.tv_set_check_1, R.id.tv_set_check_2,
+                R.id.tv_set_check_3, R.id.tv_set_check_4, R.id.tv_set_check_5
+            };
             int[] numIds = {
                 R.id.tv_set_num_0, R.id.tv_set_num_1, R.id.tv_set_num_2,
                 R.id.tv_set_num_3, R.id.tv_set_num_4, R.id.tv_set_num_5
-            };
-            int[] labelIds = {
-                R.id.tv_set_label_0, R.id.tv_set_label_1, R.id.tv_set_label_2,
-                R.id.tv_set_label_3, R.id.tv_set_label_4, R.id.tv_set_label_5
-            };
-            int[] weightIds = {
-                R.id.tv_set_weight_0, R.id.tv_set_weight_1, R.id.tv_set_weight_2,
-                R.id.tv_set_weight_3, R.id.tv_set_weight_4, R.id.tv_set_weight_5
             };
             int[] repsIds = {
                 R.id.tv_set_reps_0, R.id.tv_set_reps_1, R.id.tv_set_reps_2,
@@ -654,22 +666,16 @@ public class LiveWorkoutService extends Service {
                     : (isTargetNext ? R.drawable.bg_notif_set_active : R.drawable.bg_notif_set_unchecked);
 
                 expanded.setInt(boxIds[i], "setBackgroundResource", bgRes);
-                expanded.setTextViewText(numIds[i], done ? "✓" : String.valueOf(i + 1));
-                expanded.setTextColor(numIds[i], Color.parseColor(done ? "#6EE7B7" : (isTargetNext ? "#FDBA74" : "#CBD5E1")));
-
-                expanded.setTextViewText(
-                    labelIds[i],
-                    done ? ("შესრ. " + (i + 1)) : (isTargetNext ? ("▶ მისვ. " + (i + 1)) : ("მისვ. " + (i + 1)))
+                expanded.setInt(
+                    checkIds[i],
+                    "setBackgroundResource",
+                    done ? R.drawable.bg_notif_checkbox_checked : R.drawable.bg_notif_checkbox_unchecked
                 );
-                expanded.setTextColor(labelIds[i], Color.parseColor(done ? "#6EE7B7" : (isTargetNext ? "#FB923C" : "#94A3B8")));
+                expanded.setTextViewText(checkIds[i], done ? "✓" : "");
 
-                if (!wLabel.isEmpty()) {
-                    expanded.setViewVisibility(weightIds[i], View.VISIBLE);
-                    expanded.setTextViewText(weightIds[i], wLabel);
-                    expanded.setTextColor(weightIds[i], Color.parseColor(done ? "#A7F3D0" : "#FFFFFF"));
-                } else {
-                    expanded.setViewVisibility(weightIds[i], View.GONE);
-                }
+                String titlePart = wLabel.isEmpty() ? String.valueOf(i + 1) : ((i + 1) + " • " + wLabel);
+                expanded.setTextViewText(numIds[i], titlePart);
+                expanded.setTextColor(numIds[i], Color.parseColor(done ? "#A7F3D0" : (isTargetNext ? "#FFFFFF" : "#E2E8F0")));
 
                 if (!rLabel.isEmpty()) {
                     expanded.setViewVisibility(repsIds[i], View.VISIBLE);
@@ -684,8 +690,12 @@ public class LiveWorkoutService extends Service {
 
             expanded.setTextColor(R.id.btn_prev_exercise, Color.parseColor(d.hasPrev ? "#FFFFFF" : "#475569"));
             expanded.setOnClickPendingIntent(R.id.btn_prev_exercise, buildActionBroadcast(ctx, "prev_exercise", -1, 401));
-            expanded.setTextViewText(R.id.tv_exercise_counter, "ვარჯიში " + (d.exerciseIndex + 1) + " / " + d.totalExercises);
-            expanded.setOnClickPendingIntent(R.id.tv_exercise_counter, buildActivityIntent(ctx, "open_app", -1, 402));
+            expanded.setTextViewText(
+                R.id.tv_exercise_counter,
+                (d.exerciseIndex + 1) + " / " + d.totalExercises + (d.showDetailsBox ? " ▲" : " ▾")
+            );
+            expanded.setTextColor(R.id.tv_exercise_counter, Color.parseColor(d.showDetailsBox ? "#FFFFFF" : "#FDBA74"));
+            expanded.setOnClickPendingIntent(R.id.tv_exercise_counter, buildActionBroadcast(ctx, "toggle_details", -1, 402));
             expanded.setTextViewText(R.id.btn_next_exercise, d.hasNext ? "შემდეგი ▶" : "🏆 დასრულება");
             expanded.setOnClickPendingIntent(R.id.btn_next_exercise, buildActionBroadcast(ctx, "next_exercise", -1, 403));
 

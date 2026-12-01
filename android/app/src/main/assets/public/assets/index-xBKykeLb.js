@@ -23281,9 +23281,9 @@ function decodeProgramPayload(encoded) {
 		return null;
 	}
 }
-var APP_VERSION = `v${"1.7.2".replace(/^v/i, "")}`;
-var APP_BUILD_ID = "mx49icwk";
-var APP_BUILD_TIME = "2026-12-01T05:34:24.980Z";
+var APP_VERSION = `v${"1.7.3".replace(/^v/i, "")}`;
+var APP_BUILD_ID = "mx4frogm";
+var APP_BUILD_TIME = "2026-12-01T08:29:37.558Z";
 var AUTO_RELOAD_GUARD_KEY = "g50_auto_reloaded_build_v1";
 function formatBuildDateTime(iso) {
 	if (!iso) return "—";
@@ -23334,7 +23334,7 @@ async function checkServerVersion() {
 	const normalizedServerVersion = `v${server.version}`;
 	return {
 		ok: true,
-		hasNewer: normalizedServerVersion !== APP_VERSION || server.buildId !== "mx49icwk",
+		hasNewer: normalizedServerVersion !== APP_VERSION || server.buildId !== "mx4frogm",
 		currentVersion: APP_VERSION,
 		currentBuildId: APP_BUILD_ID,
 		currentBuiltAt: APP_BUILD_TIME,
@@ -86749,12 +86749,12 @@ var SettingsPage = ({ initialTab = "zhora", onBackToWorkout, state, days, select
 													children: APP_VERSION
 												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 													className: "font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400",
-													children: ["Build #", "mx49icwk"]
+													children: ["Build #", "mx4frogm"]
 												})]
 											}),
 											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 												className: "text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums",
-												children: ["აწყობის დრო: ", formatBuildDateTime("2026-12-01T05:34:24.980Z")]
+												children: ["აწყობის დრო: ", formatBuildDateTime("2026-12-01T08:29:37.558Z")]
 											})
 										]
 									}), isNativeAndroid ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -90988,6 +90988,7 @@ function App() {
 	const [liveWorkoutElapsed, setLiveWorkoutElapsed] = (0, import_react.useState)(0);
 	const [liveWorkoutIsPaused, setLiveWorkoutIsPaused] = (0, import_react.useState)(false);
 	const [liveWorkoutShowInstruction, setLiveWorkoutShowInstruction] = (0, import_react.useState)(false);
+	const [liveWorkoutShowDetails, setLiveWorkoutShowDetails] = (0, import_react.useState)(false);
 	const [liveWorkoutCelebrationOpen, setLiveWorkoutCelebrationOpen] = (0, import_react.useState)(false);
 	const [nativeNotifPermBump, setNativeNotifPermBump] = (0, import_react.useState)(0);
 	const [notificationPermission, setNotificationPermission] = (0, import_react.useState)(() => isNativeAndroidWorkoutSupported() ? "default" : getNotificationPermissionState());
@@ -92830,6 +92831,7 @@ function App() {
 				restSecondsLeft: liveWorkoutRestLeft,
 				hasInstruction,
 				showInstructionBox: liveWorkoutShowInstruction,
+				showDetailsBox: liveWorkoutShowDetails,
 				instructionText,
 				youtubeVideoId: resolvedYtId || "",
 				sets: buildSetItemsForNotification(totalSets, activeSets, liveWorkoutExercise.suggestedWeights, liveWorkoutExercise.defaultReps)
@@ -92863,6 +92865,7 @@ function App() {
 		liveWorkoutRestLeft,
 		liveWorkoutIsPaused,
 		liveWorkoutShowInstruction,
+		liveWorkoutShowDetails,
 		elapsedBucket30s,
 		reminderSettings.liveWorkoutNotification,
 		notificationPermission,
@@ -92957,6 +92960,9 @@ function App() {
 					break;
 				case "toggle_instruction":
 					setLiveWorkoutShowInstruction((prev) => !prev);
+					break;
+				case "toggle_details":
+					setLiveWorkoutShowDetails((prev) => !prev);
 					break;
 				case "open_instruction":
 					liveSwHandlersRef.current.openInstruction();

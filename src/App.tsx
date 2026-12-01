@@ -213,6 +213,7 @@ export default function App() {
   const [liveWorkoutElapsed, setLiveWorkoutElapsed] = useState(0);
   const [liveWorkoutIsPaused, setLiveWorkoutIsPaused] = useState(false);
   const [liveWorkoutShowInstruction, setLiveWorkoutShowInstruction] = useState(false);
+  const [liveWorkoutShowDetails, setLiveWorkoutShowDetails] = useState(false);
   const [liveWorkoutCelebrationOpen, setLiveWorkoutCelebrationOpen] = useState(false);
   const [nativeNotifPermBump, setNativeNotifPermBump] = useState(0);
   const [notificationPermission, setNotificationPermission] = useState<NotificationPermissionState>(() =>
@@ -2480,6 +2481,7 @@ export default function App() {
         restSecondsLeft: liveWorkoutRestLeft,
         hasInstruction,
         showInstructionBox: liveWorkoutShowInstruction,
+        showDetailsBox: liveWorkoutShowDetails,
         instructionText,
         youtubeVideoId: resolvedYtId || '',
         sets: buildSetItemsForNotification(
@@ -2529,6 +2531,7 @@ export default function App() {
     liveWorkoutRestLeft,
     liveWorkoutIsPaused,
     liveWorkoutShowInstruction,
+    liveWorkoutShowDetails,
     elapsedBucket30s,
     reminderSettings.liveWorkoutNotification,
     notificationPermission,
@@ -2630,6 +2633,9 @@ export default function App() {
           break;
         case 'toggle_instruction':
           setLiveWorkoutShowInstruction((prev) => !prev);
+          break;
+        case 'toggle_details':
+          setLiveWorkoutShowDetails((prev) => !prev);
           break;
         case 'open_instruction':
           liveSwHandlersRef.current.openInstruction();
