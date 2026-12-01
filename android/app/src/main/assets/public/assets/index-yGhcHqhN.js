@@ -23281,9 +23281,9 @@ function decodeProgramPayload(encoded) {
 		return null;
 	}
 }
-var APP_VERSION = `v${"1.7.3".replace(/^v/i, "")}`;
-var APP_BUILD_ID = "mx4frogm";
-var APP_BUILD_TIME = "2026-12-01T08:29:37.558Z";
+var APP_VERSION = `v${"1.7.4".replace(/^v/i, "")}`;
+var APP_BUILD_ID = "mx4q85bw";
+var APP_BUILD_TIME = "2026-12-01T13:22:22.076Z";
 var AUTO_RELOAD_GUARD_KEY = "g50_auto_reloaded_build_v1";
 function formatBuildDateTime(iso) {
 	if (!iso) return "—";
@@ -23334,7 +23334,7 @@ async function checkServerVersion() {
 	const normalizedServerVersion = `v${server.version}`;
 	return {
 		ok: true,
-		hasNewer: normalizedServerVersion !== APP_VERSION || server.buildId !== "mx4frogm",
+		hasNewer: normalizedServerVersion !== APP_VERSION || server.buildId !== "mx4q85bw",
 		currentVersion: APP_VERSION,
 		currentBuildId: APP_BUILD_ID,
 		currentBuiltAt: APP_BUILD_TIME,
@@ -86122,6 +86122,12 @@ var SettingsPage = ({ initialTab = "zhora", onBackToWorkout, state, days, select
 															className: "min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-orange-500/60 text-slate-800 dark:text-slate-100 text-xs font-bold flex items-center gap-1.5",
 															children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(BellRing, { className: "w-3.5 h-3.5 text-orange-500" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "შეხსენების ტესტი" })]
 														}),
+														isNativeAndroid && notificationPermission !== "granted" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+															type: "button",
+															onClick: () => void openNativeSpecificSetting("app_details"),
+															className: "min-h-[44px] px-3.5 rounded-xl border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 text-xs font-black flex items-center gap-1.5",
+															children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ExternalLink, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "App Info (⋮ დაშვება)" })]
+														}),
 														isNativeAndroid && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 															type: "button",
 															onClick: () => void openNativeNotificationSettings(),
@@ -86206,7 +86212,7 @@ var SettingsPage = ({ initialTab = "zhora", onBackToWorkout, state, days, select
 																	target: "reminder_channel"
 																},
 																{
-																	label: "4. დაბლოკილი ეკრანი (Lock Screen)",
+																	label: "4. დაბლოკილი ეკრანი (Details / ჩვენება)",
 																	ok: nativeDiagnostics.lockscreenNotificationsEnabled && nativeDiagnostics.lockscreenPrivateContentAllowed && nativeDiagnostics.liveChannelLockscreenPublic,
 																	target: !nativeDiagnostics.liveChannelLockscreenPublic ? "live_channel" : "lockscreen"
 																},
@@ -86749,12 +86755,12 @@ var SettingsPage = ({ initialTab = "zhora", onBackToWorkout, state, days, select
 													children: APP_VERSION
 												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 													className: "font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400",
-													children: ["Build #", "mx4frogm"]
+													children: ["Build #", "mx4q85bw"]
 												})]
 											}),
 											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 												className: "text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums",
-												children: ["აწყობის დრო: ", formatBuildDateTime("2026-12-01T08:29:37.558Z")]
+												children: ["აწყობის დრო: ", formatBuildDateTime("2026-12-01T13:22:22.076Z")]
 											})
 										]
 									}), isNativeAndroid ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -90988,7 +90994,7 @@ function App() {
 	const [liveWorkoutElapsed, setLiveWorkoutElapsed] = (0, import_react.useState)(0);
 	const [liveWorkoutIsPaused, setLiveWorkoutIsPaused] = (0, import_react.useState)(false);
 	const [liveWorkoutShowInstruction, setLiveWorkoutShowInstruction] = (0, import_react.useState)(false);
-	const [liveWorkoutShowDetails, setLiveWorkoutShowDetails] = (0, import_react.useState)(false);
+	const [liveWorkoutShowDetails, setLiveWorkoutShowDetails] = (0, import_react.useState)(true);
 	const [liveWorkoutCelebrationOpen, setLiveWorkoutCelebrationOpen] = (0, import_react.useState)(false);
 	const [nativeNotifPermBump, setNativeNotifPermBump] = (0, import_react.useState)(0);
 	const [notificationPermission, setNotificationPermission] = (0, import_react.useState)(() => isNativeAndroidWorkoutSupported() ? "default" : getNotificationPermissionState());
@@ -92454,6 +92460,7 @@ function App() {
 	};
 	const handleRequestNotifPermission = async () => {
 		if (isNativeAndroidWorkoutSupported()) {
+			const prevPerm = await checkNativeWorkoutPermission();
 			const permRes = await requestNativeWorkoutPermissionDetailed();
 			if (permRes.granted) {
 				setNotificationPermission("granted");
@@ -92461,7 +92468,7 @@ function App() {
 				await refreshNativeDiagnostics();
 				return "granted";
 			}
-			if (permRes.dialogSuppressed) {
+			if (permRes.dialogSuppressed || prevPerm === "denied" || permRes.osGranted) {
 				const target = permRes.osGranted ? "app_notifications" : "app_details";
 				setNativeBlockingIssueToast({
 					key: "app_notifications",
@@ -92720,6 +92727,8 @@ function App() {
 		liveWorkoutRestLeft
 	]);
 	const autoPromptedNativeNotifRef = (0, import_react.useRef)(false);
+	const isWorkoutRunningRef = (0, import_react.useRef)(isWorkoutSessionRunning);
+	isWorkoutRunningRef.current = isWorkoutSessionRunning;
 	const refreshNativeDiagnostics = async () => {
 		if (!isNativeAndroidWorkoutSupported()) return null;
 		const diag = await getNativeSystemDiagnostics();
@@ -92733,36 +92742,38 @@ function App() {
 		return diag;
 	};
 	(0, import_react.useEffect)(() => {
-		const syncPerm = () => {
+		const syncOnly = () => {
+			if (isNativeAndroidWorkoutSupported()) checkNativeWorkoutPermission().then((perm) => {
+				setNotificationPermission(perm);
+				if (perm === "granted" && isWorkoutRunningRef.current) setNativeNotifPermBump((n) => n + 1);
+				refreshNativeDiagnostics();
+			});
+			else setNotificationPermission(getNotificationPermissionState());
+		};
+		const mountTimer = window.setTimeout(() => {
 			if (isNativeAndroidWorkoutSupported()) checkNativeWorkoutPermission().then(async (perm) => {
 				setNotificationPermission(perm);
 				if (perm === "default" && !autoPromptedNativeNotifRef.current) {
 					autoPromptedNativeNotifRef.current = true;
 					const res = await requestNativeWorkoutPermissionDetailed();
 					setNotificationPermission(res.granted ? "granted" : "denied");
-					if (res.granted && isWorkoutSessionRunning) setNativeNotifPermBump((n) => n + 1);
-				} else if (perm === "granted" && isWorkoutSessionRunning) setNativeNotifPermBump((n) => n + 1);
+					if (res.granted && isWorkoutRunningRef.current) setNativeNotifPermBump((n) => n + 1);
+				} else if (perm === "granted" && isWorkoutRunningRef.current) setNativeNotifPermBump((n) => n + 1);
 				refreshNativeDiagnostics();
 			});
 			else setNotificationPermission(getNotificationPermissionState());
-		};
+		}, 350);
 		const handleVisibility = () => {
-			if (isNativeAndroidWorkoutSupported()) {
-				checkNativeWorkoutPermission().then((perm) => {
-					setNotificationPermission(perm);
-				});
-				refreshNativeDiagnostics();
-				if (isWorkoutSessionRunning) setNativeNotifPermBump((n) => n + 1);
-			}
+			if (document.visibilityState === "visible") syncOnly();
 		};
-		syncPerm();
-		window.addEventListener("focus", syncPerm);
+		window.addEventListener("focus", syncOnly);
 		document.addEventListener("visibilitychange", handleVisibility);
 		return () => {
-			window.removeEventListener("focus", syncPerm);
+			window.clearTimeout(mountTimer);
+			window.removeEventListener("focus", syncOnly);
 			document.removeEventListener("visibilitychange", handleVisibility);
 		};
-	}, [isWorkoutSessionRunning]);
+	}, []);
 	const elapsedBucket30s = Math.floor(liveWorkoutElapsed / 30);
 	const buildCurrentLiveNotificationPayload = () => {
 		if (!liveWorkoutExercise) return null;

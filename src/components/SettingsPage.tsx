@@ -3076,6 +3076,17 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                         </button>
                       )}
 
+                      {isNativeAndroid && notificationPermission !== 'granted' && (
+                        <button
+                          type="button"
+                          onClick={() => void openNativeSpecificSetting('app_details')}
+                          className="min-h-[44px] px-3.5 rounded-xl border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 text-xs font-black flex items-center gap-1.5"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                          <span>App Info (⋮ დაშვება)</span>
+                        </button>
+                      )}
+
                       {isNativeAndroid && (
                         <button
                           type="button"
@@ -3174,7 +3185,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                               target: 'reminder_channel' as const,
                             },
                             {
-                              label: '4. დაბლოკილი ეკრანი (Lock Screen)',
+                              label: '4. დაბლოკილი ეკრანი (Details / ჩვენება)',
                               ok:
                                 nativeDiagnostics.lockscreenNotificationsEnabled &&
                                 nativeDiagnostics.lockscreenPrivateContentAllowed &&

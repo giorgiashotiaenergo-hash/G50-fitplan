@@ -5363,6 +5363,16 @@
       }
     }
 
+    .hover\:bg-amber-500\/20:hover {
+      background-color: #f99c0033;
+    }
+
+    @supports (color: color-mix(in lab, red, red)) {
+      .hover\:bg-amber-500\/20:hover {
+        background-color: color-mix(in oklab, var(--color-amber-500) 20%, transparent);
+      }
+    }
+
     .hover\:bg-amber-500\/25:hover {
       background-color: #f99c0040;
     }

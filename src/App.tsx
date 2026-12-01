@@ -213,7 +213,7 @@ export default function App() {
   const [liveWorkoutElapsed, setLiveWorkoutElapsed] = useState(0);
   const [liveWorkoutIsPaused, setLiveWorkoutIsPaused] = useState(false);
   const [liveWorkoutShowInstruction, setLiveWorkoutShowInstruction] = useState(false);
-  const [liveWorkoutShowDetails, setLiveWorkoutShowDetails] = useState(false);
+  const [liveWorkoutShowDetails, setLiveWorkoutShowDetails] = useState(true);
   const [liveWorkoutCelebrationOpen, setLiveWorkoutCelebrationOpen] = useState(false);
   const [nativeNotifPermBump, setNativeNotifPermBump] = useState(0);
   const [notificationPermission, setNotificationPermission] = useState<NotificationPermissionState>(() =>
@@ -1942,6 +1942,7 @@ export default function App() {
 
   const handleRequestNotifPermission = async (): Promise<NotificationPermissionState> => {
     if (isNativeAndroidWorkoutSupported()) {
+      const prevPerm = await checkNativeWorkoutPermission();
       const permRes = await requestNativeWorkoutPermissionDetailed();
       if (permRes.granted) {
         setNotificationPermission('granted');
@@ -1949,7 +1950,7 @@ export default function App() {
         await refreshNativeDiagnostics();
         return 'granted';
       }
-      if (permRes.dialogSuppressed) {
+      if (permRes.dialogSuppressed || prevPerm === 'denied' || permRes.osGranted) {
         const target = permRes.osGranted ? 'app_notifications' : 'app_details';
         setNativeBlockingIssueToast({
           key: 'app_notifications',
@@ -2308,6 +2309,8 @@ export default function App() {
   }, [isWorkoutSessionRunning, liveWorkoutIsResting, liveWorkoutRestLeft]);
 
   const autoPromptedNativeNotifRef = useRef(false);
+  const isWorkoutRunningRef = useRef(isWorkoutSessionRunning);
+  isWorkoutRunningRef.current = isWorkoutSessionRunning;
 
   const refreshNativeDiagnostics = async () => {
     if (!isNativeAndroidWorkoutSupported()) return null;
@@ -2330,20 +2333,13 @@ export default function App() {
     return diag;
   };
 
-  // Sync permission state on mount/focus & auto-trigger Android 13+ runtime prompt once on fresh install
+  // Sync permission state on mount/focus & auto-trigger Android 13+ runtime prompt once after resume
   useEffect(() => {
-    const syncPerm = () => {
+    const syncOnly = () => {
       if (isNativeAndroidWorkoutSupported()) {
-        void checkNativeWorkoutPermission().then(async (perm) => {
+        void checkNativeWorkoutPermission().then((perm) => {
           setNotificationPermission(perm);
-          if (perm === 'default' && !autoPromptedNativeNotifRef.current) {
-            autoPromptedNativeNotifRef.current = true;
-            const res = await requestNativeWorkoutPermissionDetailed();
-            setNotificationPermission(res.granted ? 'granted' : 'denied');
-            if (res.granted && isWorkoutSessionRunning) {
-              setNativeNotifPermBump((n) => n + 1);
-            }
-          } else if (perm === 'granted' && isWorkoutSessionRunning) {
+          if (perm === 'granted' && isWorkoutRunningRef.current) {
             setNativeNotifPermBump((n) => n + 1);
           }
           void refreshNativeDiagnostics();
@@ -2352,25 +2348,42 @@ export default function App() {
         setNotificationPermission(getNotificationPermissionState());
       }
     };
-    const handleVisibility = () => {
+
+    const mountTimer = window.setTimeout(() => {
       if (isNativeAndroidWorkoutSupported()) {
-        void checkNativeWorkoutPermission().then((perm) => {
+        void checkNativeWorkoutPermission().then(async (perm) => {
           setNotificationPermission(perm);
+          if (perm === 'default' && !autoPromptedNativeNotifRef.current) {
+            autoPromptedNativeNotifRef.current = true;
+            const res = await requestNativeWorkoutPermissionDetailed();
+            setNotificationPermission(res.granted ? 'granted' : 'denied');
+            if (res.granted && isWorkoutRunningRef.current) {
+              setNativeNotifPermBump((n) => n + 1);
+            }
+          } else if (perm === 'granted' && isWorkoutRunningRef.current) {
+            setNativeNotifPermBump((n) => n + 1);
+          }
+          void refreshNativeDiagnostics();
         });
-        void refreshNativeDiagnostics();
-        if (isWorkoutSessionRunning) {
-          setNativeNotifPermBump((n) => n + 1);
-        }
+      } else {
+        setNotificationPermission(getNotificationPermissionState());
+      }
+    }, 350);
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        syncOnly();
       }
     };
-    syncPerm();
-    window.addEventListener('focus', syncPerm);
+
+    window.addEventListener('focus', syncOnly);
     document.addEventListener('visibilitychange', handleVisibility);
     return () => {
-      window.removeEventListener('focus', syncPerm);
+      window.clearTimeout(mountTimer);
+      window.removeEventListener('focus', syncOnly);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [isWorkoutSessionRunning]);
+  }, []);
 
   const elapsedBucket30s = Math.floor(liveWorkoutElapsed / 30);
 

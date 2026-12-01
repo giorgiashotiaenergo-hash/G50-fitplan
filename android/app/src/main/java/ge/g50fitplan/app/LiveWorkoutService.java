@@ -564,35 +564,30 @@ public class LiveWorkoutService extends Service {
                     : buildActivityIntent(ctx, "open_instruction", -1, 203)
             );
 
-            // Expandable Extra Details Drawer (toggled via bottom 1/6 ▾ pill)
-            expanded.setViewVisibility(R.id.layout_details_box, d.showDetailsBox ? View.VISIBLE : View.GONE);
-            if (d.showDetailsBox) {
-                String badgeText = allSetsDone
-                    ? ("✓ შესრულდა " + completedSets + " / სულ " + totalSetsAll)
-                    : ("მისვლა " + currentApproach + " / სულ " + totalSetsAll);
-                expanded.setTextViewText(R.id.tv_set_status_badge, badgeText);
-                expanded.setTextColor(R.id.tv_set_status_badge, Color.parseColor(allSetsDone ? "#34D399" : "#FB923C"));
+            // Always-Visible Approach & Progress Strip (no collapsible drawer)
+            expanded.setViewVisibility(R.id.layout_details_box, View.VISIBLE);
+            String badgeText = allSetsDone
+                ? ("✓ შესრულდა " + completedSets + " / სულ " + totalSetsAll)
+                : ("მისვლა " + currentApproach + " / სულ " + totalSetsAll);
+            expanded.setTextViewText(R.id.tv_set_status_badge, badgeText);
+            expanded.setTextColor(R.id.tv_set_status_badge, Color.parseColor(allSetsDone ? "#34D399" : "#FB923C"));
 
-                String targetDetail = (activeSummary.isEmpty() ? "" : (activeSummary + " • "))
-                    + "შესრ. " + completedSets + " • დარჩა " + remainingSets;
-                expanded.setTextViewText(R.id.tv_set_target_detail, targetDetail);
+            String targetDetail = (activeSummary.isEmpty() ? "" : (activeSummary + " • "))
+                + "შესრ. " + completedSets + " • დარჩა " + remainingSets;
+            expanded.setTextViewText(R.id.tv_set_target_detail, targetDetail);
 
-                int progressPct = Math.round((completedSets * 100f) / totalSetsAll);
-                expanded.setProgressBar(R.id.pb_sets_progress, 100, progressPct, false);
-                expanded.setTextViewText(R.id.tv_sets_progress_pct, progressPct + "%");
+            int progressPct = Math.round((completedSets * 100f) / totalSetsAll);
+            expanded.setProgressBar(R.id.pb_sets_progress, 100, progressPct, false);
+            expanded.setTextViewText(R.id.tv_sets_progress_pct, progressPct + "%");
 
-                StringBuilder extraInfo = new StringBuilder();
-                if (!d.dayTitle.isEmpty()) extraInfo.append(d.dayTitle);
-                if (!d.setsRepsTarget.isEmpty()) {
-                    if (extraInfo.length() > 0) extraInfo.append(" • ");
-                    extraInfo.append("გეგმა: ").append(d.setsRepsTarget);
-                }
-                if (extraInfo.length() == 0 && !d.muscleGroup.isEmpty()) {
-                    extraInfo.append(d.muscleGroup);
-                }
-                expanded.setTextViewText(R.id.tv_details_extra, extraInfo.toString());
-                expanded.setOnClickPendingIntent(R.id.btn_open_app_details, buildActivityIntent(ctx, "open_app", -1, 207));
+            StringBuilder extraInfo = new StringBuilder();
+            if (!d.setsRepsTarget.isEmpty()) {
+                extraInfo.append("გეგმა: ").append(d.setsRepsTarget);
+            } else if (!d.dayTitle.isEmpty()) {
+                extraInfo.append(d.dayTitle);
             }
+            expanded.setTextViewText(R.id.tv_details_extra, extraInfo.toString());
+            expanded.setOnClickPendingIntent(R.id.layout_details_box, buildActivityIntent(ctx, "open_app", -1, 207));
 
             boolean showBox = d.showInstructionBox && (!d.instructionText.isEmpty() || !d.youtubeVideoId.isEmpty());
             expanded.setViewVisibility(R.id.layout_instruction_box, showBox ? View.VISIBLE : View.GONE);
@@ -692,10 +687,10 @@ public class LiveWorkoutService extends Service {
             expanded.setOnClickPendingIntent(R.id.btn_prev_exercise, buildActionBroadcast(ctx, "prev_exercise", -1, 401));
             expanded.setTextViewText(
                 R.id.tv_exercise_counter,
-                (d.exerciseIndex + 1) + " / " + d.totalExercises + (d.showDetailsBox ? " ▲" : " ▾")
+                "ვარჯიში " + (d.exerciseIndex + 1) + " / " + d.totalExercises
             );
-            expanded.setTextColor(R.id.tv_exercise_counter, Color.parseColor(d.showDetailsBox ? "#FFFFFF" : "#FDBA74"));
-            expanded.setOnClickPendingIntent(R.id.tv_exercise_counter, buildActionBroadcast(ctx, "toggle_details", -1, 402));
+            expanded.setTextColor(R.id.tv_exercise_counter, Color.parseColor("#FDBA74"));
+            expanded.setOnClickPendingIntent(R.id.tv_exercise_counter, buildActivityIntent(ctx, "open_app", -1, 402));
             expanded.setTextViewText(R.id.btn_next_exercise, d.hasNext ? "შემდეგი ▶" : "🏆 დასრულება");
             expanded.setOnClickPendingIntent(R.id.btn_next_exercise, buildActionBroadcast(ctx, "next_exercise", -1, 403));
 
@@ -705,8 +700,10 @@ public class LiveWorkoutService extends Service {
                 .setContentText(collapsedSub)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
+                .setSortKey("0000")
+                .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setPriority(NotificationCompat.PRIORITY_MAX)
                 .setCategory(NotificationCompat.CATEGORY_WORKOUT)
                 .setStyle(new NotificationCompat.DecoratedCustomViewStyle())
                 .setCustomContentView(collapsed)
@@ -723,8 +720,10 @@ public class LiveWorkoutService extends Service {
                 ))
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
+                .setSortKey("0000")
+                .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setPriority(NotificationCompat.PRIORITY_MAX)
                 .setCategory(NotificationCompat.CATEGORY_WORKOUT)
                 .setContentIntent(buildActivityIntent(ctx, "open_app", -1, 501))
                 .addAction(R.drawable.ic_media_prev, "◀ წინა", buildActionBroadcast(ctx, "prev_exercise", -1, 103))

@@ -10,7 +10,6 @@ import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.net.Uri;
@@ -51,8 +50,6 @@ import com.getcapacitor.annotation.PermissionCallback;
     }
 )
 public class LiveWorkoutPlugin extends Plugin {
-    private static final String PREFS_NAME = "g50_live_workout_prefs";
-    private static final String PREF_NOTIF_PROMPTED = "g50_notif_prompted_once";
     private static LiveWorkoutPlugin activeInstance;
     private static String pendingAction = null;
     private static int pendingSetIndex = -1;
@@ -60,6 +57,7 @@ public class LiveWorkoutPlugin extends Plugin {
     private static boolean deniedInSession = false;
     private static boolean isRequestingPermission = false;
     private long permRequestStartedAt = 0L;
+    private boolean lastHadRationaleBeforePrompt = false;
 
     @Override
     public void load() {
@@ -97,7 +95,8 @@ public class LiveWorkoutPlugin extends Plugin {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasOsPerm && !deniedInSession && !isRequestingPermission) {
                 isRequestingPermission = true;
                 permRequestStartedAt = System.currentTimeMillis();
-                markNotifPromptedOnce(getContext());
+                lastHadRationaleBeforePrompt = getActivity() != null
+                    && ActivityCompat.shouldShowRequestPermissionRationale(getActivity(), Manifest.permission.POST_NOTIFICATIONS);
                 requestPermissionForAlias("notifications", call, "notificationsSyncPermCallback");
                 return;
             }
@@ -441,23 +440,6 @@ public class LiveWorkoutPlugin extends Plugin {
         call.resolve(ret);
     }
 
-    private void markNotifPromptedOnce(Context ctx) {
-        try {
-            SharedPreferences prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-            prefs.edit().putBoolean(PREF_NOTIF_PROMPTED, true).apply();
-        } catch (Exception ignored) {
-        }
-    }
-
-    private boolean wasNotifPromptedOnce(Context ctx) {
-        try {
-            SharedPreferences prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-            return prefs.getBoolean(PREF_NOTIF_PROMPTED, false);
-        } catch (Exception ignored) {
-            return false;
-        }
-    }
-
     private boolean canShowNotificationRuntimeDialog(Context ctx) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false;
         boolean osGranted = ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS)
@@ -466,10 +448,8 @@ public class LiveWorkoutPlugin extends Plugin {
         PermissionState capState = getPermissionState("notifications");
         boolean shouldShowRationale = getActivity() != null
             && ActivityCompat.shouldShowRequestPermissionRationale(getActivity(), Manifest.permission.POST_NOTIFICATIONS);
-        return !wasNotifPromptedOnce(ctx)
-            || shouldShowRationale
-            || capState == PermissionState.PROMPT
-            || capState == PermissionState.PROMPT_WITH_RATIONALE;
+        return shouldShowRationale
+            || capState != PermissionState.DENIED;
     }
 
     @PluginMethod
@@ -512,6 +492,7 @@ public class LiveWorkoutPlugin extends Plugin {
         boolean osGranted = ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS)
             == PackageManager.PERMISSION_GRANTED;
         if (osGranted && systemEnabled) {
+            isRequestingPermission = false;
             JSObject ret = new JSObject();
             ret.put("permission", "granted");
             ret.put("osGranted", true);
@@ -521,6 +502,7 @@ public class LiveWorkoutPlugin extends Plugin {
             return;
         }
         if (osGranted) {
+            isRequestingPermission = false;
             // Runtime permission already granted, but master notifications switch was turned off in Settings
             JSObject ret = new JSObject();
             ret.put("permission", "denied");
@@ -531,17 +513,22 @@ public class LiveWorkoutPlugin extends Plugin {
             return;
         }
         if (isRequestingPermission) {
-            JSObject ret = new JSObject();
-            ret.put("permission", "default");
-            ret.put("osGranted", false);
-            ret.put("systemEnabled", systemEnabled);
-            ret.put("dialogSuppressed", false);
-            call.resolve(ret);
-            return;
+            if (permRequestStartedAt > 0 && (System.currentTimeMillis() - permRequestStartedAt) > 8000L) {
+                isRequestingPermission = false;
+            } else {
+                JSObject ret = new JSObject();
+                ret.put("permission", "default");
+                ret.put("osGranted", false);
+                ret.put("systemEnabled", systemEnabled);
+                ret.put("dialogSuppressed", false);
+                call.resolve(ret);
+                return;
+            }
         }
         isRequestingPermission = true;
         permRequestStartedAt = System.currentTimeMillis();
-        markNotifPromptedOnce(ctx);
+        lastHadRationaleBeforePrompt = getActivity() != null
+            && ActivityCompat.shouldShowRequestPermissionRationale(getActivity(), Manifest.permission.POST_NOTIFICATIONS);
         requestPermissionForAlias("notifications", call, "notificationsPermCallback");
     }
 
@@ -556,7 +543,10 @@ public class LiveWorkoutPlugin extends Plugin {
             || ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
         boolean systemEnabled = NotificationManagerCompat.from(ctx).areNotificationsEnabled();
         boolean enabled = osGranted && systemEnabled;
-        boolean dialogSuppressed = !osGranted && elapsed < 350L;
+        boolean hasRationaleAfter = getActivity() != null
+            && ActivityCompat.shouldShowRequestPermissionRationale(getActivity(), Manifest.permission.POST_NOTIFICATIONS);
+        boolean dialogSuppressed = !osGranted
+            && (elapsed < 550L || (!lastHadRationaleBeforePrompt && !hasRationaleAfter));
 
         JSObject ret = new JSObject();
         ret.put("osGranted", osGranted);
@@ -920,12 +910,19 @@ public class LiveWorkoutPlugin extends Plugin {
     public void openNotificationSettings(PluginCall call) {
         Context ctx = getContext();
         String pkg = ctx.getPackageName();
+        boolean postGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
+            || ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
         Intent appNotifIntent = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
             ? new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, pkg)
             : new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).setData(Uri.fromParts("package", pkg, null));
         Intent appDetailsIntent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
             .setData(Uri.fromParts("package", pkg, null));
-        launchFirstResolvableIntent(ctx, appNotifIntent, appDetailsIntent);
+        if (!postGranted) {
+            // On Samsung One UI / Android 13+, App Info is where ⋮ -> Allow restricted settings unlocks the greyed-out toggle
+            launchFirstResolvableIntent(ctx, appDetailsIntent, appNotifIntent);
+        } else {
+            launchFirstResolvableIntent(ctx, appNotifIntent, appDetailsIntent);
+        }
         call.resolve();
     }
 
