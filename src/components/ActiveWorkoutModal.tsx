@@ -87,6 +87,13 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
   const [localBlobUrl, setLocalBlobUrl] = useState<string | null>(null);
   const [internalElapsedSeconds, setInternalElapsedSeconds] = useState(0);
   const [pendingBulkWeight, setPendingBulkWeight] = useState<number | null>(null);
+  const [swipeOffsetX, setSwipeOffsetX] = useState(0);
+  const touchSwipeRef = useRef<{
+    x: number;
+    y: number;
+    axis: 'none' | 'horizontal' | 'vertical';
+    ignored: boolean;
+  } | null>(null);
 
   const currentIdx = controlledIdx !== undefined ? controlledIdx : internalIdx;
   const setCurrentIdx = (idx: number) => {
@@ -306,8 +313,76 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
     onFinishWorkout();
   };
 
+  const handleTouchStartSwipe = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (isFinishedCelebration || isTechniqueOpen || e.touches.length !== 1) return;
+    const targetEl = e.target as HTMLElement | null;
+    const isInteractive = Boolean(
+      targetEl?.closest('input, textarea, select, video, iframe, [data-no-swipe="true"]')
+    );
+    touchSwipeRef.current = {
+      x: e.touches[0].clientX,
+      y: e.touches[0].clientY,
+      axis: 'none',
+      ignored: isInteractive,
+    };
+  };
+
+  const handleTouchMoveSwipe = (e: React.TouchEvent<HTMLDivElement>) => {
+    const state = touchSwipeRef.current;
+    if (!state || state.ignored || e.touches.length !== 1) return;
+    const dx = e.touches[0].clientX - state.x;
+    const dy = e.touches[0].clientY - state.y;
+
+    if (state.axis === 'none') {
+      if (Math.abs(dy) > 16 && Math.abs(dy) >= Math.abs(dx)) {
+        state.axis = 'vertical';
+        return;
+      }
+      if (Math.abs(dx) > 16 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+        state.axis = 'horizontal';
+      }
+    }
+
+    if (state.axis === 'horizontal') {
+      const canMove = (dx < 0 && currentIdx < exercises.length - 1) || (dx > 0 && currentIdx > 0);
+      const damped = canMove ? dx * 0.32 : dx * 0.12;
+      setSwipeOffsetX(Math.max(-68, Math.min(68, damped)));
+    }
+  };
+
+  const handleTouchEndSwipe = (e: React.TouchEvent<HTMLDivElement>) => {
+    const state = touchSwipeRef.current;
+    touchSwipeRef.current = null;
+    setSwipeOffsetX(0);
+    if (!state || state.ignored || state.axis === 'vertical' || e.changedTouches.length === 0) {
+      return;
+    }
+    const dx = e.changedTouches[0].clientX - state.x;
+    const dy = e.changedTouches[0].clientY - state.y;
+    if (Math.abs(dx) < 55 || Math.abs(dx) < Math.abs(dy) * 1.25 || Math.abs(dy) > 100) {
+      return;
+    }
+
+    if (dx < 0 && currentIdx < exercises.length - 1) {
+      sound.playTick();
+      setCurrentIdx(currentIdx + 1);
+    } else if (dx > 0 && currentIdx > 0) {
+      sound.playTick();
+      setCurrentIdx(currentIdx - 1);
+    }
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-slate-950 text-white animate-in fade-in">
+    <div
+      onTouchStart={handleTouchStartSwipe}
+      onTouchMove={handleTouchMoveSwipe}
+      onTouchEnd={handleTouchEndSwipe}
+      onTouchCancel={() => {
+        touchSwipeRef.current = null;
+        setSwipeOffsetX(0);
+      }}
+      className="fixed inset-0 z-50 flex flex-col bg-slate-950 text-white animate-in fade-in touch-pan-y"
+    >
       {/* Top Bar */}
       <div className="h-16 px-4 border-b border-slate-800 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2">
@@ -461,7 +536,15 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
           </button>
         </div>
       ) : (
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 max-w-lg mx-auto w-full flex flex-col justify-between">
+        <div
+          key={currentExercise.id}
+          style={
+            swipeOffsetX !== 0
+              ? { transform: `translateX(${swipeOffsetX}px)`, transition: 'none' }
+              : { transition: 'transform 180ms ease-out' }
+          }
+          className="flex-1 overflow-y-auto p-4 sm:p-6 max-w-lg mx-auto w-full flex flex-col justify-between animate-in fade-in duration-150"
+        >
           <div className="space-y-5">
             {/* Exercise Header */}
             <div>
@@ -760,6 +843,15 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
         isOpen={isTechniqueOpen}
         onClose={() => setIsTechniqueOpen(false)}
         onUpdateExerciseVideos={onUpdateExerciseVideos}
+        hasPrevExercise={currentIdx > 0}
+        hasNextExercise={currentIdx < exercises.length - 1}
+        onPrevExercise={handlePrev}
+        onNextExercise={() => {
+          if (currentIdx < exercises.length - 1) {
+            setCurrentIdx(currentIdx + 1);
+          }
+        }}
+        exerciseCounterLabel={`${currentIdx + 1}/${totalExercises}`}
       />
     </div>
   );

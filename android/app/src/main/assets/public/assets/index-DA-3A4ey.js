@@ -21444,7 +21444,7 @@ var ConfirmDeleteModal = ({ isOpen, title, itemName, message, confirmText = "დ
 	});
 };
 // src/components/VideoModal.tsx
-var VideoModal = ({ exercise, isOpen, onClose, onUpdateExerciseVideos }) => {
+var VideoModal = ({ exercise, isOpen, onClose, onUpdateExerciseVideos, hasPrevExercise = false, hasNextExercise = false, onPrevExercise, onNextExercise, exerciseCounterLabel }) => {
 	const [videoFormat, setVideoFormat] = (0, import_react.useState)("reel");
 	const [videoFit, setVideoFit] = (0, import_react.useState)("contain");
 	const [activeTab, setActiveTab] = (0, import_react.useState)("player");
@@ -21460,6 +21460,32 @@ var VideoModal = ({ exercise, isOpen, onClose, onUpdateExerciseVideos }) => {
 	const [editUrl, setEditUrl] = (0, import_react.useState)("");
 	const [pendingDeleteVideo, setPendingDeleteVideo] = (0, import_react.useState)(null);
 	const fileInputRef = (0, import_react.useRef)(null);
+	const touchStartRef = (0, import_react.useRef)(null);
+	const handleSwipeTouchStart = (e) => {
+		if (!onPrevExercise && !onNextExercise || e.touches.length !== 1) return;
+		const targetEl = e.target;
+		const isInteractive = Boolean(targetEl?.closest("input, textarea, select, video, iframe, [data-no-swipe=\"true\"]"));
+		touchStartRef.current = {
+			x: e.touches[0].clientX,
+			y: e.touches[0].clientY,
+			ignored: isInteractive || Boolean(editingVideoId) || isAddingUrl
+		};
+	};
+	const handleSwipeTouchEnd = (e) => {
+		const start = touchStartRef.current;
+		touchStartRef.current = null;
+		if (!start || start.ignored || e.changedTouches.length === 0) return;
+		const dx = e.changedTouches[0].clientX - start.x;
+		const dy = e.changedTouches[0].clientY - start.y;
+		if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.4 || Math.abs(dy) > 95) return;
+		if (dx < 0 && hasNextExercise && onNextExercise) {
+			sound.playTick();
+			onNextExercise();
+		} else if (dx > 0 && hasPrevExercise && onPrevExercise) {
+			sound.playTick();
+			onPrevExercise();
+		}
+	};
 	(0, import_react.useEffect)(() => {
 		if (!exercise) return;
 		let initialVideos = [];
@@ -21649,7 +21675,9 @@ var VideoModal = ({ exercise, isOpen, onClose, onUpdateExerciseVideos }) => {
 				className: "hidden"
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-lg max-h-[94vh] shadow-2xl flex flex-col overflow-hidden relative",
+				onTouchStart: handleSwipeTouchStart,
+				onTouchEnd: handleSwipeTouchEnd,
+				className: "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-lg max-h-[94vh] shadow-2xl flex flex-col overflow-hidden relative touch-pan-y",
 				children: [
 					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "p-3.5 sm:p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between shrink-0 bg-slate-50/70 dark:bg-slate-900/70",
@@ -22091,8 +22119,38 @@ var VideoModal = ({ exercise, isOpen, onClose, onUpdateExerciseVideos }) => {
 						]
 					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "p-3 sm:p-3.5 bg-slate-50 dark:bg-slate-900/80 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+						className: "p-3 sm:p-3.5 bg-slate-50 dark:bg-slate-900/80 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-xs",
+						children: [onPrevExercise || onNextExercise ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex items-center gap-1.5 min-w-0",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									onClick: onPrevExercise,
+									disabled: !hasPrevExercise,
+									className: "w-8 h-8 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 disabled:opacity-30 text-slate-800 dark:text-slate-200 flex items-center justify-center shrink-0 transition-colors",
+									title: "წინა ვარჯიში",
+									"aria-label": "წინა ვარჯიში",
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronLeft, { className: "w-4 h-4" })
+								}),
+								exerciseCounterLabel && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "font-mono font-bold text-orange-600 dark:text-orange-400 px-1 shrink-0",
+									children: exerciseCounterLabel
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									onClick: onNextExercise,
+									disabled: !hasNextExercise,
+									className: "w-8 h-8 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 disabled:opacity-30 text-slate-800 dark:text-slate-200 flex items-center justify-center shrink-0 transition-colors",
+									title: "შემდეგი ვარჯიში",
+									"aria-label": "შემდეგი ვარჯიში",
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronRight, { className: "w-4 h-4" })
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "text-slate-500 font-mono truncate ml-1",
+									children: exercise.setsReps
+								})
+							]
+						}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 							className: "text-slate-500 font-mono truncate mr-2",
 							children: [
 								exercise.name,
@@ -22266,6 +22324,8 @@ var ActiveWorkoutModal = ({ day, progress, isOpen, onClose, onMinimize, onUpdate
 	const [localBlobUrl, setLocalBlobUrl] = (0, import_react.useState)(null);
 	const [internalElapsedSeconds, setInternalElapsedSeconds] = (0, import_react.useState)(0);
 	const [pendingBulkWeight, setPendingBulkWeight] = (0, import_react.useState)(null);
+	const [swipeOffsetX, setSwipeOffsetX] = (0, import_react.useState)(0);
+	const touchSwipeRef = (0, import_react.useRef)(null);
 	const currentIdx = controlledIdx !== void 0 ? controlledIdx : internalIdx;
 	const setCurrentIdx = (idx) => {
 		if (onChangeCurrentIdx) onChangeCurrentIdx(idx);
@@ -22433,8 +22493,59 @@ var ActiveWorkoutModal = ({ day, progress, isOpen, onClose, onMinimize, onUpdate
 		});
 		onFinishWorkout();
 	};
+	const handleTouchStartSwipe = (e) => {
+		if (isFinishedCelebration || isTechniqueOpen || e.touches.length !== 1) return;
+		const targetEl = e.target;
+		const isInteractive = Boolean(targetEl?.closest("input, textarea, select, video, iframe, [data-no-swipe=\"true\"]"));
+		touchSwipeRef.current = {
+			x: e.touches[0].clientX,
+			y: e.touches[0].clientY,
+			axis: "none",
+			ignored: isInteractive
+		};
+	};
+	const handleTouchMoveSwipe = (e) => {
+		const state = touchSwipeRef.current;
+		if (!state || state.ignored || e.touches.length !== 1) return;
+		const dx = e.touches[0].clientX - state.x;
+		const dy = e.touches[0].clientY - state.y;
+		if (state.axis === "none") {
+			if (Math.abs(dy) > 16 && Math.abs(dy) >= Math.abs(dx)) {
+				state.axis = "vertical";
+				return;
+			}
+			if (Math.abs(dx) > 16 && Math.abs(dx) > Math.abs(dy) * 1.25) state.axis = "horizontal";
+		}
+		if (state.axis === "horizontal") {
+			const damped = dx < 0 && currentIdx < exercises.length - 1 || dx > 0 && currentIdx > 0 ? dx * .32 : dx * .12;
+			setSwipeOffsetX(Math.max(-68, Math.min(68, damped)));
+		}
+	};
+	const handleTouchEndSwipe = (e) => {
+		const state = touchSwipeRef.current;
+		touchSwipeRef.current = null;
+		setSwipeOffsetX(0);
+		if (!state || state.ignored || state.axis === "vertical" || e.changedTouches.length === 0) return;
+		const dx = e.changedTouches[0].clientX - state.x;
+		const dy = e.changedTouches[0].clientY - state.y;
+		if (Math.abs(dx) < 55 || Math.abs(dx) < Math.abs(dy) * 1.25 || Math.abs(dy) > 100) return;
+		if (dx < 0 && currentIdx < exercises.length - 1) {
+			sound.playTick();
+			setCurrentIdx(currentIdx + 1);
+		} else if (dx > 0 && currentIdx > 0) {
+			sound.playTick();
+			setCurrentIdx(currentIdx - 1);
+		}
+	};
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-		className: "fixed inset-0 z-50 flex flex-col bg-slate-950 text-white animate-in fade-in",
+		onTouchStart: handleTouchStartSwipe,
+		onTouchMove: handleTouchMoveSwipe,
+		onTouchEnd: handleTouchEndSwipe,
+		onTouchCancel: () => {
+			touchSwipeRef.current = null;
+			setSwipeOffsetX(0);
+		},
+		className: "fixed inset-0 z-50 flex flex-col bg-slate-950 text-white animate-in fade-in touch-pan-y",
 		children: [
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				className: "h-16 px-4 border-b border-slate-800 flex items-center justify-between shrink-0",
@@ -22609,7 +22720,11 @@ var ActiveWorkoutModal = ({ day, progress, isOpen, onClose, onMinimize, onUpdate
 					})
 				]
 			}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "flex-1 overflow-y-auto p-4 sm:p-6 max-w-lg mx-auto w-full flex flex-col justify-between",
+				style: swipeOffsetX !== 0 ? {
+					transform: `translateX(${swipeOffsetX}px)`,
+					transition: "none"
+				} : { transition: "transform 180ms ease-out" },
+				className: "flex-1 overflow-y-auto p-4 sm:p-6 max-w-lg mx-auto w-full flex flex-col justify-between animate-in fade-in duration-150",
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "space-y-5",
 					children: [
@@ -22841,12 +22956,19 @@ var ActiveWorkoutModal = ({ day, progress, isOpen, onClose, onMinimize, onUpdate
 						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: currentIdx === exercises.length - 1 ? "ვარჯიშის შეჯამება" : "შემდეგი ვარჯიში" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronRight, { className: "w-5 h-5" })]
 					})]
 				})]
-			}),
+			}, currentExercise.id),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(VideoModal, {
 				exercise: currentExercise,
 				isOpen: isTechniqueOpen,
 				onClose: () => setIsTechniqueOpen(false),
-				onUpdateExerciseVideos
+				onUpdateExerciseVideos,
+				hasPrevExercise: currentIdx > 0,
+				hasNextExercise: currentIdx < exercises.length - 1,
+				onPrevExercise: handlePrev,
+				onNextExercise: () => {
+					if (currentIdx < exercises.length - 1) setCurrentIdx(currentIdx + 1);
+				},
+				exerciseCounterLabel: `${currentIdx + 1}/${totalExercises}`
 			})
 		]
 	});
@@ -23281,9 +23403,9 @@ function decodeProgramPayload(encoded) {
 		return null;
 	}
 }
-var APP_VERSION = `v${"1.7.4".replace(/^v/i, "")}`;
-var APP_BUILD_ID = "mx4q85bw";
-var APP_BUILD_TIME = "2026-12-01T13:22:22.076Z";
+var APP_VERSION = `v${"1.7.5".replace(/^v/i, "")}`;
+var APP_BUILD_ID = "mxfrdnz9";
+var APP_BUILD_TIME = "2026-12-09T06:40:07.077Z";
 var AUTO_RELOAD_GUARD_KEY = "g50_auto_reloaded_build_v1";
 function formatBuildDateTime(iso) {
 	if (!iso) return "—";
@@ -23334,7 +23456,7 @@ async function checkServerVersion() {
 	const normalizedServerVersion = `v${server.version}`;
 	return {
 		ok: true,
-		hasNewer: normalizedServerVersion !== APP_VERSION || server.buildId !== "mx4q85bw",
+		hasNewer: normalizedServerVersion !== APP_VERSION || server.buildId !== "mxfrdnz9",
 		currentVersion: APP_VERSION,
 		currentBuildId: APP_BUILD_ID,
 		currentBuiltAt: APP_BUILD_TIME,
@@ -86116,7 +86238,7 @@ var SettingsPage = ({ initialTab = "zhora", onBackToWorkout, state, days, select
 																	return;
 																}
 																onTriggerTestReminder();
-																setReminderTestMsg(isNativeAndroid ? "შეხსენება და გარე ეკრანის ჩექლისტი გაიგზავნა შეტყობინებების დაფაზე ✓" : "დღევანდელი გეგმის შეხსენება გაიგზავნა ✓");
+																setReminderTestMsg(isNativeAndroid ? "გარე ეკრანის შეხსენება გაიგზავნა შეტყობინებების დაფაზე ✓" : "დღევანდელი გეგმის შეხსენება გაიგზავნა ✓");
 																window.setTimeout(() => setReminderTestMsg(null), 4e3);
 															},
 															className: "min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-orange-500/60 text-slate-800 dark:text-slate-100 text-xs font-bold flex items-center gap-1.5",
@@ -86755,12 +86877,12 @@ var SettingsPage = ({ initialTab = "zhora", onBackToWorkout, state, days, select
 													children: APP_VERSION
 												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 													className: "font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400",
-													children: ["Build #", "mx4q85bw"]
+													children: ["Build #", "mxfrdnz9"]
 												})]
 											}),
 											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 												className: "text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums",
-												children: ["აწყობის დრო: ", formatBuildDateTime("2026-12-01T13:22:22.076Z")]
+												children: ["აწყობის დრო: ", formatBuildDateTime("2026-12-09T06:40:07.077Z")]
 											})
 										]
 									}), isNativeAndroid ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -92493,11 +92615,11 @@ function App() {
 		setNotificationPermission(res);
 		return res;
 	};
-	const launchWorkoutSessionForDay = (targetDayId, openInContextualBar = false) => {
+	const launchWorkoutSessionForDay = (targetDayId, openInContextualBar = false, keepCurrentView = false) => {
 		const resolvedDay = targetDayId ? days.find((d) => d.id === targetDayId) || currentDay : currentDay;
 		if (resolvedDay.isRestDay || resolvedDay.exercises.length === 0) return;
 		if (targetDayId && selectedDayId !== resolvedDay.id) setSelectedDayId(resolvedDay.id);
-		setActiveView("workout");
+		if (!keepCurrentView) setActiveView("workout");
 		if (!isWorkoutSessionRunning || liveWorkoutDayId !== resolvedDay.id) {
 			const firstIncompleteIdx = resolvedDay.exercises.findIndex((ex) => {
 				const p = state.progress[`${resolvedDay.id}_${ex.id}`];
@@ -93051,12 +93173,15 @@ function App() {
 		try {
 			localStorage.removeItem("fitplan_dismissed_reminder_date");
 		} catch {}
-		setReminderToast({
+		const useNativeUnifiedChecklist = isNativeAndroidWorkoutSupported() && reminderSettings.liveWorkoutNotification !== false && !todayReminderSummary.isRestDay && todayWorkoutDay.exercises.length > 0;
+		const isInlineBannerAlreadyVisible = activeView === "workout" && reminderSettings.showOnScreenBanner && reminderSettings.days.includes(todayDayId);
+		if (!useNativeUnifiedChecklist && !isInlineBannerAlreadyVisible) setReminderToast({
 			id: Date.now(),
 			title: todayReminderSummary.title,
 			body: todayReminderSummary.body,
 			isRestDay: todayReminderSummary.isRestDay
 		});
+		else setReminderToast(null);
 		sound.playTick();
 		const sendReminderNotif = async () => {
 			if (isNativeAndroidWorkoutSupported() && !markTriggeredInState) {
@@ -93086,7 +93211,10 @@ function App() {
 				}
 				if (freshDiag?.firstBlockingIssue) setNativeBlockingIssueToast(freshDiag.firstBlockingIssue);
 			}
-			await showSystemNotification({
+			if (useNativeUnifiedChecklist) {
+				launchWorkoutSessionForDay(todayDayId, true, !markTriggeredInState || activeView !== "workout");
+				setNativeNotifPermBump((n) => n + 1);
+			} else await showSystemNotification({
 				title: todayReminderSummary.title,
 				body: todayReminderSummary.body,
 				tag: "g50-daily-reminder",
@@ -93102,7 +93230,6 @@ function App() {
 				}],
 				data: { dayId: todayDayId }
 			});
-			if (!markTriggeredInState && isNativeAndroidWorkoutSupported() && !todayReminderSummary.isRestDay && todayWorkoutDay.exercises.length > 0) launchWorkoutSessionForDay(todayDayId, true);
 		};
 		sendReminderNotif();
 		if (markTriggeredInState) setState((prev) => ({
@@ -94559,12 +94686,23 @@ function App() {
 				isOpen: isRestTimerOpen,
 				onClose: () => setIsRestTimerOpen(false)
 			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(VideoModal, {
-				exercise: selectedVideoExercise,
-				isOpen: isVideoModalOpen,
-				onClose: () => setIsVideoModalOpen(false),
-				onUpdateExerciseVideos: handleUpdateExerciseVideos
-			}),
+			(() => {
+				const dayExercises = currentDay?.exercises || [];
+				const videoIdx = selectedVideoExercise ? dayExercises.findIndex((ex) => ex.id === selectedVideoExercise.id) : -1;
+				const hasPrev = videoIdx > 0;
+				const hasNext = videoIdx >= 0 && videoIdx < dayExercises.length - 1;
+				return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(VideoModal, {
+					exercise: selectedVideoExercise,
+					isOpen: isVideoModalOpen,
+					onClose: () => setIsVideoModalOpen(false),
+					onUpdateExerciseVideos: handleUpdateExerciseVideos,
+					hasPrevExercise: hasPrev,
+					hasNextExercise: hasNext,
+					onPrevExercise: hasPrev ? () => setSelectedVideoExercise(dayExercises[videoIdx - 1]) : void 0,
+					onNextExercise: hasNext ? () => setSelectedVideoExercise(dayExercises[videoIdx + 1]) : void 0,
+					exerciseCounterLabel: videoIdx >= 0 ? `${videoIdx + 1}/${dayExercises.length}` : void 0
+				});
+			})(),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CardioTimerModal, {
 				exercise: selectedCardioExercise,
 				isOpen: isCardioTimerOpen,

@@ -88,6 +88,7 @@ public class LiveWorkoutService extends Service {
             NotificationManagerCompat nmCompat = NotificationManagerCompat.from(context);
             nmCompat.notify(NOTIFICATION_ID, notification);
             nmCompat.cancel(LEGACY_CHECKLIST_ID);
+            nmCompat.cancel(REMINDER_NOTIFICATION_ID);
         } catch (SecurityException sec) {
             lastPostStatus = "security_exception:" + sec.getMessage();
             return lastPostStatus;

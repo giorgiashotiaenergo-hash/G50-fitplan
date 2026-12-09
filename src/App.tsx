@@ -1982,7 +1982,8 @@ export default function App() {
 
   const launchWorkoutSessionForDay = (
     targetDayId?: string,
-    openInContextualBar = false
+    openInContextualBar = false,
+    keepCurrentView = false
   ) => {
     const resolvedDay = targetDayId
       ? days.find((d) => d.id === targetDayId) || currentDay
@@ -1992,7 +1993,9 @@ export default function App() {
     if (targetDayId && selectedDayId !== resolvedDay.id) {
       setSelectedDayId(resolvedDay.id);
     }
-    setActiveView('workout');
+    if (!keepCurrentView) {
+      setActiveView('workout');
+    }
 
     if (!isWorkoutSessionRunning || liveWorkoutDayId !== resolvedDay.id) {
       const firstIncompleteIdx = resolvedDay.exercises.findIndex((ex) => {
@@ -2750,12 +2753,27 @@ export default function App() {
       // ignore
     }
 
-    setReminderToast({
-      id: Date.now(),
-      title: todayReminderSummary.title,
-      body: todayReminderSummary.body,
-      isRestDay: todayReminderSummary.isRestDay,
-    });
+    const useNativeUnifiedChecklist =
+      isNativeAndroidWorkoutSupported() &&
+      reminderSettings.liveWorkoutNotification !== false &&
+      !todayReminderSummary.isRestDay &&
+      todayWorkoutDay.exercises.length > 0;
+
+    const isInlineBannerAlreadyVisible =
+      activeView === 'workout' &&
+      reminderSettings.showOnScreenBanner &&
+      reminderSettings.days.includes(todayDayId);
+
+    if (!useNativeUnifiedChecklist && !isInlineBannerAlreadyVisible) {
+      setReminderToast({
+        id: Date.now(),
+        title: todayReminderSummary.title,
+        body: todayReminderSummary.body,
+        isRestDay: todayReminderSummary.isRestDay,
+      });
+    } else {
+      setReminderToast(null);
+    }
     sound.playTick();
 
     const sendReminderNotif = async () => {
@@ -2793,27 +2811,27 @@ export default function App() {
         }
       }
 
-      await showSystemNotification({
-        title: todayReminderSummary.title,
-        body: todayReminderSummary.body,
-        tag: 'g50-daily-reminder',
-        actions:
-          !todayReminderSummary.isRestDay && todayWorkoutDay.exercises.length > 0
-            ? [
-                { action: 'start_today', title: '▶ ვარჯიშის დაწყება' },
-                { action: 'open_today', title: '📅 გეგმის ნახვა' },
-              ]
-            : [{ action: 'open_today', title: '📅 დღის ნახვა' }],
-        data: { dayId: todayDayId },
-      });
-
-      if (
-        !markTriggeredInState &&
-        isNativeAndroidWorkoutSupported() &&
-        !todayReminderSummary.isRestDay &&
-        todayWorkoutDay.exercises.length > 0
-      ) {
-        launchWorkoutSessionForDay(todayDayId, true);
+      if (useNativeUnifiedChecklist) {
+        launchWorkoutSessionForDay(
+          todayDayId,
+          true,
+          !markTriggeredInState || activeView !== 'workout'
+        );
+        setNativeNotifPermBump((n) => n + 1);
+      } else {
+        await showSystemNotification({
+          title: todayReminderSummary.title,
+          body: todayReminderSummary.body,
+          tag: 'g50-daily-reminder',
+          actions:
+            !todayReminderSummary.isRestDay && todayWorkoutDay.exercises.length > 0
+              ? [
+                  { action: 'start_today', title: '▶ ვარჯიშის დაწყება' },
+                  { action: 'open_today', title: '📅 გეგმის ნახვა' },
+                ]
+              : [{ action: 'open_today', title: '📅 დღის ნახვა' }],
+          data: { dayId: todayDayId },
+        });
       }
     };
 
@@ -4543,12 +4561,33 @@ export default function App() {
       />
 
       {/* Video Technique Modal */}
-      <VideoModal
-        exercise={selectedVideoExercise}
-        isOpen={isVideoModalOpen}
-        onClose={() => setIsVideoModalOpen(false)}
-        onUpdateExerciseVideos={handleUpdateExerciseVideos}
-      />
+      {(() => {
+        const dayExercises = currentDay?.exercises || [];
+        const videoIdx = selectedVideoExercise
+          ? dayExercises.findIndex((ex) => ex.id === selectedVideoExercise.id)
+          : -1;
+        const hasPrev = videoIdx > 0;
+        const hasNext = videoIdx >= 0 && videoIdx < dayExercises.length - 1;
+        return (
+          <VideoModal
+            exercise={selectedVideoExercise}
+            isOpen={isVideoModalOpen}
+            onClose={() => setIsVideoModalOpen(false)}
+            onUpdateExerciseVideos={handleUpdateExerciseVideos}
+            hasPrevExercise={hasPrev}
+            hasNextExercise={hasNext}
+            onPrevExercise={
+              hasPrev ? () => setSelectedVideoExercise(dayExercises[videoIdx - 1]) : undefined
+            }
+            onNextExercise={
+              hasNext ? () => setSelectedVideoExercise(dayExercises[videoIdx + 1]) : undefined
+            }
+            exerciseCounterLabel={
+              videoIdx >= 0 ? `${videoIdx + 1}/${dayExercises.length}` : undefined
+            }
+          />
+        );
+      })()}
 
       {/* Cardio / Plank Timed Modal */}
       <CardioTimerModal

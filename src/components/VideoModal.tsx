@@ -21,6 +21,8 @@ import {
   Plus,
   Check,
   Maximize2,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { getExerciseVideoId, extractYoutubeId } from '../data/exerciseVideos';
 import { saveLocalVideo, getLocalVideoBlob, deleteLocalVideo } from '../utils/videoStorage';
@@ -36,6 +38,11 @@ interface VideoModalProps {
     updatedVideos: ExerciseVideoSource[],
     activeVideoUrl?: string
   ) => void;
+  hasPrevExercise?: boolean;
+  hasNextExercise?: boolean;
+  onPrevExercise?: () => void;
+  onNextExercise?: () => void;
+  exerciseCounterLabel?: string;
 }
 
 export const VideoModal: React.FC<VideoModalProps> = ({
@@ -43,6 +50,11 @@ export const VideoModal: React.FC<VideoModalProps> = ({
   isOpen,
   onClose,
   onUpdateExerciseVideos,
+  hasPrevExercise = false,
+  hasNextExercise = false,
+  onPrevExercise,
+  onNextExercise,
+  exerciseCounterLabel,
 }) => {
   const [videoFormat, setVideoFormat] = useState<'reel' | 'landscape'>('reel');
   const [videoFit, setVideoFit] = useState<'contain' | 'cover'>('contain');
@@ -66,6 +78,38 @@ export const VideoModal: React.FC<VideoModalProps> = ({
   const [pendingDeleteVideo, setPendingDeleteVideo] = useState<{ id: string; title: string } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const touchStartRef = useRef<{ x: number; y: number; ignored: boolean } | null>(null);
+
+  const handleSwipeTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if ((!onPrevExercise && !onNextExercise) || e.touches.length !== 1) return;
+    const targetEl = e.target as HTMLElement | null;
+    const isInteractive = Boolean(
+      targetEl?.closest('input, textarea, select, video, iframe, [data-no-swipe="true"]')
+    );
+    touchStartRef.current = {
+      x: e.touches[0].clientX,
+      y: e.touches[0].clientY,
+      ignored: isInteractive || Boolean(editingVideoId) || isAddingUrl,
+    };
+  };
+
+  const handleSwipeTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    if (!start || start.ignored || e.changedTouches.length === 0) return;
+    const dx = e.changedTouches[0].clientX - start.x;
+    const dy = e.changedTouches[0].clientY - start.y;
+    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.4 || Math.abs(dy) > 95) {
+      return;
+    }
+    if (dx < 0 && hasNextExercise && onNextExercise) {
+      sound.playTick();
+      onNextExercise();
+    } else if (dx > 0 && hasPrevExercise && onPrevExercise) {
+      sound.playTick();
+      onPrevExercise();
+    }
+  };
 
   // Initialize videos whenever modal opens or exercise changes
   useEffect(() => {
@@ -355,7 +399,11 @@ export const VideoModal: React.FC<VideoModalProps> = ({
         className="hidden"
       />
 
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-lg max-h-[94vh] shadow-2xl flex flex-col overflow-hidden relative">
+      <div
+        onTouchStart={handleSwipeTouchStart}
+        onTouchEnd={handleSwipeTouchEnd}
+        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-lg max-h-[94vh] shadow-2xl flex flex-col overflow-hidden relative touch-pan-y"
+      >
         {/* Header */}
         <div className="p-3.5 sm:p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between shrink-0 bg-slate-50/70 dark:bg-slate-900/70">
           <div className="min-w-0 flex-1 pr-2">
@@ -903,10 +951,43 @@ export const VideoModal: React.FC<VideoModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="p-3 sm:p-3.5 bg-slate-50 dark:bg-slate-900/80 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
-          <span className="text-slate-500 font-mono truncate mr-2">
-            {exercise.name} · {exercise.setsReps}
-          </span>
+        <div className="p-3 sm:p-3.5 bg-slate-50 dark:bg-slate-900/80 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
+          {(onPrevExercise || onNextExercise) ? (
+            <div className="flex items-center gap-1.5 min-w-0">
+              <button
+                type="button"
+                onClick={onPrevExercise}
+                disabled={!hasPrevExercise}
+                className="w-8 h-8 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 disabled:opacity-30 text-slate-800 dark:text-slate-200 flex items-center justify-center shrink-0 transition-colors"
+                title="წინა ვარჯიში"
+                aria-label="წინა ვარჯიში"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              {exerciseCounterLabel && (
+                <span className="font-mono font-bold text-orange-600 dark:text-orange-400 px-1 shrink-0">
+                  {exerciseCounterLabel}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={onNextExercise}
+                disabled={!hasNextExercise}
+                className="w-8 h-8 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 disabled:opacity-30 text-slate-800 dark:text-slate-200 flex items-center justify-center shrink-0 transition-colors"
+                title="შემდეგი ვარჯიში"
+                aria-label="შემდეგი ვარჯიში"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+              <span className="text-slate-500 font-mono truncate ml-1">
+                {exercise.setsReps}
+              </span>
+            </div>
+          ) : (
+            <span className="text-slate-500 font-mono truncate mr-2">
+              {exercise.name} · {exercise.setsReps}
+            </span>
+          )}
           <button
             onClick={onClose}
             className="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-semibold transition-colors shrink-0"

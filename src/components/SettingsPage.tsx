@@ -3064,7 +3064,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                             onTriggerTestReminder();
                             setReminderTestMsg(
                               isNativeAndroid
-                                ? 'შეხსენება და გარე ეკრანის ჩექლისტი გაიგზავნა შეტყობინებების დაფაზე ✓'
+                                ? 'გარე ეკრანის შეხსენება გაიგზავნა შეტყობინებების დაფაზე ✓'
                                 : 'დღევანდელი გეგმის შეხსენება გაიგზავნა ✓'
                             );
                             window.setTimeout(() => setReminderTestMsg(null), 4000);
