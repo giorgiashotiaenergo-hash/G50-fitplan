@@ -1,4 +1,5 @@
 export type ThemeId =
+  | 'system'
   | 'orange'
   | 'emerald'
   | 'cyan'
@@ -10,51 +11,49 @@ export type ThemeId =
 
 export type MenuStyle = 'classic' | 'tinted' | 'vibrant' | 'dark';
 
-export type FontFamilyId = 'georgian' | 'calibri' | 'jakarta' | 'inter' | 'mono' | 'fira';
+export type FontFamilyId =
+  | 'sport_pair'
+  | 'firago'
+  | 'fira'
+  | 'calibri';
 
 export interface FontFamilyOption {
   id: FontFamilyId;
   name: string;
   fontFamilyCss: string;
+  headingFontFamilyCss?: string;
+  monoFontFamilyCss?: string;
   tagline: string;
 }
 
 export const FONT_FAMILY_OPTIONS: FontFamilyOption[] = [
   {
-    id: 'calibri',
-    name: 'Calibri',
-    fontFamilyCss: '"Calibri", "Carlito", "Noto Sans Georgian", sans-serif',
-    tagline: 'ძირითადი სუფთა, კლასიკური და კომფორტული შრიფტი',
+    id: 'sport_pair',
+    name: 'ALK Sanet + Barlow & Roboto',
+    fontFamilyCss: '"Noto Sans Georgian", "Roboto", sans-serif',
+    headingFontFamilyCss: '"ALK Sanet", "Barlow Condensed", "Noto Sans Georgian", sans-serif',
+    monoFontFamilyCss: '"Barlow Condensed", "Roboto", "Noto Sans Georgian", sans-serif',
+    tagline: 'მთავარი სპორტული სტილი: მთავრული სათაურები + მკაფიო ტექსტი',
   },
   {
-    id: 'georgian',
-    name: 'Noto Sans Georgian',
-    fontFamilyCss: '"Noto Sans Georgian", sans-serif',
-    tagline: 'ოფიციალური მკაფიო ქართული შრიფტი',
-  },
-  {
-    id: 'jakarta',
-    name: 'Plus Jakarta Sans',
-    fontFamilyCss: '"Plus Jakarta Sans", "Noto Sans Georgian", sans-serif',
-    tagline: 'თანამედროვე, გეომეტრიული პრემიუმ შრიფტი',
-  },
-  {
-    id: 'inter',
-    name: 'Inter Modern',
-    fontFamilyCss: '"Inter", "Noto Sans Georgian", sans-serif',
-    tagline: 'უნივერსალური და სუფთა UI შრიფტი',
-  },
-  {
-    id: 'mono',
-    name: 'JetBrains Mono (ციფრული)',
-    fontFamilyCss: '"JetBrains Mono", "Noto Sans Georgian", monospace',
-    tagline: 'მკაცრი ტექნოლოგიური და ციფრული სტილი',
+    id: 'firago',
+    name: 'FiraGO',
+    fontFamilyCss: '"FiraGO", "Noto Sans Georgian", sans-serif',
+    headingFontFamilyCss: '"FiraGO", "Noto Sans Georgian", sans-serif',
+    monoFontFamilyCss: '"FiraGO", "Noto Sans Georgian", sans-serif',
+    tagline: 'ერთიანი ქართული/ინგლისური გეომეტრია + Tabular ციფრები',
   },
   {
     id: 'fira',
     name: 'Fira Code',
     fontFamilyCss: '"Fira Code", "Noto Sans Georgian", monospace',
-    tagline: 'კოდისა და სპორტული მონაცემების დიზაინი',
+    tagline: 'კოდისა და სპორტული მონაცემების ტექნიკური დიზაინი',
+  },
+  {
+    id: 'calibri',
+    name: 'Calibri',
+    fontFamilyCss: '"Calibri", "Carlito", "Noto Sans Georgian", sans-serif',
+    tagline: 'კლასიკური და კომფორტული შრიფტი',
   },
 ];
 
@@ -68,6 +67,14 @@ export interface ThemeOption {
 }
 
 export const THEME_OPTIONS: ThemeOption[] = [
+  {
+    id: 'system',
+    name: 'სისტემის ფერი',
+    tagline: 'ტელეფონის სისტემური პალიტრა (Material You)',
+    primaryHex: '#2563eb',
+    accentHex: '#3b82f6',
+    badge: 'სისტემური',
+  },
   {
     id: 'orange',
     name: 'ნარინჯისფერი',

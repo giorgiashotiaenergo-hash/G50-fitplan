@@ -155,10 +155,99 @@
     --theme-glow: rgba(71, 85, 105, 0.25);
   }
 
+  [data-theme="system"] {
+    --color-orange-50: #eff6ff;
+    --color-orange-100: #dbeafe;
+    --color-orange-200: #bfdbfe;
+    --color-orange-300: #93c5fd;
+    --color-orange-400: #60a5fa;
+    --color-orange-500: #3b82f6;
+    --color-orange-600: #2563eb;
+    --color-orange-700: #1d4ed8;
+    --color-orange-800: #1e40af;
+    --color-orange-900: #1e3a8a;
+    --color-orange-950: #172554;
+    --theme-primary: #2563eb;
+    --theme-accent: #3b82f6;
+    --theme-gradient: linear-gradient(135deg, #2563eb, #3b82f6);
+    --theme-glow: rgba(37, 99, 235, 0.25);
+  }
+
+@font-face {
+  font-family: "ALK Sanet";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+10A0-10FF;
+  src:
+    url("alk-sanet/fonts/alk-sanet-webfont.woff2") format("woff2"),
+    url("alk-sanet/fonts/alk-sanet-webfont.woff") format("woff");
+}
+
   body {
-    font-family: "Calibri", "Carlito", "Noto Sans Georgian", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-family: "Noto Sans Georgian", "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Prevent horizontal digit jitter on timers, counters, weights & reps */
+  .tabular-nums,
+  .font-mono,
+  time {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+  }
+
+  /* 1. FiraGO unified fitness typography */
+  [data-font="firago"],
+  [data-font="firago"] body {
+    font-family: "FiraGO", "Noto Sans Georgian", sans-serif;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+  }
+
+  [data-font="firago"] .font-mono,
+  [data-font="firago"] .tabular-nums {
+    font-family: "FiraGO", "Noto Sans Georgian", sans-serif;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+  }
+
+  [data-font="firago"] h1,
+  [data-font="firago"] h2,
+  [data-font="firago"] h3,
+  [data-font="firago"] h4,
+  [data-font="firago"] button,
+  [data-font="firago"] [role="button"] {
+    font-feature-settings: "tnum" 1, "case" 1;
+  }
+
+  /* 2. Dynamic fitness pairing: ALK Sanet + Barlow Condensed for headings/buttons, Noto + Roboto for body */
+  [data-font="sport_pair"],
+  [data-font="sport_pair"] body {
+    font-family: "Noto Sans Georgian", "Roboto", sans-serif;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+  }
+
+  [data-font="sport_pair"] h1,
+  [data-font="sport_pair"] h2,
+  [data-font="sport_pair"] h3,
+  [data-font="sport_pair"] h4,
+  [data-font="sport_pair"] h5,
+  [data-font="sport_pair"] h6,
+  [data-font="sport_pair"] button,
+  [data-font="sport_pair"] [role="button"] {
+    font-family: "ALK Sanet", "Barlow Condensed", "Noto Sans Georgian", sans-serif;
+    letter-spacing: 0.015em;
+    text-transform: none;
+  }
+
+  [data-font="sport_pair"] .font-mono,
+  [data-font="sport_pair"] .tabular-nums {
+    font-family: "Barlow Condensed", "Roboto", "Noto Sans Georgian", sans-serif;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
   }
 }
 

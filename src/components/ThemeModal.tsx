@@ -106,7 +106,7 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
   const handleReset = () => {
     onSelectTheme('orange');
     onSelectMenuStyle('classic');
-    onSelectFontFamily('calibri');
+    onSelectFontFamily('sport_pair');
     onToggleActiveProgramBar(true);
     onToggleDailyHabitsBar(true);
     onToggleDaySelectorBar(true);
@@ -243,13 +243,22 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
                   >
                     <div className="min-w-0">
                       <div
-                        className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate"
-                        style={{ fontFamily: font.fontFamilyCss }}
+                        className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white truncate"
+                        style={{ fontFamily: font.headingFontFamilyCss || font.fontFamilyCss }}
                       >
                         {font.name}
                       </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                      <div
+                        className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5"
+                        style={{ fontFamily: font.fontFamilyCss }}
+                      >
                         {font.tagline}
+                      </div>
+                      <div
+                        className="text-[10px] font-bold text-orange-600 dark:text-orange-400 tabular-nums mt-1 truncate"
+                        style={{ fontFamily: font.monoFontFamilyCss || font.fontFamilyCss }}
+                      >
+                        12x · 00:45 · დაწყება
                       </div>
                     </div>
 
@@ -273,7 +282,7 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
                 <Palette className="w-3.5 h-3.5 text-orange-500" />
-                <span>ფერთა გამა (8 თემა)</span>
+                <span>ფერთა გამა ({THEME_OPTIONS.length} თემა)</span>
               </label>
               <span className="text-[11px] text-slate-400">მომენტალური ცვლილება</span>
             </div>

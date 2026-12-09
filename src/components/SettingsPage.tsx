@@ -269,6 +269,8 @@ interface SettingsPageProps {
   // Appearance & toggles
   currentTheme: ThemeId;
   onSelectTheme: (t: ThemeId) => void;
+  systemPrimaryHex?: string;
+  systemAccentHex?: string;
   currentMenuStyle: MenuStyle;
   onSelectMenuStyle: (s: MenuStyle) => void;
   currentFontFamily: FontFamilyId;
@@ -379,6 +381,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   onSaveProfile,
   currentTheme,
   onSelectTheme,
+  systemPrimaryHex,
+  systemAccentHex,
   currentMenuStyle,
   onSelectMenuStyle,
   currentFontFamily,
@@ -3595,7 +3599,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                     onClick={() => {
                       onSelectTheme('orange');
                       onSelectMenuStyle('classic');
-                      onSelectFontFamily('calibri');
+                      onSelectFontFamily('sport_pair');
                     }}
                     className="text-xs font-bold text-slate-500 hover:text-orange-500"
                   >
@@ -3604,29 +3608,40 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 </div>
 
                 {/* Color Themes */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                   {THEME_OPTIONS.map((t) => {
                     const selected = currentTheme === t.id;
+                    const primary = t.id === 'system' ? (systemPrimaryHex || t.primaryHex) : t.primaryHex;
+                    const accent = t.id === 'system' ? (systemAccentHex || t.accentHex) : t.accentHex;
                     return (
                       <button
                         key={t.id}
                         type="button"
                         onClick={() => onSelectTheme(t.id)}
                         className={`min-h-[56px] p-3 rounded-xl border text-left flex items-center gap-2.5 transition-all ${
+                          t.id === 'system' ? 'col-span-2 sm:col-span-1' : ''
+                        } ${
                           selected
                             ? 'border-orange-500 bg-orange-50/40 dark:bg-orange-950/20 ring-1 ring-orange-500/40'
                             : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
                         }`}
                       >
                         <span
-                          className="w-6 h-6 rounded-lg shrink-0 flex items-center justify-center text-white"
-                          style={{ backgroundColor: t.primaryHex }}
+                          className="w-6 h-6 rounded-lg shrink-0 flex items-center justify-center text-white shadow-sm"
+                          style={{ background: `linear-gradient(135deg, ${primary}, ${accent})` }}
                         >
                           {selected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
                         </span>
-                        <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                          {t.name}
-                        </span>
+                        <div className="min-w-0">
+                          <span className="text-xs font-bold text-slate-900 dark:text-white truncate block">
+                            {t.name}
+                          </span>
+                          {t.id === 'system' && (
+                            <span className="text-[10px] text-slate-500 dark:text-slate-400 truncate block">
+                              ტელეფონის სისტემური პალიტრა
+                            </span>
+                          )}
+                        </div>
                       </button>
                     );
                   })}
@@ -3659,7 +3674,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 </div>
 
                 {/* Font Families */}
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {FONT_FAMILY_OPTIONS.map((f) => {
                     const selected = currentFontFamily === f.id;
                     return (
@@ -3668,17 +3683,26 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                         type="button"
                         onClick={() => onSelectFontFamily(f.id)}
                         style={{ fontFamily: f.fontFamilyCss }}
-                        className={`min-h-[52px] p-3 rounded-xl border text-left transition-all ${
+                        className={`min-h-[56px] p-3 rounded-xl border text-left transition-all ${
                           selected
-                            ? 'border-orange-500 bg-orange-50/40 dark:bg-orange-950/20'
+                            ? 'border-orange-500 bg-orange-50/40 dark:bg-orange-950/20 ring-1 ring-orange-500/30'
                             : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
                         }`}
                       >
-                        <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                        <div
+                          className="text-xs font-extrabold text-slate-900 dark:text-white truncate"
+                          style={{ fontFamily: f.headingFontFamilyCss || f.fontFamilyCss }}
+                        >
                           {f.name}
                         </div>
                         <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                           {f.tagline}
+                        </div>
+                        <div
+                          className="text-[10px] font-bold text-orange-600 dark:text-orange-400 tabular-nums mt-1 truncate"
+                          style={{ fontFamily: f.monoFontFamilyCss || f.fontFamilyCss }}
+                        >
+                          12x · 00:45 · დაწყება
                         </div>
                       </button>
                     );

@@ -120,7 +120,7 @@ export const RestTimerModal: React.FC<RestTimerModalProps> = ({
 
           {/* Time In Center */}
           <div className="absolute flex flex-col items-center">
-            <span className="text-4xl font-extrabold font-mono tracking-tight tabular-nums text-slate-900 dark:text-white">
+            <span className="text-5xl font-black font-mono tracking-tight tabular-nums text-slate-900 dark:text-white">
               {formatTime(secondsLeft)}
             </span>
             <span className="text-xs font-medium text-slate-400 mt-1">

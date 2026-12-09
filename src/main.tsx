@@ -1,6 +1,17 @@
 import { Capacitor } from '@capacitor/core';
 import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
+import '@fontsource/firago/400.css';
+import '@fontsource/firago/500.css';
+import '@fontsource/firago/600.css';
+import '@fontsource/firago/700.css';
+import '@fontsource/firago/800.css';
+import '@fontsource/barlow-condensed/600.css';
+import '@fontsource/barlow-condensed/700.css';
+import '@fontsource/barlow-condensed/800.css';
+import '@fontsource/roboto/400.css';
+import '@fontsource/roboto/500.css';
+import '@fontsource/roboto/700.css';
 import App from './App.tsx';
 import './index.css';
 import { performAutoRefreshIfOutdated } from './utils/appVersion';

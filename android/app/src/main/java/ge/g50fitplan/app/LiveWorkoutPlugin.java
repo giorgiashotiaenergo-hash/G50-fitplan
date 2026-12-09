@@ -926,6 +926,98 @@ public class LiveWorkoutPlugin extends Plugin {
         call.resolve();
     }
 
+    private static String toHexColor(int color) {
+        return String.format("#%06X", (0xFFFFFF & color));
+    }
+
+    private static int blendHex(int colorA, int colorB, float ratioB) {
+        float ratioA = 1f - ratioB;
+        int r = Math.round(android.graphics.Color.red(colorA) * ratioA + android.graphics.Color.red(colorB) * ratioB);
+        int g = Math.round(android.graphics.Color.green(colorA) * ratioA + android.graphics.Color.green(colorB) * ratioB);
+        int b = Math.round(android.graphics.Color.blue(colorA) * ratioA + android.graphics.Color.blue(colorB) * ratioB);
+        return android.graphics.Color.rgb(
+            Math.max(0, Math.min(255, r)),
+            Math.max(0, Math.min(255, g)),
+            Math.max(0, Math.min(255, b))
+        );
+    }
+
+    @PluginMethod
+    public void getSystemThemeColors(PluginCall call) {
+        Context ctx = getContext();
+        JSObject ret = new JSObject();
+        if (ctx == null) {
+            ret.put("available", false);
+            call.resolve(ret);
+            return;
+        }
+
+        int nightFlags = ctx.getResources().getConfiguration().uiMode
+            & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
+        boolean isDark = nightFlags == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        ret.put("isDark", isDark);
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            try {
+                int c50 = ContextCompat.getColor(ctx, android.R.color.system_accent1_50);
+                int c100 = ContextCompat.getColor(ctx, android.R.color.system_accent1_100);
+                int c200 = ContextCompat.getColor(ctx, android.R.color.system_accent1_200);
+                int c300 = ContextCompat.getColor(ctx, android.R.color.system_accent1_300);
+                int c400 = ContextCompat.getColor(ctx, android.R.color.system_accent1_400);
+                int c500 = ContextCompat.getColor(ctx, android.R.color.system_accent1_500);
+                int c600 = ContextCompat.getColor(ctx, android.R.color.system_accent1_600);
+                int c700 = ContextCompat.getColor(ctx, android.R.color.system_accent1_700);
+                int c800 = ContextCompat.getColor(ctx, android.R.color.system_accent1_800);
+                int c900 = ContextCompat.getColor(ctx, android.R.color.system_accent1_900);
+                int c950 = blendHex(c900, android.graphics.Color.BLACK, 0.45f);
+
+                ret.put("available", true);
+                ret.put("source", "material_you");
+                ret.put("c50", toHexColor(c50));
+                ret.put("c100", toHexColor(c100));
+                ret.put("c200", toHexColor(c200));
+                ret.put("c300", toHexColor(c300));
+                ret.put("c400", toHexColor(c400));
+                ret.put("c500", toHexColor(c500));
+                ret.put("c600", toHexColor(c600));
+                ret.put("c700", toHexColor(c700));
+                ret.put("c800", toHexColor(c800));
+                ret.put("c900", toHexColor(c900));
+                ret.put("c950", toHexColor(c950));
+                ret.put("primary", toHexColor(c600));
+                ret.put("accent", toHexColor(c500));
+                call.resolve(ret);
+                return;
+            } catch (Exception ignored) {
+            }
+        }
+
+        int accentColor = 0xFF2563EB;
+        try {
+            android.util.TypedValue tv = new android.util.TypedValue();
+            if (ctx.getTheme().resolveAttribute(android.R.attr.colorAccent, tv, true)) {
+                accentColor = tv.data;
+            }
+        } catch (Exception ignored) {
+        }
+        ret.put("available", true);
+        ret.put("source", "android_accent");
+        ret.put("primary", toHexColor(blendHex(accentColor, android.graphics.Color.BLACK, 0.12f)));
+        ret.put("accent", toHexColor(accentColor));
+        ret.put("c50", toHexColor(blendHex(accentColor, android.graphics.Color.WHITE, 0.90f)));
+        ret.put("c100", toHexColor(blendHex(accentColor, android.graphics.Color.WHITE, 0.80f)));
+        ret.put("c200", toHexColor(blendHex(accentColor, android.graphics.Color.WHITE, 0.65f)));
+        ret.put("c300", toHexColor(blendHex(accentColor, android.graphics.Color.WHITE, 0.45f)));
+        ret.put("c400", toHexColor(blendHex(accentColor, android.graphics.Color.WHITE, 0.22f)));
+        ret.put("c500", toHexColor(accentColor));
+        ret.put("c600", toHexColor(blendHex(accentColor, android.graphics.Color.BLACK, 0.14f)));
+        ret.put("c700", toHexColor(blendHex(accentColor, android.graphics.Color.BLACK, 0.28f)));
+        ret.put("c800", toHexColor(blendHex(accentColor, android.graphics.Color.BLACK, 0.42f)));
+        ret.put("c900", toHexColor(blendHex(accentColor, android.graphics.Color.BLACK, 0.58f)));
+        ret.put("c950", toHexColor(blendHex(accentColor, android.graphics.Color.BLACK, 0.76f)));
+        call.resolve(ret);
+    }
+
     public static void handleLaunchIntent(Intent intent) {
         if (intent == null) return;
         String action = intent.getStringExtra(LiveWorkoutService.EXTRA_ACTION);

@@ -303,8 +303,10 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
   };
 
   const handleCheckFinish = () => {
+    setIsTechniqueOpen(false);
+    setIsFinishedCelebration(false);
+    wasOpenRef.current = false;
     sound.playWorkoutFinish();
-    setIsFinishedCelebration(true);
     confetti({
       particleCount: 100,
       spread: 70,
@@ -487,8 +489,8 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
           <span className="text-xs font-semibold text-slate-300 truncate">
             {currentExercise.name}
           </span>
-          <div className="px-2 py-1 rounded-lg bg-slate-800/80 border border-slate-700/60 text-slate-300 font-mono text-[11px] font-bold shrink-0 flex items-center gap-1">
-            <Timer className="w-3 h-3 text-orange-400" />
+          <div className="px-2.5 py-1 rounded-lg bg-slate-800/90 border border-slate-700/70 text-white font-mono text-xs font-black tabular-nums shrink-0 flex items-center gap-1">
+            <Timer className="w-3.5 h-3.5 text-orange-400" />
             <span>
               {String(Math.floor(elapsedSeconds / 60)).padStart(2, '0')}:
               {String(elapsedSeconds % 60).padStart(2, '0')}
@@ -695,8 +697,8 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
                           <span className="font-extrabold text-sm sm:text-base block leading-tight">
                             სეტი {idx + 1}
                           </span>
-                          <span className="text-[11px] text-slate-400 font-mono">
-                            {set.reps !== undefined ? `${set.reps} გამეორება` : `${currentExercise.defaultReps} გამეორება`} {suggestedW !== undefined ? `(გეგმა: ${suggestedW}კგ)` : ''}
+                          <span className="text-xs sm:text-sm text-slate-200 font-mono font-extrabold tabular-nums">
+                            {set.reps !== undefined ? `${set.reps}x გამეორება` : `${currentExercise.defaultReps} გამეორება`} {suggestedW !== undefined ? `· გეგმა: ${suggestedW} კგ` : ''}
                           </span>
                         </div>
                       </div>
@@ -780,7 +782,7 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
                 <span className="text-xs text-slate-400 uppercase tracking-wider block mb-1">
                   შესვენების ტაიმერი
                 </span>
-                <span className="text-4xl font-extrabold font-mono text-orange-400 tabular-nums">
+                <span className="text-5xl font-black font-mono text-orange-400 tabular-nums tracking-tight">
                   {restSecondsLeft}წმ
                 </span>
                 <div className="flex justify-center gap-2 mt-3">
@@ -830,7 +832,7 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
               onClick={handleNext}
               className="flex-1 h-12 rounded-xl bg-orange-600 hover:bg-orange-500 text-white font-bold text-sm flex items-center justify-center gap-1 shadow-lg shadow-orange-600/30 active:scale-98 transition-all"
             >
-              <span>{currentIdx === exercises.length - 1 ? 'ვარჯიშის შეჯამება' : 'შემდეგი ვარჯიში'}</span>
+              <span>{currentIdx === exercises.length - 1 ? 'ვარჯიშის დასრულება' : 'შემდეგი ვარჯიში'}</span>
               <ChevronRight className="w-5 h-5" />
             </button>
           </div>

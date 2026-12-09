@@ -109,6 +109,25 @@ export interface NativeSystemDiagnostics {
   androidVersion?: string;
 }
 
+export interface NativeSystemThemeColorsResult {
+  available: boolean;
+  isDark?: boolean;
+  source?: string;
+  primary?: string;
+  accent?: string;
+  c50?: string;
+  c100?: string;
+  c200?: string;
+  c300?: string;
+  c400?: string;
+  c500?: string;
+  c600?: string;
+  c700?: string;
+  c800?: string;
+  c900?: string;
+  c950?: string;
+}
+
 interface LiveWorkoutNativePlugin {
   sync(payload: NativeWorkoutSyncPayload): Promise<NativeSyncResult>;
   showReminder(payload: { title: string; body: string; hasWorkout?: boolean }): Promise<{ ok: boolean; enabled: boolean; reason?: string }>;
@@ -117,6 +136,7 @@ interface LiveWorkoutNativePlugin {
   shareApk(payload?: { title?: string }): Promise<NativeApkShareResult>;
   saveApkToDownloads(): Promise<NativeApkShareResult>;
   getSystemDiagnostics(): Promise<NativeSystemDiagnostics>;
+  getSystemThemeColors(): Promise<NativeSystemThemeColorsResult>;
   openSpecificSetting(payload: { target: NativeSystemSettingTarget }): Promise<{ ok: boolean; target?: string }>;
   clear(): Promise<void>;
   consumePendingAction(): Promise<{ action?: NativeWorkoutActionType; setIndex?: number }>;
@@ -373,4 +393,15 @@ export function addNativeWorkoutActionListener(
       handle = null;
     }
   };
+}
+
+export async function getNativeSystemThemeColors(): Promise<NativeSystemThemeColorsResult | null> {
+  if (!isNativeAndroidWorkoutSupported()) return null;
+  try {
+    const res = await LiveWorkout.getSystemThemeColors();
+    if (res && res.available) return res;
+    return null;
+  } catch {
+    return null;
+  }
 }

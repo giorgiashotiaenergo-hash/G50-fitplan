@@ -79,6 +79,13 @@ import { LocalFolderSyncModal } from './components/LocalFolderSyncModal';
 import { GoogleDriveImportModal } from './components/GoogleDriveImportModal';
 import { CoachMenuModal } from './components/CoachMenuModal';
 import { ThemeId, MenuStyle, FontFamilyId, CoachAssistantId, FONT_FAMILY_OPTIONS, THEME_OPTIONS, DEFAULT_COACH_MOVES_BY_TIER, clampCoachScale, getSloganTextSizeOption, getCoachAssistantDisplayName, getCoachAssistantOption } from './types/theme';
+import {
+  SystemThemePalette,
+  DEFAULT_SYSTEM_PALETTE,
+  resolveSystemThemePalette,
+  applySystemPaletteToDom,
+  clearSystemPaletteFromDom,
+} from './utils/systemTheme';
 import { resolveAccessibleAssistantId } from './utils/assistantAccess';
 import { decodeProgramPayload } from './utils/shareEncoder';
 import { AIAppContext, AppAIAction } from './utils/aiSplitGenerator';
@@ -261,19 +268,23 @@ export default function App() {
 
   // Theme & Menu Styling States
   const [theme, setTheme] = useState<ThemeId>(() => {
-    return (localStorage.getItem('fitplan_color_theme') as ThemeId) || 'orange';
+    const stored = localStorage.getItem('fitplan_color_theme') as ThemeId;
+    return THEME_OPTIONS.some((t) => t.id === stored) ? stored : 'orange';
   });
+  const [systemPalette, setSystemPalette] = useState<SystemThemePalette>(DEFAULT_SYSTEM_PALETTE);
   const [menuStyle, setMenuStyle] = useState<MenuStyle>(() => {
     return (localStorage.getItem('fitplan_menu_style') as MenuStyle) || 'classic';
   });
   const [fontFamily, setFontFamily] = useState<FontFamilyId>(() => {
-    const migrated = localStorage.getItem('fitplan_default_calibri_v1');
+    const allowed: FontFamilyId[] = ['sport_pair', 'firago', 'fira', 'calibri'];
+    const migrated = localStorage.getItem('fitplan_default_sport_pair_v1');
     if (!migrated) {
-      localStorage.setItem('fitplan_default_calibri_v1', 'true');
-      localStorage.setItem('fitplan_font_family', 'calibri');
-      return 'calibri';
+      localStorage.setItem('fitplan_default_sport_pair_v1', 'true');
+      localStorage.setItem('fitplan_font_family', 'sport_pair');
+      return 'sport_pair';
     }
-    return (localStorage.getItem('fitplan_font_family') as FontFamilyId) || 'calibri';
+    const stored = localStorage.getItem('fitplan_font_family') as FontFamilyId;
+    return allowed.includes(stored) ? stored : 'sport_pair';
   });
   const [activeView, setActiveView] = useState<'workout' | 'statistics' | 'settings'>('workout');
   const [settingsInitialTab, setSettingsInitialTab] = useState<SettingsTabId>('zhora');
@@ -637,14 +648,48 @@ export default function App() {
     localStorage.setItem('fitplan_custom_days_v1', JSON.stringify(days));
   }, [days]);
 
+  // Resolve live phone/OS system accent color (Material You on Android 12+, AccentColor on Web)
+  useEffect(() => {
+    let active = true;
+    const refreshSystemColor = () => {
+      void resolveSystemThemePalette().then((pal) => {
+        if (active) setSystemPalette(pal);
+      });
+    };
+    refreshSystemColor();
+
+    const onVis = () => {
+      if (document.visibilityState === 'visible') refreshSystemColor();
+    };
+    document.addEventListener('visibilitychange', onVis);
+
+    const media = window.matchMedia?.('(prefers-color-scheme: dark)');
+    media?.addEventListener?.('change', refreshSystemColor);
+
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', onVis);
+      media?.removeEventListener?.('change', refreshSystemColor);
+    };
+  }, []);
+
   // Sync color theme and browser system bar theme-color to DOM and localStorage
   useEffect(() => {
     localStorage.setItem('fitplan_color_theme', theme);
     document.documentElement.setAttribute('data-theme', theme);
 
+    if (theme === 'system') {
+      applySystemPaletteToDom(systemPalette);
+    } else {
+      clearSystemPaletteFromDom();
+    }
+
     const activeThemeOpt = THEME_OPTIONS.find((t) => t.id === theme);
-    const resolvedThemeColor =
-      menuStyle === 'dark' ? '#020617' : activeThemeOpt?.primaryHex || '#ea580c';
+    const basePrimary =
+      theme === 'system'
+        ? systemPalette.primary
+        : activeThemeOpt?.primaryHex || '#ea580c';
+    const resolvedThemeColor = menuStyle === 'dark' ? '#020617' : basePrimary;
 
     let metaThemeColor = document.querySelector('meta[name="theme-color"]');
     if (!metaThemeColor) {
@@ -653,7 +698,7 @@ export default function App() {
       document.head.appendChild(metaThemeColor);
     }
     metaThemeColor.setAttribute('content', resolvedThemeColor);
-  }, [theme, menuStyle]);
+  }, [theme, menuStyle, systemPalette]);
 
   // Sync menu style to localStorage
   useEffect(() => {
@@ -663,10 +708,19 @@ export default function App() {
   // Sync font family to DOM and localStorage
   useEffect(() => {
     localStorage.setItem('fitplan_font_family', fontFamily);
+    document.documentElement.setAttribute('data-font', fontFamily);
     const found = FONT_FAMILY_OPTIONS.find((f) => f.id === fontFamily);
     if (found) {
       document.documentElement.style.setProperty('--app-font-family', found.fontFamilyCss);
       document.documentElement.style.setProperty('--font-sans', found.fontFamilyCss);
+      document.documentElement.style.setProperty(
+        '--app-heading-font-family',
+        found.headingFontFamilyCss || found.fontFamilyCss
+      );
+      document.documentElement.style.setProperty(
+        '--app-mono-font-family',
+        found.monoFontFamilyCss || found.fontFamilyCss
+      );
       document.body.style.fontFamily = found.fontFamilyCss;
     }
   }, [fontFamily]);
@@ -1938,6 +1992,28 @@ export default function App() {
       ...prev,
       history: [session, ...prev.history].slice(0, 30),
     }));
+
+    setIsVideoModalOpen(false);
+    setIsRestTimerOpen(false);
+    setIsCardioTimerOpen(false);
+    setIsWorkoutSessionRunning(false);
+    setIsActiveWorkoutOpen(false);
+    setLiveWorkoutCelebrationOpen(false);
+    setLiveWorkoutDayId(null);
+    setLiveWorkoutIsResting(false);
+    setLiveWorkoutRestLeft(0);
+    setLiveWorkoutIsPaused(false);
+    setActiveView('workout');
+    void clearLiveWorkoutNotification();
+    void clearNativeWorkoutNotification();
+
+    setSplitNotice(`🏆 ყოჩაღ! ${targetDay.name} — ვარჯიში დასრულდა და შეინახა ✓`);
+    window.setTimeout(() => {
+      setSplitNotice((cur) =>
+        cur && cur.includes('ვარჯიში დასრულდა') ? null : cur
+      );
+    }, 4500);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleRequestNotifPermission = async (): Promise<NotificationPermissionState> => {
@@ -2049,8 +2125,10 @@ export default function App() {
     setLiveWorkoutIsResting(false);
     setLiveWorkoutRestLeft(0);
     setLiveWorkoutIsPaused(false);
+    setActiveView('workout');
     void clearLiveWorkoutNotification();
     void clearNativeWorkoutNotification();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const liveWorkoutExercise =
@@ -2129,15 +2207,13 @@ export default function App() {
   };
 
   const handleLiveFinishWorkout = () => {
-    handleActiveWorkoutFinish(liveWorkoutDay);
-    setLiveWorkoutCelebrationOpen(true);
-    setIsActiveWorkoutOpen(true);
     sound.playWorkoutFinish();
     confetti({
       particleCount: 100,
       spread: 70,
       origin: { y: 0.6 },
     });
+    handleActiveWorkoutFinish(liveWorkoutDay);
   };
 
   const handleLivePrevExercise = () => {
@@ -3889,6 +3965,8 @@ export default function App() {
             onSaveProfile={handleSaveProfile}
             currentTheme={theme}
             onSelectTheme={(t) => setTheme(t)}
+            systemPrimaryHex={systemPalette.primary}
+            systemAccentHex={systemPalette.accent}
             currentMenuStyle={menuStyle}
             onSelectMenuStyle={(s) => setMenuStyle(s)}
             currentFontFamily={fontFamily}

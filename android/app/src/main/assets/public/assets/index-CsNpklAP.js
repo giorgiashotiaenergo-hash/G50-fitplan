@@ -15182,6 +15182,16 @@ function addNativeWorkoutActionListener(onAction) {
 		}
 	};
 }
+async function getNativeSystemThemeColors() {
+	if (!isNativeAndroidWorkoutSupported()) return null;
+	try {
+		const res = await LiveWorkout.getSystemThemeColors();
+		if (res && res.available) return res;
+		return null;
+	} catch {
+		return null;
+	}
+}
 // src/utils/storage.ts
 var STORAGE_KEY = "fitplan_ge_v1";
 var DEFAULT_REMINDER_SETTINGS = {
@@ -21240,7 +21250,7 @@ var RestTimerModal = ({ initialSeconds, isOpen, onClose }) => {
 					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "absolute flex flex-col items-center",
 						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-							className: "text-4xl font-extrabold font-mono tracking-tight tabular-nums text-slate-900 dark:text-white",
+							className: "text-5xl font-black font-mono tracking-tight tabular-nums text-slate-900 dark:text-white",
 							children: formatTime(secondsLeft)
 						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 							className: "text-xs font-medium text-slate-400 mt-1",
@@ -22484,8 +22494,10 @@ var ActiveWorkoutModal = ({ day, progress, isOpen, onClose, onMinimize, onUpdate
 		if (currentIdx > 0) setCurrentIdx(currentIdx - 1);
 	};
 	const handleCheckFinish = () => {
+		setIsTechniqueOpen(false);
+		setIsFinishedCelebration(false);
+		wasOpenRef.current = false;
 		sound.playWorkoutFinish();
-		setIsFinishedCelebration(true);
 		confetti_module_default({
 			particleCount: 100,
 			spread: 70,
@@ -22651,8 +22663,8 @@ var ActiveWorkoutModal = ({ day, progress, isOpen, onClose, onMinimize, onUpdate
 						className: "text-xs font-semibold text-slate-300 truncate",
 						children: currentExercise.name
 					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "px-2 py-1 rounded-lg bg-slate-800/80 border border-slate-700/60 text-slate-300 font-mono text-[11px] font-bold shrink-0 flex items-center gap-1",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Timer, { className: "w-3 h-3 text-orange-400" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+						className: "px-2.5 py-1 rounded-lg bg-slate-800/90 border border-slate-700/70 text-white font-mono text-xs font-black tabular-nums shrink-0 flex items-center gap-1",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Timer, { className: "w-3.5 h-3.5 text-orange-400" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
 							String(Math.floor(elapsedSeconds / 60)).padStart(2, "0"),
 							":",
 							String(elapsedSeconds % 60).padStart(2, "0")
@@ -22855,11 +22867,11 @@ var ActiveWorkoutModal = ({ day, progress, isOpen, onClose, onMinimize, onUpdate
 													className: "font-extrabold text-sm sm:text-base block leading-tight",
 													children: ["სეტი ", idx + 1]
 												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-													className: "text-[11px] text-slate-400 font-mono",
+													className: "text-xs sm:text-sm text-slate-200 font-mono font-extrabold tabular-nums",
 													children: [
-														set.reps !== void 0 ? `${set.reps} გამეორება` : `${currentExercise.defaultReps} გამეორება`,
+														set.reps !== void 0 ? `${set.reps}x გამეორება` : `${currentExercise.defaultReps} გამეორება`,
 														" ",
-														suggestedW !== void 0 ? `(გეგმა: ${suggestedW}კგ)` : ""
+														suggestedW !== void 0 ? `· გეგმა: ${suggestedW} კგ` : ""
 													]
 												})] })]
 											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -22918,7 +22930,7 @@ var ActiveWorkoutModal = ({ day, progress, isOpen, onClose, onMinimize, onUpdate
 									children: "შესვენების ტაიმერი"
 								}),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-									className: "text-4xl font-extrabold font-mono text-orange-400 tabular-nums",
+									className: "text-5xl font-black font-mono text-orange-400 tabular-nums tracking-tight",
 									children: [restSecondsLeft, "წმ"]
 								}),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -22953,7 +22965,7 @@ var ActiveWorkoutModal = ({ day, progress, isOpen, onClose, onMinimize, onUpdate
 					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 						onClick: handleNext,
 						className: "flex-1 h-12 rounded-xl bg-orange-600 hover:bg-orange-500 text-white font-bold text-sm flex items-center justify-center gap-1 shadow-lg shadow-orange-600/30 active:scale-98 transition-all",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: currentIdx === exercises.length - 1 ? "ვარჯიშის შეჯამება" : "შემდეგი ვარჯიში" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronRight, { className: "w-5 h-5" })]
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: currentIdx === exercises.length - 1 ? "ვარჯიშის დასრულება" : "შემდეგი ვარჯიში" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronRight, { className: "w-5 h-5" })]
 					})]
 				})]
 			}, currentExercise.id),
@@ -23403,9 +23415,9 @@ function decodeProgramPayload(encoded) {
 		return null;
 	}
 }
-var APP_VERSION = `v${"1.7.5".replace(/^v/i, "")}`;
-var APP_BUILD_ID = "mxfrdnz9";
-var APP_BUILD_TIME = "2026-12-09T06:40:07.077Z";
+var APP_VERSION = `v${"1.7.8".replace(/^v/i, "")}`;
+var APP_BUILD_ID = "mxfz1n1g";
+var APP_BUILD_TIME = "2026-12-09T10:14:42.916Z";
 var AUTO_RELOAD_GUARD_KEY = "g50_auto_reloaded_build_v1";
 function formatBuildDateTime(iso) {
 	if (!iso) return "—";
@@ -23456,7 +23468,7 @@ async function checkServerVersion() {
 	const normalizedServerVersion = `v${server.version}`;
 	return {
 		ok: true,
-		hasNewer: normalizedServerVersion !== APP_VERSION || server.buildId !== "mxfrdnz9",
+		hasNewer: normalizedServerVersion !== APP_VERSION || server.buildId !== "mxfz1n1g",
 		currentVersion: APP_VERSION,
 		currentBuildId: APP_BUILD_ID,
 		currentBuiltAt: APP_BUILD_TIME,
@@ -75540,43 +75552,43 @@ var motion = motion$1;
 // src/types/theme.ts
 var FONT_FAMILY_OPTIONS = [
 	{
-		id: "calibri",
-		name: "Calibri",
-		fontFamilyCss: "\"Calibri\", \"Carlito\", \"Noto Sans Georgian\", sans-serif",
-		tagline: "ძირითადი სუფთა, კლასიკური და კომფორტული შრიფტი"
+		id: "sport_pair",
+		name: "ALK Sanet + Barlow & Roboto",
+		fontFamilyCss: "\"Noto Sans Georgian\", \"Roboto\", sans-serif",
+		headingFontFamilyCss: "\"ALK Sanet\", \"Barlow Condensed\", \"Noto Sans Georgian\", sans-serif",
+		monoFontFamilyCss: "\"Barlow Condensed\", \"Roboto\", \"Noto Sans Georgian\", sans-serif",
+		tagline: "მთავარი სპორტული სტილი: მთავრული სათაურები + მკაფიო ტექსტი"
 	},
 	{
-		id: "georgian",
-		name: "Noto Sans Georgian",
-		fontFamilyCss: "\"Noto Sans Georgian\", sans-serif",
-		tagline: "ოფიციალური მკაფიო ქართული შრიფტი"
-	},
-	{
-		id: "jakarta",
-		name: "Plus Jakarta Sans",
-		fontFamilyCss: "\"Plus Jakarta Sans\", \"Noto Sans Georgian\", sans-serif",
-		tagline: "თანამედროვე, გეომეტრიული პრემიუმ შრიფტი"
-	},
-	{
-		id: "inter",
-		name: "Inter Modern",
-		fontFamilyCss: "\"Inter\", \"Noto Sans Georgian\", sans-serif",
-		tagline: "უნივერსალური და სუფთა UI შრიფტი"
-	},
-	{
-		id: "mono",
-		name: "JetBrains Mono (ციფრული)",
-		fontFamilyCss: "\"JetBrains Mono\", \"Noto Sans Georgian\", monospace",
-		tagline: "მკაცრი ტექნოლოგიური და ციფრული სტილი"
+		id: "firago",
+		name: "FiraGO",
+		fontFamilyCss: "\"FiraGO\", \"Noto Sans Georgian\", sans-serif",
+		headingFontFamilyCss: "\"FiraGO\", \"Noto Sans Georgian\", sans-serif",
+		monoFontFamilyCss: "\"FiraGO\", \"Noto Sans Georgian\", sans-serif",
+		tagline: "ერთიანი ქართული/ინგლისური გეომეტრია + Tabular ციფრები"
 	},
 	{
 		id: "fira",
 		name: "Fira Code",
 		fontFamilyCss: "\"Fira Code\", \"Noto Sans Georgian\", monospace",
-		tagline: "კოდისა და სპორტული მონაცემების დიზაინი"
+		tagline: "კოდისა და სპორტული მონაცემების ტექნიკური დიზაინი"
+	},
+	{
+		id: "calibri",
+		name: "Calibri",
+		fontFamilyCss: "\"Calibri\", \"Carlito\", \"Noto Sans Georgian\", sans-serif",
+		tagline: "კლასიკური და კომფორტული შრიფტი"
 	}
 ];
 var THEME_OPTIONS = [
+	{
+		id: "system",
+		name: "სისტემის ფერი",
+		tagline: "ტელეფონის სისტემური პალიტრა (Material You)",
+		primaryHex: "#2563eb",
+		accentHex: "#3b82f6",
+		badge: "სისტემური"
+	},
 	{
 		id: "orange",
 		name: "ნარინჯისფერი",
@@ -83999,7 +84011,7 @@ var MUSCLE_GROUPS = [
 	"FitPass",
 	"სხვა"
 ];
-var SettingsPage = ({ initialTab = "zhora", onBackToWorkout, state, days, selectedDayId, onSelectDay, currentProgram, allPrograms, todayHabits, onUpdateHabits, onSaveProfile, currentTheme, onSelectTheme, currentMenuStyle, onSelectMenuStyle, currentFontFamily, onSelectFontFamily, onToggleDarkMode, onToggleSound, onChangeRestTimer, onToggleActiveProgramBar, onToggleDailyHabitsBar, onToggleDaySelectorBar, onToggleCoach, onUnlockSecretAssistants, onLockSecretAssistants, onChangeCoachAssistantId, onChangeCoachAssistantName, onChangeCoachCustomName, onChangeCoachCustomAvatarImage, onDeleteCustomAssistant, onChangeCoachScale, onChangeCoachFrameShape, onChangeCoachRingStyle, onChangeCoachRingColor, onChangeCoachBgStyle, onChangeCoachBgColor, onChangeCoachBgImage, onChangeCoachEasyMove, onChangeCoachMediumMove, onChangeCoachHardMove, onToggleCoachIdleWorkout, onResetCoachPosition, onChangeAppBgImage, onChangeAppBgDim, onToggleSlogans, onChangeSloganTextSize, customSlogansText, onChangeCustomSlogansText, sharedSlogansCount, isCloudAdmin, authUserEmail, isSyncingSlogans, slogansSyncMessage, onSignInForSlogans, onSaveSlogansToCloud, onSelectProgram, onOpenProgramsModal, onOpenCreateProgram, onEditProgram, onDeleteProgram, onResetSplitToOriginal, onSaveDay, onMoveOrCopyDay, onSaveExerciseInDay, onDeleteExerciseInDay, onReorderExerciseInDay, onOpenAddExerciseForDay, onOpenFitPassForDay, onOpenEditExerciseModal, onResetWeekPrompt, onOpenAIAssistant, onOpenLocalSync, onOpenDriveImport, onOpenWeekOverview, onOpenShare, onOpenApkShare, onExportJson, onOpenInstall, reminderSettings, onChangeReminderSettings, notificationPermission = "default", onRequestNotificationPermission, onTriggerTestReminder, nativeDiagnostics = null, onRefreshNativeDiagnostics }) => {
+var SettingsPage = ({ initialTab = "zhora", onBackToWorkout, state, days, selectedDayId, onSelectDay, currentProgram, allPrograms, todayHabits, onUpdateHabits, onSaveProfile, currentTheme, onSelectTheme, systemPrimaryHex, systemAccentHex, currentMenuStyle, onSelectMenuStyle, currentFontFamily, onSelectFontFamily, onToggleDarkMode, onToggleSound, onChangeRestTimer, onToggleActiveProgramBar, onToggleDailyHabitsBar, onToggleDaySelectorBar, onToggleCoach, onUnlockSecretAssistants, onLockSecretAssistants, onChangeCoachAssistantId, onChangeCoachAssistantName, onChangeCoachCustomName, onChangeCoachCustomAvatarImage, onDeleteCustomAssistant, onChangeCoachScale, onChangeCoachFrameShape, onChangeCoachRingStyle, onChangeCoachRingColor, onChangeCoachBgStyle, onChangeCoachBgColor, onChangeCoachBgImage, onChangeCoachEasyMove, onChangeCoachMediumMove, onChangeCoachHardMove, onToggleCoachIdleWorkout, onResetCoachPosition, onChangeAppBgImage, onChangeAppBgDim, onToggleSlogans, onChangeSloganTextSize, customSlogansText, onChangeCustomSlogansText, sharedSlogansCount, isCloudAdmin, authUserEmail, isSyncingSlogans, slogansSyncMessage, onSignInForSlogans, onSaveSlogansToCloud, onSelectProgram, onOpenProgramsModal, onOpenCreateProgram, onEditProgram, onDeleteProgram, onResetSplitToOriginal, onSaveDay, onMoveOrCopyDay, onSaveExerciseInDay, onDeleteExerciseInDay, onReorderExerciseInDay, onOpenAddExerciseForDay, onOpenFitPassForDay, onOpenEditExerciseModal, onResetWeekPrompt, onOpenAIAssistant, onOpenLocalSync, onOpenDriveImport, onOpenWeekOverview, onOpenShare, onOpenApkShare, onExportJson, onOpenInstall, reminderSettings, onChangeReminderSettings, notificationPermission = "default", onRequestNotificationPermission, onTriggerTestReminder, nativeDiagnostics = null, onRefreshNativeDiagnostics }) => {
 	const [activeTab, setActiveTab] = (0, import_react.useState)(initialTab);
 	(0, import_react.useEffect)(() => {
 		setActiveTab(initialTab);
@@ -86703,27 +86715,35 @@ var SettingsPage = ({ initialTab = "zhora", onBackToWorkout, state, days, select
 												onClick: () => {
 													onSelectTheme("orange");
 													onSelectMenuStyle("classic");
-													onSelectFontFamily("calibri");
+													onSelectFontFamily("sport_pair");
 												},
 												className: "text-xs font-bold text-slate-500 hover:text-orange-500",
 												children: "სტანდარტულზე დაბრუნება"
 											})]
 										}),
 										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-											className: "grid grid-cols-2 sm:grid-cols-4 gap-2.5",
+											className: "grid grid-cols-2 sm:grid-cols-3 gap-2.5",
 											children: THEME_OPTIONS.map((t) => {
 												const selected = currentTheme === t.id;
+												const primary = t.id === "system" ? systemPrimaryHex || t.primaryHex : t.primaryHex;
+												const accent = t.id === "system" ? systemAccentHex || t.accentHex : t.accentHex;
 												return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 													type: "button",
 													onClick: () => onSelectTheme(t.id),
-													className: `min-h-[56px] p-3 rounded-xl border text-left flex items-center gap-2.5 transition-all ${selected ? "border-orange-500 bg-orange-50/40 dark:bg-orange-950/20 ring-1 ring-orange-500/40" : "border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"}`,
+													className: `min-h-[56px] p-3 rounded-xl border text-left flex items-center gap-2.5 transition-all ${t.id === "system" ? "col-span-2 sm:col-span-1" : ""} ${selected ? "border-orange-500 bg-orange-50/40 dark:bg-orange-950/20 ring-1 ring-orange-500/40" : "border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"}`,
 													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-														className: "w-6 h-6 rounded-lg shrink-0 flex items-center justify-center text-white",
-														style: { backgroundColor: t.primaryHex },
+														className: "w-6 h-6 rounded-lg shrink-0 flex items-center justify-center text-white shadow-sm",
+														style: { background: `linear-gradient(135deg, ${primary}, ${accent})` },
 														children: selected && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-3.5 h-3.5 stroke-[3]" })
-													}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-														className: "text-xs font-bold text-slate-900 dark:text-white truncate",
-														children: t.name
+													}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+														className: "min-w-0",
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+															className: "text-xs font-bold text-slate-900 dark:text-white truncate block",
+															children: t.name
+														}), t.id === "system" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+															className: "text-[10px] text-slate-500 dark:text-slate-400 truncate block",
+															children: "ტელეფონის სისტემური პალიტრა"
+														})]
 													})]
 												}, t.id);
 											})
@@ -86747,21 +86767,30 @@ var SettingsPage = ({ initialTab = "zhora", onBackToWorkout, state, days, select
 											})
 										}),
 										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-											className: "grid grid-cols-2 sm:grid-cols-3 gap-2.5",
+											className: "grid grid-cols-1 sm:grid-cols-2 gap-2.5",
 											children: FONT_FAMILY_OPTIONS.map((f) => {
 												const selected = currentFontFamily === f.id;
 												return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 													type: "button",
 													onClick: () => onSelectFontFamily(f.id),
 													style: { fontFamily: f.fontFamilyCss },
-													className: `min-h-[52px] p-3 rounded-xl border text-left transition-all ${selected ? "border-orange-500 bg-orange-50/40 dark:bg-orange-950/20" : "border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"}`,
-													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-														className: "text-xs font-bold text-slate-900 dark:text-white truncate",
-														children: f.name
-													}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-														className: "text-[11px] text-slate-500 dark:text-slate-400 truncate",
-														children: f.tagline
-													})]
+													className: `min-h-[56px] p-3 rounded-xl border text-left transition-all ${selected ? "border-orange-500 bg-orange-50/40 dark:bg-orange-950/20 ring-1 ring-orange-500/30" : "border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"}`,
+													children: [
+														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+															className: "text-xs font-extrabold text-slate-900 dark:text-white truncate",
+															style: { fontFamily: f.headingFontFamilyCss || f.fontFamilyCss },
+															children: f.name
+														}),
+														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+															className: "text-[11px] text-slate-500 dark:text-slate-400 truncate",
+															children: f.tagline
+														}),
+														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+															className: "text-[10px] font-bold text-orange-600 dark:text-orange-400 tabular-nums mt-1 truncate",
+															style: { fontFamily: f.monoFontFamilyCss || f.fontFamilyCss },
+															children: "12x · 00:45 · დაწყება"
+														})
+													]
 												}, f.id);
 											})
 										})
@@ -86877,12 +86906,12 @@ var SettingsPage = ({ initialTab = "zhora", onBackToWorkout, state, days, select
 													children: APP_VERSION
 												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 													className: "font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400",
-													children: ["Build #", "mxfrdnz9"]
+													children: ["Build #", "mxfz1n1g"]
 												})]
 											}),
 											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 												className: "text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums",
-												children: ["აწყობის დრო: ", formatBuildDateTime("2026-12-09T06:40:07.077Z")]
+												children: ["აწყობის დრო: ", formatBuildDateTime("2026-12-09T10:14:42.916Z")]
 											})
 										]
 									}), isNativeAndroid ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -91060,6 +91089,180 @@ var CoachMenuModal = ({ isOpen, onClose, onOpenAIAssistant, onOpenFullSettings, 
 		})
 	});
 };
+// src/utils/systemTheme.ts
+var DEFAULT_SYSTEM_PALETTE = {
+	primary: "#2563eb",
+	accent: "#3b82f6",
+	c50: "#eff6ff",
+	c100: "#dbeafe",
+	c200: "#bfdbfe",
+	c300: "#93c5fd",
+	c400: "#60a5fa",
+	c500: "#3b82f6",
+	c600: "#2563eb",
+	c700: "#1d4ed8",
+	c800: "#1e40af",
+	c900: "#1e3a8a",
+	c950: "#172554",
+	source: "default"
+};
+function clampByte(n) {
+	return Math.max(0, Math.min(255, Math.round(n)));
+}
+function rgbToHex(r, g, b) {
+	const toHex = (v) => clampByte(v).toString(16).padStart(2, "0");
+	return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+}
+function parseColorStringToRgb(raw) {
+	if (!raw) return null;
+	const hexMatch = raw.trim().match(/^#([0-9a-f]{6})$/i);
+	if (hexMatch) {
+		const intVal = parseInt(hexMatch[1], 16);
+		return [
+			intVal >> 16 & 255,
+			intVal >> 8 & 255,
+			intVal & 255
+		];
+	}
+	const rgbMatch = raw.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+	if (rgbMatch) return [
+		parseInt(rgbMatch[1], 10),
+		parseInt(rgbMatch[2], 10),
+		parseInt(rgbMatch[3], 10)
+	];
+	return null;
+}
+function blendRgb(rgb, target, ratio) {
+	return rgbToHex(rgb[0] * (1 - ratio) + target[0] * ratio, rgb[1] * (1 - ratio) + target[1] * ratio, rgb[2] * (1 - ratio) + target[2] * ratio);
+}
+function buildSystemPaletteFromHex(accentHex, isDark, source = "os_accent") {
+	const rgb = parseColorStringToRgb(accentHex) || [
+		59,
+		130,
+		246
+	];
+	const white = [
+		255,
+		255,
+		255
+	];
+	const black = [
+		0,
+		0,
+		0
+	];
+	const c500 = rgbToHex(rgb[0], rgb[1], rgb[2]);
+	const c600 = blendRgb(rgb, black, .14);
+	return {
+		primary: c600,
+		accent: c500,
+		c50: blendRgb(rgb, white, .91),
+		c100: blendRgb(rgb, white, .81),
+		c200: blendRgb(rgb, white, .65),
+		c300: blendRgb(rgb, white, .45),
+		c400: blendRgb(rgb, white, .22),
+		c500,
+		c600,
+		c700: blendRgb(rgb, black, .28),
+		c800: blendRgb(rgb, black, .42),
+		c900: blendRgb(rgb, black, .58),
+		c950: blendRgb(rgb, black, .76),
+		isDark,
+		source
+	};
+}
+function detectWebOsAccentHex() {
+	if (typeof document === "undefined" || !document.body) return null;
+	try {
+		const probe = document.createElement("span");
+		probe.style.color = "AccentColor";
+		probe.style.display = "none";
+		document.body.appendChild(probe);
+		const computed = window.getComputedStyle(probe).color;
+		document.body.removeChild(probe);
+		const rgb = parseColorStringToRgb(computed);
+		if (!rgb) return null;
+		if (Math.max(rgb[0], rgb[1], rgb[2]) - Math.min(rgb[0], rgb[1], rgb[2]) < 16) return null;
+		return rgbToHex(rgb[0], rgb[1], rgb[2]);
+	} catch {
+		return null;
+	}
+}
+async function resolveSystemThemePalette() {
+	if (isNativeAndroidWorkoutSupported()) {
+		const native = await getNativeSystemThemeColors();
+		if (native && native.available && native.c500 && native.c600) return {
+			primary: native.primary || native.c600,
+			accent: native.accent || native.c500,
+			c50: native.c50 || DEFAULT_SYSTEM_PALETTE.c50,
+			c100: native.c100 || DEFAULT_SYSTEM_PALETTE.c100,
+			c200: native.c200 || DEFAULT_SYSTEM_PALETTE.c200,
+			c300: native.c300 || DEFAULT_SYSTEM_PALETTE.c300,
+			c400: native.c400 || DEFAULT_SYSTEM_PALETTE.c400,
+			c500: native.c500,
+			c600: native.c600,
+			c700: native.c700 || DEFAULT_SYSTEM_PALETTE.c700,
+			c800: native.c800 || DEFAULT_SYSTEM_PALETTE.c800,
+			c900: native.c900 || DEFAULT_SYSTEM_PALETTE.c900,
+			c950: native.c950 || DEFAULT_SYSTEM_PALETTE.c950,
+			isDark: native.isDark,
+			source: native.source || "material_you"
+		};
+	}
+	const osDark = typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)").matches;
+	const webAccent = detectWebOsAccentHex();
+	if (webAccent) return buildSystemPaletteFromHex(webAccent, osDark, "browser_accent");
+	return {
+		...DEFAULT_SYSTEM_PALETTE,
+		isDark: osDark
+	};
+}
+var SYSTEM_COLOR_VARS = [
+	"--color-orange-50",
+	"--color-orange-100",
+	"--color-orange-200",
+	"--color-orange-300",
+	"--color-orange-400",
+	"--color-orange-500",
+	"--color-orange-600",
+	"--color-orange-700",
+	"--color-orange-800",
+	"--color-orange-900",
+	"--color-orange-950",
+	"--theme-primary",
+	"--theme-accent",
+	"--theme-gradient",
+	"--theme-glow"
+];
+function applySystemPaletteToDom(palette) {
+	if (typeof document === "undefined") return;
+	const style = document.documentElement.style;
+	style.setProperty("--color-orange-50", palette.c50);
+	style.setProperty("--color-orange-100", palette.c100);
+	style.setProperty("--color-orange-200", palette.c200);
+	style.setProperty("--color-orange-300", palette.c300);
+	style.setProperty("--color-orange-400", palette.c400);
+	style.setProperty("--color-orange-500", palette.c500);
+	style.setProperty("--color-orange-600", palette.c600);
+	style.setProperty("--color-orange-700", palette.c700);
+	style.setProperty("--color-orange-800", palette.c800);
+	style.setProperty("--color-orange-900", palette.c900);
+	style.setProperty("--color-orange-950", palette.c950);
+	style.setProperty("--theme-primary", palette.primary);
+	style.setProperty("--theme-accent", palette.accent);
+	style.setProperty("--theme-gradient", `linear-gradient(135deg, ${palette.primary}, ${palette.accent})`);
+	const rgb = parseColorStringToRgb(palette.primary) || [
+		37,
+		99,
+		235
+	];
+	style.setProperty("--theme-glow", `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, 0.28)`);
+}
+function clearSystemPaletteFromDom() {
+	if (typeof document === "undefined") return;
+	const style = document.documentElement.style;
+	SYSTEM_COLOR_VARS.forEach((v) => style.removeProperty(v));
+}
 // src/App.tsx
 /**
 * @license
@@ -91151,18 +91354,27 @@ function App() {
 	const [editingProgram, setEditingProgram] = (0, import_react.useState)(null);
 	const [isEditProgramOpen, setIsEditProgramOpen] = (0, import_react.useState)(false);
 	const [theme, setTheme] = (0, import_react.useState)(() => {
-		return localStorage.getItem("fitplan_color_theme") || "orange";
+		const stored = localStorage.getItem("fitplan_color_theme");
+		return THEME_OPTIONS.some((t) => t.id === stored) ? stored : "orange";
 	});
+	const [systemPalette, setSystemPalette] = (0, import_react.useState)(DEFAULT_SYSTEM_PALETTE);
 	const [menuStyle, setMenuStyle] = (0, import_react.useState)(() => {
 		return localStorage.getItem("fitplan_menu_style") || "classic";
 	});
 	const [fontFamily, setFontFamily] = (0, import_react.useState)(() => {
-		if (!localStorage.getItem("fitplan_default_calibri_v1")) {
-			localStorage.setItem("fitplan_default_calibri_v1", "true");
-			localStorage.setItem("fitplan_font_family", "calibri");
-			return "calibri";
+		const allowed = [
+			"sport_pair",
+			"firago",
+			"fira",
+			"calibri"
+		];
+		if (!localStorage.getItem("fitplan_default_sport_pair_v1")) {
+			localStorage.setItem("fitplan_default_sport_pair_v1", "true");
+			localStorage.setItem("fitplan_font_family", "sport_pair");
+			return "sport_pair";
 		}
-		return localStorage.getItem("fitplan_font_family") || "calibri";
+		const stored = localStorage.getItem("fitplan_font_family");
+		return allowed.includes(stored) ? stored : "sport_pair";
 	});
 	const [activeView, setActiveView] = (0, import_react.useState)("workout");
 	const [settingsInitialTab, setSettingsInitialTab] = (0, import_react.useState)("zhora");
@@ -91525,10 +91737,33 @@ function App() {
 		localStorage.setItem("fitplan_custom_days_v1", JSON.stringify(days));
 	}, [days]);
 	(0, import_react.useEffect)(() => {
+		let active = true;
+		const refreshSystemColor = () => {
+			resolveSystemThemePalette().then((pal) => {
+				if (active) setSystemPalette(pal);
+			});
+		};
+		refreshSystemColor();
+		const onVis = () => {
+			if (document.visibilityState === "visible") refreshSystemColor();
+		};
+		document.addEventListener("visibilitychange", onVis);
+		const media = window.matchMedia?.("(prefers-color-scheme: dark)");
+		media?.addEventListener?.("change", refreshSystemColor);
+		return () => {
+			active = false;
+			document.removeEventListener("visibilitychange", onVis);
+			media?.removeEventListener?.("change", refreshSystemColor);
+		};
+	}, []);
+	(0, import_react.useEffect)(() => {
 		localStorage.setItem("fitplan_color_theme", theme);
 		document.documentElement.setAttribute("data-theme", theme);
+		if (theme === "system") applySystemPaletteToDom(systemPalette);
+		else clearSystemPaletteFromDom();
 		const activeThemeOpt = THEME_OPTIONS.find((t) => t.id === theme);
-		const resolvedThemeColor = menuStyle === "dark" ? "#020617" : activeThemeOpt?.primaryHex || "#ea580c";
+		const basePrimary = theme === "system" ? systemPalette.primary : activeThemeOpt?.primaryHex || "#ea580c";
+		const resolvedThemeColor = menuStyle === "dark" ? "#020617" : basePrimary;
 		let metaThemeColor = document.querySelector("meta[name=\"theme-color\"]");
 		if (!metaThemeColor) {
 			metaThemeColor = document.createElement("meta");
@@ -91536,16 +91771,23 @@ function App() {
 			document.head.appendChild(metaThemeColor);
 		}
 		metaThemeColor.setAttribute("content", resolvedThemeColor);
-	}, [theme, menuStyle]);
+	}, [
+		theme,
+		menuStyle,
+		systemPalette
+	]);
 	(0, import_react.useEffect)(() => {
 		localStorage.setItem("fitplan_menu_style", menuStyle);
 	}, [menuStyle]);
 	(0, import_react.useEffect)(() => {
 		localStorage.setItem("fitplan_font_family", fontFamily);
+		document.documentElement.setAttribute("data-font", fontFamily);
 		const found = FONT_FAMILY_OPTIONS.find((f) => f.id === fontFamily);
 		if (found) {
 			document.documentElement.style.setProperty("--app-font-family", found.fontFamilyCss);
 			document.documentElement.style.setProperty("--font-sans", found.fontFamilyCss);
+			document.documentElement.style.setProperty("--app-heading-font-family", found.headingFontFamilyCss || found.fontFamilyCss);
+			document.documentElement.style.setProperty("--app-mono-font-family", found.monoFontFamilyCss || found.fontFamilyCss);
 			document.body.style.fontFamily = found.fontFamilyCss;
 		}
 	}, [fontFamily]);
@@ -92579,6 +92821,27 @@ function App() {
 			...prev,
 			history: [session, ...prev.history].slice(0, 30)
 		}));
+		setIsVideoModalOpen(false);
+		setIsRestTimerOpen(false);
+		setIsCardioTimerOpen(false);
+		setIsWorkoutSessionRunning(false);
+		setIsActiveWorkoutOpen(false);
+		setLiveWorkoutCelebrationOpen(false);
+		setLiveWorkoutDayId(null);
+		setLiveWorkoutIsResting(false);
+		setLiveWorkoutRestLeft(0);
+		setLiveWorkoutIsPaused(false);
+		setActiveView("workout");
+		clearLiveWorkoutNotification();
+		clearNativeWorkoutNotification();
+		setSplitNotice(`🏆 ყოჩაღ! ${targetDay.name} — ვარჯიში დასრულდა და შეინახა ✓`);
+		window.setTimeout(() => {
+			setSplitNotice((cur) => cur && cur.includes("ვარჯიში დასრულდა") ? null : cur);
+		}, 4500);
+		window.scrollTo({
+			top: 0,
+			behavior: "smooth"
+		});
 	};
 	const handleRequestNotifPermission = async () => {
 		if (isNativeAndroidWorkoutSupported()) {
@@ -92655,8 +92918,13 @@ function App() {
 		setLiveWorkoutIsResting(false);
 		setLiveWorkoutRestLeft(0);
 		setLiveWorkoutIsPaused(false);
+		setActiveView("workout");
 		clearLiveWorkoutNotification();
 		clearNativeWorkoutNotification();
+		window.scrollTo({
+			top: 0,
+			behavior: "smooth"
+		});
 	};
 	const liveWorkoutExercise = liveWorkoutDay.exercises[liveWorkoutExerciseIdx] || liveWorkoutDay.exercises[0];
 	const liveWorkoutMeta = (0, import_react.useMemo)(() => {
@@ -92710,15 +92978,13 @@ function App() {
 		setLiveWorkoutIsResting(true);
 	};
 	const handleLiveFinishWorkout = () => {
-		handleActiveWorkoutFinish(liveWorkoutDay);
-		setLiveWorkoutCelebrationOpen(true);
-		setIsActiveWorkoutOpen(true);
 		sound.playWorkoutFinish();
 		confetti_module_default({
 			particleCount: 100,
 			spread: 70,
 			origin: { y: .6 }
 		});
+		handleActiveWorkoutFinish(liveWorkoutDay);
 	};
 	const handleLivePrevExercise = () => {
 		if (liveWorkoutExerciseIdx > 0) {
@@ -94071,6 +94337,8 @@ function App() {
 					onSaveProfile: handleSaveProfile,
 					currentTheme: theme,
 					onSelectTheme: (t) => setTheme(t),
+					systemPrimaryHex: systemPalette.primary,
+					systemAccentHex: systemPalette.accent,
 					currentMenuStyle: menuStyle,
 					onSelectMenuStyle: (s) => setMenuStyle(s),
 					currentFontFamily: fontFamily,
