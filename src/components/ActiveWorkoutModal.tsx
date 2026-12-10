@@ -319,7 +319,7 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
     if (isFinishedCelebration || isTechniqueOpen || e.touches.length !== 1) return;
     const targetEl = e.target as HTMLElement | null;
     const isInteractive = Boolean(
-      targetEl?.closest('input, textarea, select, video, iframe, [data-no-swipe="true"]')
+      targetEl?.closest('input, textarea, select, video, iframe, [data-no-swipe="true"], [data-wheel-modal="true"]')
     );
     touchSwipeRef.current = {
       x: e.touches[0].clientX,
@@ -665,51 +665,58 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
                 {Array.from({ length: currentExercise.defaultSets }).map((_, idx) => {
                   const set = sets[idx] || { completed: false };
                   const suggestedW = getSuggestedWeightForSet(currentExercise.suggestedWeights, idx);
+                  const numericDefaultReps =
+                    (currentExercise.defaultReps || '')
+                      .replace(/[^\d\-–.,]/g, '')
+                      .trim() ||
+                    String(parseRepsNumber(currentExercise.defaultReps) || '—');
+
+                  const weightDisplay =
+                    set.weightKg !== undefined
+                      ? String(set.weightKg)
+                      : suggestedW !== undefined
+                      ? String(suggestedW)
+                      : '—';
+
+                  const repsDisplay =
+                    set.reps !== undefined ? String(set.reps) : numericDefaultReps;
 
                   return (
                     <div
                       key={idx}
                       onClick={() => handleSetDone(idx)}
-                      className={`min-h-[62px] w-full p-3 sm:p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 text-left transition-all cursor-pointer ${
+                      className={`w-full p-2.5 sm:p-3 rounded-2xl border flex items-center gap-2.5 sm:gap-3 text-left transition-all cursor-pointer ${
                         set.completed
                           ? 'bg-emerald-950/60 border-emerald-500 text-emerald-200 shadow-sm shadow-emerald-950/30'
                           : 'bg-slate-900 border-slate-800 text-white hover:border-slate-700'
                       }`}
                     >
-                      {/* Left: Complete Checkbox + Set Number */}
-                      <div className="flex items-center gap-3">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleSetDone(idx);
-                          }}
-                          className={`w-8 h-8 rounded-xl border-2 flex items-center justify-center shrink-0 transition-colors ${
-                            set.completed
-                              ? 'bg-emerald-500 border-emerald-500 text-white shadow-sm'
-                              : 'border-slate-600 bg-transparent hover:border-orange-500'
-                          }`}
-                          title={`სეტი ${idx + 1} შესრულების მონიშვნა`}
-                        >
-                          {set.completed && <Check className="w-4 h-4 stroke-[3]" />}
-                        </button>
-                        <div>
-                          <span className="font-extrabold text-sm sm:text-base block leading-tight">
-                            სეტი {idx + 1}
-                          </span>
-                          <span className="text-xs sm:text-sm text-slate-200 font-mono font-extrabold tabular-nums">
-                            {set.reps !== undefined ? `${set.reps}x გამეორება` : `${currentExercise.defaultReps} გამეორება`} {suggestedW !== undefined ? `· გეგმა: ${suggestedW} კგ` : ''}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Right: Dropdown Selectors for Weight & Reps */}
-                      <div
-                        onClick={(e) => e.stopPropagation()}
-                        className="flex items-center gap-3 sm:gap-3.5 flex-wrap shrink-0"
+                      {/* Set Complete Checkbox (shows set number cleanly when unchecked) */}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleSetDone(idx);
+                        }}
+                        className={`w-10 h-12 rounded-xl border-2 flex items-center justify-center shrink-0 font-mono font-black text-base tabular-nums transition-colors ${
+                          set.completed
+                            ? 'bg-emerald-500 border-emerald-500 text-white shadow-sm'
+                            : 'border-slate-600 bg-slate-950/70 text-slate-300 hover:border-orange-500'
+                        }`}
+                        title={`სეტი ${idx + 1} შესრულების მონიშვნა`}
+                        aria-label={`სეტი ${idx + 1}`}
                       >
-                        <div className="flex items-center gap-2 bg-slate-950/80 px-3 py-1.5 rounded-xl border border-slate-800/80">
-                          <Dumbbell className="w-4 h-4 text-orange-500 shrink-0" />
+                        {set.completed ? <Check className="w-5 h-5 stroke-[3]" /> : idx + 1}
+                      </button>
+
+                      {/* 2 Big Boxes: Weight & Reps (numeric values + icons only) */}
+                      <div
+                        data-no-swipe="true"
+                        onClick={(e) => e.stopPropagation()}
+                        className="flex-1 grid grid-cols-2 gap-2.5 min-w-0"
+                      >
+                        <div className="flex items-center gap-2 bg-slate-950/90 px-2.5 py-1.5 rounded-xl border border-slate-800/90 min-w-0">
+                          <Dumbbell className="w-4 h-4 sm:w-5 sm:h-5 text-orange-500 shrink-0" />
                           <WheelSelect
                             value={
                               set.weightKg !== undefined
@@ -718,17 +725,18 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
                                 ? String(suggestedW)
                                 : ''
                             }
+                            triggerLabel={weightDisplay}
                             fallbackFocusValue={suggestedW !== undefined ? String(suggestedW) : '20'}
                             modalTitle={`${currentExercise.name} — სეტი ${idx + 1} (წონა)`}
-                            title="წონის არჩევა მიკრომეტრით ან ხელით"
+                            title="წონის არჩევა"
                             unit="კგ"
                             allowDecimal={false}
                             onChange={(val) => handleWeightChange(idx, val)}
-                            triggerClassName="bg-slate-900 text-white font-mono font-extrabold text-base sm:text-lg rounded-lg py-1 px-3 border border-slate-700 outline-none hover:border-orange-500 cursor-pointer"
+                            triggerClassName="flex-1 w-full min-h-[42px] bg-slate-900 text-white font-mono font-black text-xl sm:text-2xl tabular-nums rounded-xl px-2 border border-slate-700/90 outline-none hover:border-orange-500 cursor-pointer"
                             options={[
                               {
                                 value: '',
-                                label: suggestedW !== undefined ? `გეგმა: ${suggestedW}` : 'წონა',
+                                label: suggestedW !== undefined ? `გეგმა: ${suggestedW}` : '—',
                               },
                               ...(
                                 (set.weightKg ?? suggestedW) !== undefined &&
@@ -743,21 +751,22 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
                           />
                         </div>
 
-                        <div className="flex items-center gap-2 bg-slate-950/80 px-3 py-1.5 rounded-xl border border-slate-800/80">
-                          <Repeat className="w-4 h-4 text-orange-500 shrink-0" />
+                        <div className="flex items-center gap-2 bg-slate-950/90 px-2.5 py-1.5 rounded-xl border border-slate-800/90 min-w-0">
+                          <Repeat className="w-4 h-4 sm:w-5 sm:h-5 text-orange-500 shrink-0" />
                           <WheelSelect
                             value={set.reps !== undefined ? String(set.reps) : ''}
+                            triggerLabel={repsDisplay}
                             fallbackFocusValue={String(parseRepsNumber(currentExercise.defaultReps) || 12)}
                             modalTitle={`${currentExercise.name} — სეტი ${idx + 1} (გამეორება)`}
-                            title="გამეორებების არჩევა მიკრომეტრით ან ხელით"
+                            title="გამეორებების არჩევა"
                             unit="გამ."
                             allowDecimal={false}
                             onChange={(val) => handleRepsChange(idx, val)}
-                            triggerClassName="bg-slate-900 text-white font-mono font-extrabold text-base sm:text-lg rounded-lg py-1 px-3 border border-slate-700 outline-none hover:border-orange-500 cursor-pointer"
+                            triggerClassName="flex-1 w-full min-h-[42px] bg-slate-900 text-white font-mono font-black text-xl sm:text-2xl tabular-nums rounded-xl px-2 border border-slate-700/90 outline-none hover:border-orange-500 cursor-pointer"
                             options={[
                               {
                                 value: '',
-                                label: currentExercise.defaultReps ? `გეგმა: ${currentExercise.defaultReps}` : 'გამეორება',
+                                label: currentExercise.defaultReps ? `გეგმა: ${currentExercise.defaultReps}` : '—',
                               },
                               ...(set.reps !== undefined && !COMMON_REPS_OPTIONS.includes(set.reps)
                                 ? [...COMMON_REPS_OPTIONS, set.reps].sort((a, b) => a - b)

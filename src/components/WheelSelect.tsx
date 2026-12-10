@@ -527,8 +527,14 @@ export const WheelSelect: React.FC<WheelSelectProps> = ({
         typeof document !== 'undefined' &&
         createPortal(
           <div
+            data-wheel-modal="true"
+            data-no-swipe="true"
             onClick={handleBackdropClick}
             onKeyDown={handleModalKeyDown}
+            onTouchStart={(e) => e.stopPropagation()}
+            onTouchMove={(e) => e.stopPropagation()}
+            onTouchEnd={(e) => e.stopPropagation()}
+            onTouchCancel={(e) => e.stopPropagation()}
             tabIndex={-1}
             className="fixed inset-0 z-[85] flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-xs animate-in fade-in duration-150"
           >

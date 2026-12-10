@@ -385,34 +385,55 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
               {Array.from({ length: exercise.defaultSets }).map((_, idx) => {
                 const set = sets[idx] || { completed: false };
                 const suggestedW = getSuggestedWeightForSet(exercise.suggestedWeights, idx);
+                const numericDefaultReps =
+                  (exercise.defaultReps || '')
+                    .replace(/[^\d\-–.,]/g, '')
+                    .trim() ||
+                  String(parseRepsNumber(exercise.defaultReps) || '—');
+
+                const weightDisplay =
+                  set.weightKg !== undefined
+                    ? String(set.weightKg)
+                    : suggestedW !== undefined
+                    ? String(suggestedW)
+                    : '—';
+
+                const repsDisplay =
+                  set.reps !== undefined ? String(set.reps) : numericDefaultReps;
 
                 return (
                   <div
                     key={idx}
-                    className={`flex items-center justify-between gap-3 p-2 rounded-lg border text-xs sm:text-sm ${
+                    onClick={() => handleSetToggle(idx, set.completed)}
+                    className={`w-full p-2 sm:p-2.5 rounded-xl border flex items-center gap-2 sm:gap-2.5 cursor-pointer transition-colors ${
                       set.completed
-                        ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/50'
-                        : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700'
+                        ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-700/70'
+                        : 'bg-white dark:bg-slate-800/90 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
                     }`}
                   >
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => handleSetToggle(idx, set.completed)}
-                        className={`w-6 h-6 rounded border flex items-center justify-center transition-colors ${
-                          set.completed
-                            ? 'bg-emerald-500 border-emerald-500 text-white'
-                            : 'border-slate-300 dark:border-slate-600 bg-transparent'
-                        }`}
-                      >
-                        {set.completed && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-                      </button>
-                      <span className="font-semibold text-slate-700 dark:text-slate-300">
-                        სეტი {idx + 1}
-                      </span>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleSetToggle(idx, set.completed);
+                      }}
+                      className={`w-10 h-11 rounded-xl border-2 flex items-center justify-center shrink-0 font-mono font-black text-base tabular-nums transition-colors ${
+                        set.completed
+                          ? 'bg-emerald-500 border-emerald-500 text-white shadow-xs'
+                          : 'border-slate-300 dark:border-slate-600 bg-slate-100/70 dark:bg-slate-900/70 text-slate-600 dark:text-slate-300 hover:border-orange-500'
+                      }`}
+                      title={`სეტი ${idx + 1} შესრულების მონიშვნა`}
+                      aria-label={`სეტი ${idx + 1}`}
+                    >
+                      {set.completed ? <Check className="w-5 h-5 stroke-[3]" /> : idx + 1}
+                    </button>
 
-                    <div className="flex items-center gap-3 sm:gap-3.5 flex-wrap justify-end">
-                      <div className="flex items-center gap-2 bg-slate-100 dark:bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700">
+                    <div
+                      data-no-swipe="true"
+                      onClick={(e) => e.stopPropagation()}
+                      className="flex-1 grid grid-cols-2 gap-2 min-w-0"
+                    >
+                      <div className="flex items-center gap-1.5 sm:gap-2 bg-slate-100 dark:bg-slate-900/90 px-2 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700/90 min-w-0">
                         <Dumbbell className="w-4 h-4 text-orange-500 shrink-0" />
                         <WheelSelect
                           value={
@@ -422,17 +443,18 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
                               ? String(suggestedW)
                               : ''
                           }
+                          triggerLabel={weightDisplay}
                           fallbackFocusValue={suggestedW !== undefined ? String(suggestedW) : '20'}
                           modalTitle={`${exercise.name} — სეტი ${idx + 1} (წონა)`}
-                          title="წონის არჩევა მიკრომეტრით ან ხელით"
+                          title="წონის არჩევა"
                           unit="კგ"
                           allowDecimal={false}
                           onChange={(val) => handleWeightChange(idx, val)}
-                          triggerClassName="bg-transparent text-slate-800 dark:text-slate-200 font-mono font-extrabold text-base sm:text-lg outline-none cursor-pointer hover:text-orange-500"
+                          triggerClassName="flex-1 w-full min-h-[38px] bg-white dark:bg-slate-950/80 text-slate-900 dark:text-white font-mono font-black text-lg sm:text-xl tabular-nums rounded-lg px-2 border border-slate-200 dark:border-slate-700 outline-none cursor-pointer hover:border-orange-500"
                           options={[
                             {
                               value: '',
-                              label: suggestedW !== undefined ? `გეგმა: ${suggestedW}` : 'წონა',
+                              label: suggestedW !== undefined ? `გეგმა: ${suggestedW}` : '—',
                             },
                             ...(
                               (set.weightKg ?? suggestedW) !== undefined &&
@@ -447,21 +469,22 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
                         />
                       </div>
 
-                      <div className="flex items-center gap-2 bg-slate-100 dark:bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700">
+                      <div className="flex items-center gap-1.5 sm:gap-2 bg-slate-100 dark:bg-slate-900/90 px-2 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700/90 min-w-0">
                         <Repeat className="w-4 h-4 text-orange-500 shrink-0" />
                         <WheelSelect
                           value={set.reps !== undefined ? String(set.reps) : ''}
+                          triggerLabel={repsDisplay}
                           fallbackFocusValue={String(parseRepsNumber(exercise.defaultReps) || 12)}
                           modalTitle={`${exercise.name} — სეტი ${idx + 1} (გამეორება)`}
-                          title="გამეორებების არჩევა მიკრომეტრით ან ხელით"
+                          title="გამეორებების არჩევა"
                           unit="გამ."
                           allowDecimal={false}
                           onChange={(val) => handleRepsChange(idx, val)}
-                          triggerClassName="bg-transparent text-slate-800 dark:text-slate-200 font-mono font-extrabold text-base sm:text-lg outline-none cursor-pointer hover:text-orange-500"
+                          triggerClassName="flex-1 w-full min-h-[38px] bg-white dark:bg-slate-950/80 text-slate-900 dark:text-white font-mono font-black text-lg sm:text-xl tabular-nums rounded-lg px-2 border border-slate-200 dark:border-slate-700 outline-none cursor-pointer hover:border-orange-500"
                           options={[
                             {
                               value: '',
-                              label: exercise.defaultReps ? `გეგმა: ${exercise.defaultReps}` : 'გამეორება',
+                              label: exercise.defaultReps ? `გეგმა: ${exercise.defaultReps}` : '—',
                             },
                             ...(set.reps !== undefined && !COMMON_REPS_OPTIONS.includes(set.reps)
                               ? [...COMMON_REPS_OPTIONS, set.reps].sort((a, b) => a - b)

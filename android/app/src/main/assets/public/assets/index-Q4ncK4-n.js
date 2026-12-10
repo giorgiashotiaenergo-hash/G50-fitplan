@@ -19155,8 +19155,14 @@ var WheelSelect = ({ value, options, onChange, title, modalTitle = "აირჩ
 			children: displayLabel
 		})
 	}), isOpen && typeof document !== "undefined" && (0, import_react_dom.createPortal)(/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		"data-wheel-modal": "true",
+		"data-no-swipe": "true",
 		onClick: handleBackdropClick,
 		onKeyDown: handleModalKeyDown,
+		onTouchStart: (e) => e.stopPropagation(),
+		onTouchMove: (e) => e.stopPropagation(),
+		onTouchEnd: (e) => e.stopPropagation(),
+		onTouchCancel: (e) => e.stopPropagation(),
 		tabIndex: -1,
 		className: "fixed inset-0 z-[85] flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-xs animate-in fade-in duration-150",
 		children: isNumericMode ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -21054,53 +21060,61 @@ var ExerciseCard = ({ exercise, dayId, progress, onToggleExercise, onUpdateSet, 
 							children: Array.from({ length: exercise.defaultSets }).map((_, idx) => {
 								const set = sets[idx] || { completed: false };
 								const suggestedW = getSuggestedWeightForSet(exercise.suggestedWeights, idx);
+								const numericDefaultReps = (exercise.defaultReps || "").replace(/[^\d\-–.,]/g, "").trim() || String(parseRepsNumber(exercise.defaultReps) || "—");
+								const weightDisplay = set.weightKg !== void 0 ? String(set.weightKg) : suggestedW !== void 0 ? String(suggestedW) : "—";
+								const repsDisplay = set.reps !== void 0 ? String(set.reps) : numericDefaultReps;
 								return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: `flex items-center justify-between gap-3 p-2 rounded-lg border text-xs sm:text-sm ${set.completed ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/50" : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700"}`,
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "flex items-center gap-2",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-											onClick: () => handleSetToggle(idx, set.completed),
-											className: `w-6 h-6 rounded border flex items-center justify-center transition-colors ${set.completed ? "bg-emerald-500 border-emerald-500 text-white" : "border-slate-300 dark:border-slate-600 bg-transparent"}`,
-											children: set.completed && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-3.5 h-3.5 stroke-[3]" })
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-											className: "font-semibold text-slate-700 dark:text-slate-300",
-											children: ["სეტი ", idx + 1]
-										})]
+									onClick: () => handleSetToggle(idx, set.completed),
+									className: `w-full p-2 sm:p-2.5 rounded-xl border flex items-center gap-2 sm:gap-2.5 cursor-pointer transition-colors ${set.completed ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-700/70" : "bg-white dark:bg-slate-800/90 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600"}`,
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										onClick: (e) => {
+											e.stopPropagation();
+											handleSetToggle(idx, set.completed);
+										},
+										className: `w-10 h-11 rounded-xl border-2 flex items-center justify-center shrink-0 font-mono font-black text-base tabular-nums transition-colors ${set.completed ? "bg-emerald-500 border-emerald-500 text-white shadow-xs" : "border-slate-300 dark:border-slate-600 bg-slate-100/70 dark:bg-slate-900/70 text-slate-600 dark:text-slate-300 hover:border-orange-500"}`,
+										title: `სეტი ${idx + 1} შესრულების მონიშვნა`,
+										"aria-label": `სეტი ${idx + 1}`,
+										children: set.completed ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-5 h-5 stroke-[3]" }) : idx + 1
 									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "flex items-center gap-3 sm:gap-3.5 flex-wrap justify-end",
+										"data-no-swipe": "true",
+										onClick: (e) => e.stopPropagation(),
+										className: "flex-1 grid grid-cols-2 gap-2 min-w-0",
 										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-											className: "flex items-center gap-2 bg-slate-100 dark:bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700",
+											className: "flex items-center gap-1.5 sm:gap-2 bg-slate-100 dark:bg-slate-900/90 px-2 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700/90 min-w-0",
 											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Dumbbell, { className: "w-4 h-4 text-orange-500 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(WheelSelect, {
 												value: set.weightKg !== void 0 ? String(set.weightKg) : suggestedW !== void 0 ? String(suggestedW) : "",
+												triggerLabel: weightDisplay,
 												fallbackFocusValue: suggestedW !== void 0 ? String(suggestedW) : "20",
 												modalTitle: `${exercise.name} — სეტი ${idx + 1} (წონა)`,
-												title: "წონის არჩევა მიკრომეტრით ან ხელით",
+												title: "წონის არჩევა",
 												unit: "კგ",
 												allowDecimal: false,
 												onChange: (val) => handleWeightChange(idx, val),
-												triggerClassName: "bg-transparent text-slate-800 dark:text-slate-200 font-mono font-extrabold text-base sm:text-lg outline-none cursor-pointer hover:text-orange-500",
+												triggerClassName: "flex-1 w-full min-h-[38px] bg-white dark:bg-slate-950/80 text-slate-900 dark:text-white font-mono font-black text-lg sm:text-xl tabular-nums rounded-lg px-2 border border-slate-200 dark:border-slate-700 outline-none cursor-pointer hover:border-orange-500",
 												options: [{
 													value: "",
-													label: suggestedW !== void 0 ? `გეგმა: ${suggestedW}` : "წონა"
+													label: suggestedW !== void 0 ? `გეგმა: ${suggestedW}` : "—"
 												}, ...((set.weightKg ?? suggestedW) !== void 0 && !COMMON_WEIGHT_OPTIONS.includes(set.weightKg ?? suggestedW) ? [...COMMON_WEIGHT_OPTIONS, set.weightKg ?? suggestedW].sort((a, b) => a - b) : COMMON_WEIGHT_OPTIONS).map((w) => ({
 													value: String(w),
 													label: String(w)
 												}))]
 											})]
 										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-											className: "flex items-center gap-2 bg-slate-100 dark:bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700",
+											className: "flex items-center gap-1.5 sm:gap-2 bg-slate-100 dark:bg-slate-900/90 px-2 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700/90 min-w-0",
 											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Repeat, { className: "w-4 h-4 text-orange-500 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(WheelSelect, {
 												value: set.reps !== void 0 ? String(set.reps) : "",
+												triggerLabel: repsDisplay,
 												fallbackFocusValue: String(parseRepsNumber(exercise.defaultReps) || 12),
 												modalTitle: `${exercise.name} — სეტი ${idx + 1} (გამეორება)`,
-												title: "გამეორებების არჩევა მიკრომეტრით ან ხელით",
+												title: "გამეორებების არჩევა",
 												unit: "გამ.",
 												allowDecimal: false,
 												onChange: (val) => handleRepsChange(idx, val),
-												triggerClassName: "bg-transparent text-slate-800 dark:text-slate-200 font-mono font-extrabold text-base sm:text-lg outline-none cursor-pointer hover:text-orange-500",
+												triggerClassName: "flex-1 w-full min-h-[38px] bg-white dark:bg-slate-950/80 text-slate-900 dark:text-white font-mono font-black text-lg sm:text-xl tabular-nums rounded-lg px-2 border border-slate-200 dark:border-slate-700 outline-none cursor-pointer hover:border-orange-500",
 												options: [{
 													value: "",
-													label: exercise.defaultReps ? `გეგმა: ${exercise.defaultReps}` : "გამეორება"
+													label: exercise.defaultReps ? `გეგმა: ${exercise.defaultReps}` : "—"
 												}, ...(set.reps !== void 0 && !COMMON_REPS_OPTIONS.includes(set.reps) ? [...COMMON_REPS_OPTIONS, set.reps].sort((a, b) => a - b) : COMMON_REPS_OPTIONS).map((r) => ({
 													value: String(r),
 													label: String(r)
@@ -22508,7 +22522,7 @@ var ActiveWorkoutModal = ({ day, progress, isOpen, onClose, onMinimize, onUpdate
 	const handleTouchStartSwipe = (e) => {
 		if (isFinishedCelebration || isTechniqueOpen || e.touches.length !== 1) return;
 		const targetEl = e.target;
-		const isInteractive = Boolean(targetEl?.closest("input, textarea, select, video, iframe, [data-no-swipe=\"true\"]"));
+		const isInteractive = Boolean(targetEl?.closest("input, textarea, select, video, iframe, [data-no-swipe=\"true\"], [data-wheel-modal=\"true\"]"));
 		touchSwipeRef.current = {
 			x: e.touches[0].clientX,
 			y: e.touches[0].clientY,
@@ -22849,67 +22863,61 @@ var ActiveWorkoutModal = ({ day, progress, isOpen, onClose, onMinimize, onUpdate
 									children: Array.from({ length: currentExercise.defaultSets }).map((_, idx) => {
 										const set = sets[idx] || { completed: false };
 										const suggestedW = getSuggestedWeightForSet(currentExercise.suggestedWeights, idx);
+										const numericDefaultReps = (currentExercise.defaultReps || "").replace(/[^\d\-–.,]/g, "").trim() || String(parseRepsNumber(currentExercise.defaultReps) || "—");
+										const weightDisplay = set.weightKg !== void 0 ? String(set.weightKg) : suggestedW !== void 0 ? String(suggestedW) : "—";
+										const repsDisplay = set.reps !== void 0 ? String(set.reps) : numericDefaultReps;
 										return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 											onClick: () => handleSetDone(idx),
-											className: `min-h-[62px] w-full p-3 sm:p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 text-left transition-all cursor-pointer ${set.completed ? "bg-emerald-950/60 border-emerald-500 text-emerald-200 shadow-sm shadow-emerald-950/30" : "bg-slate-900 border-slate-800 text-white hover:border-slate-700"}`,
-											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-												className: "flex items-center gap-3",
-												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-													type: "button",
-													onClick: (e) => {
-														e.stopPropagation();
-														handleSetDone(idx);
-													},
-													className: `w-8 h-8 rounded-xl border-2 flex items-center justify-center shrink-0 transition-colors ${set.completed ? "bg-emerald-500 border-emerald-500 text-white shadow-sm" : "border-slate-600 bg-transparent hover:border-orange-500"}`,
-													title: `სეტი ${idx + 1} შესრულების მონიშვნა`,
-													children: set.completed && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-4 h-4 stroke-[3]" })
-												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-													className: "font-extrabold text-sm sm:text-base block leading-tight",
-													children: ["სეტი ", idx + 1]
-												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-													className: "text-xs sm:text-sm text-slate-200 font-mono font-extrabold tabular-nums",
-													children: [
-														set.reps !== void 0 ? `${set.reps}x გამეორება` : `${currentExercise.defaultReps} გამეორება`,
-														" ",
-														suggestedW !== void 0 ? `· გეგმა: ${suggestedW} კგ` : ""
-													]
-												})] })]
+											className: `w-full p-2.5 sm:p-3 rounded-2xl border flex items-center gap-2.5 sm:gap-3 text-left transition-all cursor-pointer ${set.completed ? "bg-emerald-950/60 border-emerald-500 text-emerald-200 shadow-sm shadow-emerald-950/30" : "bg-slate-900 border-slate-800 text-white hover:border-slate-700"}`,
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+												type: "button",
+												onClick: (e) => {
+													e.stopPropagation();
+													handleSetDone(idx);
+												},
+												className: `w-10 h-12 rounded-xl border-2 flex items-center justify-center shrink-0 font-mono font-black text-base tabular-nums transition-colors ${set.completed ? "bg-emerald-500 border-emerald-500 text-white shadow-sm" : "border-slate-600 bg-slate-950/70 text-slate-300 hover:border-orange-500"}`,
+												title: `სეტი ${idx + 1} შესრულების მონიშვნა`,
+												"aria-label": `სეტი ${idx + 1}`,
+												children: set.completed ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-5 h-5 stroke-[3]" }) : idx + 1
 											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												"data-no-swipe": "true",
 												onClick: (e) => e.stopPropagation(),
-												className: "flex items-center gap-3 sm:gap-3.5 flex-wrap shrink-0",
+												className: "flex-1 grid grid-cols-2 gap-2.5 min-w-0",
 												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-													className: "flex items-center gap-2 bg-slate-950/80 px-3 py-1.5 rounded-xl border border-slate-800/80",
-													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Dumbbell, { className: "w-4 h-4 text-orange-500 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(WheelSelect, {
+													className: "flex items-center gap-2 bg-slate-950/90 px-2.5 py-1.5 rounded-xl border border-slate-800/90 min-w-0",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Dumbbell, { className: "w-4 h-4 sm:w-5 sm:h-5 text-orange-500 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(WheelSelect, {
 														value: set.weightKg !== void 0 ? String(set.weightKg) : suggestedW !== void 0 ? String(suggestedW) : "",
+														triggerLabel: weightDisplay,
 														fallbackFocusValue: suggestedW !== void 0 ? String(suggestedW) : "20",
 														modalTitle: `${currentExercise.name} — სეტი ${idx + 1} (წონა)`,
-														title: "წონის არჩევა მიკრომეტრით ან ხელით",
+														title: "წონის არჩევა",
 														unit: "კგ",
 														allowDecimal: false,
 														onChange: (val) => handleWeightChange(idx, val),
-														triggerClassName: "bg-slate-900 text-white font-mono font-extrabold text-base sm:text-lg rounded-lg py-1 px-3 border border-slate-700 outline-none hover:border-orange-500 cursor-pointer",
+														triggerClassName: "flex-1 w-full min-h-[42px] bg-slate-900 text-white font-mono font-black text-xl sm:text-2xl tabular-nums rounded-xl px-2 border border-slate-700/90 outline-none hover:border-orange-500 cursor-pointer",
 														options: [{
 															value: "",
-															label: suggestedW !== void 0 ? `გეგმა: ${suggestedW}` : "წონა"
+															label: suggestedW !== void 0 ? `გეგმა: ${suggestedW}` : "—"
 														}, ...((set.weightKg ?? suggestedW) !== void 0 && !COMMON_WEIGHT_OPTIONS.includes(set.weightKg ?? suggestedW) ? [...COMMON_WEIGHT_OPTIONS, set.weightKg ?? suggestedW].sort((a, b) => a - b) : COMMON_WEIGHT_OPTIONS).map((w) => ({
 															value: String(w),
 															label: String(w)
 														}))]
 													})]
 												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-													className: "flex items-center gap-2 bg-slate-950/80 px-3 py-1.5 rounded-xl border border-slate-800/80",
-													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Repeat, { className: "w-4 h-4 text-orange-500 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(WheelSelect, {
+													className: "flex items-center gap-2 bg-slate-950/90 px-2.5 py-1.5 rounded-xl border border-slate-800/90 min-w-0",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Repeat, { className: "w-4 h-4 sm:w-5 sm:h-5 text-orange-500 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(WheelSelect, {
 														value: set.reps !== void 0 ? String(set.reps) : "",
+														triggerLabel: repsDisplay,
 														fallbackFocusValue: String(parseRepsNumber(currentExercise.defaultReps) || 12),
 														modalTitle: `${currentExercise.name} — სეტი ${idx + 1} (გამეორება)`,
-														title: "გამეორებების არჩევა მიკრომეტრით ან ხელით",
+														title: "გამეორებების არჩევა",
 														unit: "გამ.",
 														allowDecimal: false,
 														onChange: (val) => handleRepsChange(idx, val),
-														triggerClassName: "bg-slate-900 text-white font-mono font-extrabold text-base sm:text-lg rounded-lg py-1 px-3 border border-slate-700 outline-none hover:border-orange-500 cursor-pointer",
+														triggerClassName: "flex-1 w-full min-h-[42px] bg-slate-900 text-white font-mono font-black text-xl sm:text-2xl tabular-nums rounded-xl px-2 border border-slate-700/90 outline-none hover:border-orange-500 cursor-pointer",
 														options: [{
 															value: "",
-															label: currentExercise.defaultReps ? `გეგმა: ${currentExercise.defaultReps}` : "გამეორება"
+															label: currentExercise.defaultReps ? `გეგმა: ${currentExercise.defaultReps}` : "—"
 														}, ...(set.reps !== void 0 && !COMMON_REPS_OPTIONS.includes(set.reps) ? [...COMMON_REPS_OPTIONS, set.reps].sort((a, b) => a - b) : COMMON_REPS_OPTIONS).map((r) => ({
 															value: String(r),
 															label: String(r)
@@ -23415,9 +23423,9 @@ function decodeProgramPayload(encoded) {
 		return null;
 	}
 }
-var APP_VERSION = `v${"1.7.8".replace(/^v/i, "")}`;
-var APP_BUILD_ID = "mxfz1n1g";
-var APP_BUILD_TIME = "2026-12-09T10:14:42.916Z";
+var APP_VERSION = `v${"1.8.0".replace(/^v/i, "")}`;
+var APP_BUILD_ID = "mxh5djex";
+var APP_BUILD_TIME = "2026-12-10T05:59:41.960Z";
 var AUTO_RELOAD_GUARD_KEY = "g50_auto_reloaded_build_v1";
 function formatBuildDateTime(iso) {
 	if (!iso) return "—";
@@ -23468,7 +23476,7 @@ async function checkServerVersion() {
 	const normalizedServerVersion = `v${server.version}`;
 	return {
 		ok: true,
-		hasNewer: normalizedServerVersion !== APP_VERSION || server.buildId !== "mxfz1n1g",
+		hasNewer: normalizedServerVersion !== APP_VERSION || server.buildId !== "mxh5djex",
 		currentVersion: APP_VERSION,
 		currentBuildId: APP_BUILD_ID,
 		currentBuiltAt: APP_BUILD_TIME,
@@ -86906,12 +86914,12 @@ var SettingsPage = ({ initialTab = "zhora", onBackToWorkout, state, days, select
 													children: APP_VERSION
 												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 													className: "font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400",
-													children: ["Build #", "mxfz1n1g"]
+													children: ["Build #", "mxh5djex"]
 												})]
 											}),
 											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 												className: "text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums",
-												children: ["აწყობის დრო: ", formatBuildDateTime("2026-12-09T10:14:42.916Z")]
+												children: ["აწყობის დრო: ", formatBuildDateTime("2026-12-10T05:59:41.960Z")]
 											})
 										]
 									}), isNativeAndroid ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
