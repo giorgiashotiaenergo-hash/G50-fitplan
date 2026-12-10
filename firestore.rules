@@ -330,5 +330,354 @@ service cloud.firestore {
         && isValidId(splitId)
         && existing().ownerUid == request.auth.uid;
     }
+
+    function isValidProfileBiometrics(bio) {
+      return bio is map
+        && bio.keys().hasAll([
+          'name',
+          'age',
+          'gender',
+          'weightKg',
+          'heightCm',
+          'targetWeightKg',
+          'experienceLevel',
+          'primaryGoal',
+          'weeklyTrainingDays',
+          'activityLevel',
+          'injuriesOrLimitations',
+          'preferredTrainingTime',
+          'dietaryPreference',
+          'notes'
+        ])
+        && bio.keys().hasOnly([
+          'name',
+          'age',
+          'gender',
+          'weightKg',
+          'heightCm',
+          'targetWeightKg',
+          'experienceLevel',
+          'primaryGoal',
+          'weeklyTrainingDays',
+          'activityLevel',
+          'injuriesOrLimitations',
+          'preferredTrainingTime',
+          'dietaryPreference',
+          'notes'
+        ])
+        && bio.name is string
+        && bio.name.size() <= 120
+        && bio.age is int
+        && bio.age >= 0
+        && bio.age <= 120
+        && bio.gender is string
+        && bio.gender.size() <= 20
+        && bio.weightKg is number
+        && bio.weightKg >= 0
+        && bio.weightKg <= 400
+        && bio.heightCm is number
+        && bio.heightCm >= 0
+        && bio.heightCm <= 260
+        && bio.targetWeightKg is number
+        && bio.targetWeightKg >= 0
+        && bio.targetWeightKg <= 400
+        && bio.experienceLevel is string
+        && bio.experienceLevel.size() <= 40
+        && bio.primaryGoal is string
+        && bio.primaryGoal.size() <= 40
+        && bio.weeklyTrainingDays is int
+        && bio.weeklyTrainingDays >= 0
+        && bio.weeklyTrainingDays <= 14
+        && bio.activityLevel is string
+        && bio.activityLevel.size() <= 40
+        && bio.injuriesOrLimitations is string
+        && bio.injuriesOrLimitations.size() <= 400
+        && bio.preferredTrainingTime is string
+        && bio.preferredTrainingTime.size() <= 40
+        && bio.dietaryPreference is string
+        && bio.dietaryPreference.size() <= 200
+        && bio.notes is string
+        && bio.notes.size() <= 500;
+    }
+
+    function isValidProfileSettings(st) {
+      return st is map
+        && st.keys().hasAll([
+          'theme',
+          'menuStyle',
+          'fontFamily',
+          'darkMode',
+          'soundEnabled',
+          'restTimerSeconds',
+          'slogansEnabled',
+          'customSlogansText',
+          'sloganTextSize',
+          'coachEnabled',
+          'coachAssistantId',
+          'coachNameZhora',
+          'coachNameLuka',
+          'coachNameNatia',
+          'coachCustomName',
+          'coachScale',
+          'coachFrameShape',
+          'coachRingStyle',
+          'coachRingColor',
+          'coachBgStyle',
+          'coachBgColor',
+          'appBgDim',
+          'coachEasyMove',
+          'coachMediumMove',
+          'coachHardMove',
+          'coachIdleWorkoutEnabled',
+          'showActiveProgramBar',
+          'showDailyHabitsBar',
+          'showDaySelectorBar',
+          'reminderEnabled',
+          'reminderTime',
+          'reminderDays',
+          'reminderIncludeRestDays',
+          'reminderShowOnScreenBanner',
+          'reminderLiveWorkoutNotification',
+          'waterGoalMl',
+          'stepsGoal'
+        ])
+        && st.keys().hasOnly([
+          'theme',
+          'menuStyle',
+          'fontFamily',
+          'darkMode',
+          'soundEnabled',
+          'restTimerSeconds',
+          'slogansEnabled',
+          'customSlogansText',
+          'sloganTextSize',
+          'coachEnabled',
+          'coachAssistantId',
+          'coachNameZhora',
+          'coachNameLuka',
+          'coachNameNatia',
+          'coachCustomName',
+          'coachScale',
+          'coachFrameShape',
+          'coachRingStyle',
+          'coachRingColor',
+          'coachBgStyle',
+          'coachBgColor',
+          'appBgDim',
+          'coachEasyMove',
+          'coachMediumMove',
+          'coachHardMove',
+          'coachIdleWorkoutEnabled',
+          'showActiveProgramBar',
+          'showDailyHabitsBar',
+          'showDaySelectorBar',
+          'reminderEnabled',
+          'reminderTime',
+          'reminderDays',
+          'reminderIncludeRestDays',
+          'reminderShowOnScreenBanner',
+          'reminderLiveWorkoutNotification',
+          'waterGoalMl',
+          'stepsGoal'
+        ])
+        && st.theme is string && st.theme.size() <= 40
+        && st.menuStyle is string && st.menuStyle.size() <= 40
+        && st.fontFamily is string && st.fontFamily.size() <= 40
+        && st.darkMode is bool
+        && st.soundEnabled is bool
+        && st.restTimerSeconds is int && st.restTimerSeconds >= 5 && st.restTimerSeconds <= 600
+        && st.slogansEnabled is bool
+        && st.customSlogansText is string && st.customSlogansText.size() <= 8000
+        && st.sloganTextSize is string && st.sloganTextSize.size() <= 20
+        && st.coachEnabled is bool
+        && st.coachAssistantId is string && st.coachAssistantId.size() <= 40
+        && st.coachNameZhora is string && st.coachNameZhora.size() <= 80
+        && st.coachNameLuka is string && st.coachNameLuka.size() <= 80
+        && st.coachNameNatia is string && st.coachNameNatia.size() <= 80
+        && st.coachCustomName is string && st.coachCustomName.size() <= 80
+        && st.coachScale is number && st.coachScale >= 0.4 && st.coachScale <= 3.0
+        && st.coachFrameShape is string && st.coachFrameShape.size() <= 40
+        && st.coachRingStyle is string && st.coachRingStyle.size() <= 40
+        && st.coachRingColor is string && st.coachRingColor.size() <= 32
+        && st.coachBgStyle is string && st.coachBgStyle.size() <= 40
+        && st.coachBgColor is string && st.coachBgColor.size() <= 32
+        && st.appBgDim is number && st.appBgDim >= 0.0 && st.appBgDim <= 1.0
+        && st.coachEasyMove is string && st.coachEasyMove.size() <= 40
+        && st.coachMediumMove is string && st.coachMediumMove.size() <= 40
+        && st.coachHardMove is string && st.coachHardMove.size() <= 40
+        && st.coachIdleWorkoutEnabled is bool
+        && st.showActiveProgramBar is bool
+        && st.showDailyHabitsBar is bool
+        && st.showDaySelectorBar is bool
+        && st.reminderEnabled is bool
+        && st.reminderTime is string && st.reminderTime.size() <= 16
+        && st.reminderDays is list && st.reminderDays.size() <= 14
+        && (st.reminderDays.size() == 0 || (st.reminderDays[0] is string && st.reminderDays[0].size() <= 32))
+        && st.reminderIncludeRestDays is bool
+        && st.reminderShowOnScreenBanner is bool
+        && st.reminderLiveWorkoutNotification is bool
+        && st.waterGoalMl is int && st.waterGoalMl >= 250 && st.waterGoalMl <= 10000
+        && st.stepsGoal is int && st.stepsGoal >= 500 && st.stepsGoal <= 100000;
+    }
+
+    function isValidSharedAppProfile(data, profileId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerUid',
+          'ownerEmail',
+          'profileName',
+          'allowedEmails',
+          'biometrics',
+          'settings',
+          'activeProgramId',
+          'activeProgramTitle',
+          'activeDays',
+          'customPrograms',
+          'deletedProgramIds',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerUid',
+          'ownerEmail',
+          'profileName',
+          'allowedEmails',
+          'biometrics',
+          'settings',
+          'activeProgramId',
+          'activeProgramTitle',
+          'activeDays',
+          'customPrograms',
+          'deletedProgramIds',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id is string
+        && data.id == profileId
+        && isValidId(data.id)
+        && data.ownerUid is string
+        && data.ownerUid == request.auth.uid
+        && data.ownerUid.size() <= 128
+        && data.ownerEmail is string
+        && data.ownerEmail.lower() == request.auth.token.email.lower()
+        && data.ownerEmail.size() >= 3
+        && data.ownerEmail.size() <= 200
+        && data.profileName is string
+        && data.profileName.size() >= 1
+        && data.profileName.size() <= 120
+        && data.allowedEmails is list
+        && data.allowedEmails.size() <= 50
+        && (data.allowedEmails.size() == 0 || (
+          data.allowedEmails[0] is string
+          && data.allowedEmails[0].size() >= 3
+          && data.allowedEmails[0].size() <= 200
+        ))
+        && isValidProfileBiometrics(data.biometrics)
+        && isValidProfileSettings(data.settings)
+        && data.activeProgramId is string
+        && data.activeProgramId.size() >= 1
+        && data.activeProgramId.size() <= 128
+        && data.activeProgramTitle is string
+        && data.activeProgramTitle.size() >= 1
+        && data.activeProgramTitle.size() <= 120
+        && data.activeDays is list
+        && data.activeDays.size() >= 1
+        && data.activeDays.size() <= 14
+        && data.activeDays[0] is map
+        && data.activeDays[0].keys().hasAll(['id', 'dayIndex', 'name', 'shortName', 'title', 'isRestDay', 'exercises'])
+        && data.activeDays[0].keys().hasOnly(['id', 'dayIndex', 'name', 'shortName', 'title', 'isRestDay', 'exercises'])
+        && data.activeDays[0].id is string
+        && data.activeDays[0].id.size() <= 64
+        && data.activeDays[0].dayIndex is int
+        && data.activeDays[0].name is string
+        && data.activeDays[0].name.size() <= 60
+        && data.activeDays[0].shortName is string
+        && data.activeDays[0].shortName.size() <= 20
+        && data.activeDays[0].title is string
+        && data.activeDays[0].title.size() <= 120
+        && data.activeDays[0].isRestDay is bool
+        && data.activeDays[0].exercises is list
+        && data.activeDays[0].exercises.size() <= 30
+        && (data.activeDays[0].exercises.size() == 0 || (
+          data.activeDays[0].exercises[0] is map
+          && data.activeDays[0].exercises[0].id is string
+          && data.activeDays[0].exercises[0].id.size() <= 128
+          && data.activeDays[0].exercises[0].name is string
+          && data.activeDays[0].exercises[0].name.size() <= 160
+        ))
+        && data.customPrograms is list
+        && data.customPrograms.size() <= 10
+        && (data.customPrograms.size() == 0 || (
+          data.customPrograms[0] is map
+          && data.customPrograms[0].id is string
+          && data.customPrograms[0].id.size() <= 128
+          && data.customPrograms[0].title is string
+          && data.customPrograms[0].title.size() <= 120
+          && data.customPrograms[0].days is list
+          && data.customPrograms[0].days.size() <= 14
+        ))
+        && data.deletedProgramIds is list
+        && data.deletedProgramIds.size() <= 20
+        && (data.deletedProgramIds.size() == 0 || (
+          data.deletedProgramIds[0] is string
+          && data.deletedProgramIds[0].size() <= 128
+        ))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Complete user profiles (all settings + workouts) shared with specific friends via Gmail addresses
+    match /shared_profiles/{profileId} {
+      allow get: if isValidId(profileId)
+        && isSignedIn()
+        && request.auth.token.email_verified == true
+        && (
+          existing().ownerUid == request.auth.uid
+          || request.auth.token.email.lower() in existing().allowedEmails
+        );
+      allow list: if isSignedIn()
+        && request.auth.token.email_verified == true
+        && (
+          existing().ownerUid == request.auth.uid
+          || request.auth.token.email.lower() in existing().allowedEmails
+        );
+      allow create: if isSignedIn()
+        && request.auth.token.email_verified == true
+        && isValidId(profileId)
+        && isValidSharedAppProfile(incoming(), profileId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && request.auth.token.email_verified == true
+        && isValidId(profileId)
+        && isValidSharedAppProfile(incoming(), profileId)
+        && existing().ownerUid == request.auth.uid
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().ownerEmail == existing().ownerEmail
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['allowedEmails', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'profileName',
+            'allowedEmails',
+            'biometrics',
+            'settings',
+            'activeProgramId',
+            'activeProgramTitle',
+            'activeDays',
+            'customPrograms',
+            'deletedProgramIds',
+            'updatedAt'
+          ])
+        );
+      allow delete: if isSignedIn()
+        && request.auth.token.email_verified == true
+        && isValidId(profileId)
+        && existing().ownerUid == request.auth.uid;
+    }
   }
 }
+

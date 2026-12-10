@@ -15232,6 +15232,7 @@ function getTodayDayId() {
 	}[(/* @__PURE__ */ new Date()).getDay()] || "monday";
 }
 var CUSTOM_PROGRAMS_KEY = "fitplan_custom_programs_v1";
+var SAVED_PROFILES_KEY = "fitplan_saved_profiles_v1";
 var CLEAN_FRONT_MIGRATION_KEY = "fitplan_clean_front_v1";
 var RESTORE_159_MIGRATION_KEY = "fitplan_restore_159_v1";
 var DEFAULT_OFF_COACH_SLOGANS_KEY = "fitplan_default_off_coach_slogans_v1";
@@ -15244,6 +15245,8 @@ function loadAppState() {
 		weeklyArchives: [],
 		dailyHabits: {},
 		profile: DEFAULT_USER_PROFILE,
+		savedProfiles: [],
+		activeSavedProfileId: void 0,
 		customPrograms: [],
 		deletedProgramIds: [],
 		restTimerSeconds: 60,
@@ -15273,6 +15276,14 @@ function loadAppState() {
 				if (Array.isArray(backupList)) customPrograms = backupList;
 			} catch {}
 		}
+		let savedProfiles = parsed.savedProfiles;
+		if (savedProfiles === void 0 || savedProfiles === null) {
+			const profilesBackupRaw = localStorage.getItem(SAVED_PROFILES_KEY);
+			if (profilesBackupRaw) try {
+				const backupList = JSON.parse(profilesBackupRaw);
+				if (Array.isArray(backupList)) savedProfiles = backupList;
+			} catch {}
+		}
 		const merged = {
 			...defaultState,
 			...parsed,
@@ -15281,6 +15292,8 @@ function loadAppState() {
 				...DEFAULT_USER_PROFILE,
 				...parsed.profile
 			} : DEFAULT_USER_PROFILE,
+			savedProfiles: Array.isArray(savedProfiles) ? savedProfiles : [],
+			activeSavedProfileId: typeof parsed.activeSavedProfileId === "string" ? parsed.activeSavedProfileId : void 0,
 			customPrograms: customPrograms || [],
 			deletedProgramIds: parsed.deletedProgramIds || [],
 			slogansEnabled: parsed.slogansEnabled === true,
@@ -15332,6 +15345,7 @@ function saveAppState(state) {
 	try {
 		localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 		localStorage.setItem(CUSTOM_PROGRAMS_KEY, JSON.stringify(state.customPrograms || []));
+		localStorage.setItem(SAVED_PROFILES_KEY, JSON.stringify(state.savedProfiles || []));
 	} catch (e) {
 		console.error("Error saving state to localStorage:", e);
 	}
@@ -17018,6 +17032,30 @@ var FileArchive = createLucideIcon("file-archive", [
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var FileJson = createLucideIcon("file-json", [
+	["path", {
+		d: "M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z",
+		key: "1rqfz7"
+	}],
+	["path", {
+		d: "M14 2v4a2 2 0 0 0 2 2h4",
+		key: "tnqrlb"
+	}],
+	["path", {
+		d: "M10 12a1 1 0 0 0-1 1v1a1 1 0 0 1-1 1 1 1 0 0 1 1 1v1a1 1 0 0 0 1 1",
+		key: "1oajmo"
+	}],
+	["path", {
+		d: "M14 18a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1 1 1 0 0 1-1-1v-1a1 1 0 0 0-1-1",
+		key: "mpwhp6"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var FilePlay = createLucideIcon("file-play", [
 	["path", {
 		d: "M14 2v4a2 2 0 0 0 2 2h4",
@@ -17114,6 +17152,26 @@ var Flame = createLucideIcon("flame", [["path", {
 	d: "M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4",
 	key: "1slcih"
 }]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var FolderPlus = createLucideIcon("folder-plus", [
+	["path", {
+		d: "M12 10v6",
+		key: "1bos4e"
+	}],
+	["path", {
+		d: "M9 13h6",
+		key: "1uhe8q"
+	}],
+	["path", {
+		d: "M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z",
+		key: "1kt360"
+	}]
+]);
 /**
 * @license lucide-react v0.546.0 - ISC
 *
@@ -18639,7 +18697,7 @@ var require_react_jsx_runtime_production = /* @__PURE__ */ __commonJSMin(((expor
 var import_jsx_runtime = (/* @__PURE__ */ __commonJSMin(((exports, module) => {
 	module.exports = require_react_jsx_runtime_production();
 })))();
-var Header = ({ activePage, onOpenWorkoutPage, onOpenStatisticsPage, onOpenSettingsPage, onOpenPrograms, onOpenShare, onStartActiveWorkout, menuStyle = "classic", canStartWorkout, overallPercent }) => {
+var Header = ({ activePage, onOpenWorkoutPage, onOpenStatisticsPage, onOpenSettingsPage, onOpenPrograms, onOpenProfilesModal, onOpenShare, onStartActiveWorkout, menuStyle = "classic", canStartWorkout, overallPercent }) => {
 	const isVibrant = menuStyle === "vibrant";
 	const isTinted = menuStyle === "tinted";
 	const isDarkMenu = menuStyle === "dark";
@@ -18696,6 +18754,12 @@ var Header = ({ activePage, onOpenWorkoutPage, onOpenStatisticsPage, onOpenSetti
 							className: `h-9 px-2.5 lg:px-3 rounded-lg flex items-center gap-1.5 transition-colors whitespace-nowrap ${navBtnClass(false)}`,
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Layers, { className: "w-4 h-4 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "პროგრამები" })]
 						}),
+						onOpenProfilesModal && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							onClick: onOpenProfilesModal,
+							className: `h-9 px-2.5 lg:px-3 rounded-lg flex items-center gap-1.5 transition-colors whitespace-nowrap ${navBtnClass(false)}`,
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(User$1, { className: "w-4 h-4 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "პროფილები" })]
+						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 							type: "button",
 							onClick: onOpenSettingsPage,
@@ -18716,6 +18780,17 @@ var Header = ({ activePage, onOpenWorkoutPage, onOpenStatisticsPage, onOpenSetti
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChartColumn, { className: "w-4 h-4 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 								className: "hidden sm:inline",
 								children: "სტატისტიკა"
+							})]
+						}),
+						onOpenProfilesModal && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							onClick: onOpenProfilesModal,
+							className: `md:hidden h-9 w-9 sm:w-auto sm:px-2.5 rounded-lg flex items-center justify-center gap-1 text-xs font-bold transition-colors shrink-0 ${navBtnClass(false)}`,
+							"aria-label": "პროფილები",
+							title: "პროფილები",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(User$1, { className: "w-4 h-4 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "hidden sm:inline",
+								children: "პროფილები"
 							})]
 						}),
 						onOpenShare && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
@@ -23423,9 +23498,9 @@ function decodeProgramPayload(encoded) {
 		return null;
 	}
 }
-var APP_VERSION = `v${"1.8.0".replace(/^v/i, "")}`;
-var APP_BUILD_ID = "mxh5djex";
-var APP_BUILD_TIME = "2026-12-10T05:59:41.960Z";
+var APP_VERSION = `v${"1.9.0".replace(/^v/i, "")}`;
+var APP_BUILD_ID = "mxh78313";
+var APP_BUILD_TIME = "2026-12-10T06:51:26.678Z";
 var AUTO_RELOAD_GUARD_KEY = "g50_auto_reloaded_build_v1";
 function formatBuildDateTime(iso) {
 	if (!iso) return "—";
@@ -23476,7 +23551,7 @@ async function checkServerVersion() {
 	const normalizedServerVersion = `v${server.version}`;
 	return {
 		ok: true,
-		hasNewer: normalizedServerVersion !== APP_VERSION || server.buildId !== "mxh5djex",
+		hasNewer: normalizedServerVersion !== APP_VERSION || server.buildId !== "mxh78313",
 		currentVersion: APP_VERSION,
 		currentBuildId: APP_BUILD_ID,
 		currentBuiltAt: APP_BUILD_TIME,
@@ -60942,6 +61017,1432 @@ function convertSharedSplitToProgram(split) {
 		custom: true
 	};
 }
+// src/types/theme.ts
+var FONT_FAMILY_OPTIONS = [
+	{
+		id: "sport_pair",
+		name: "ALK Sanet + Barlow & Roboto",
+		fontFamilyCss: "\"Noto Sans Georgian\", \"Roboto\", sans-serif",
+		headingFontFamilyCss: "\"ALK Sanet\", \"Barlow Condensed\", \"Noto Sans Georgian\", sans-serif",
+		monoFontFamilyCss: "\"Barlow Condensed\", \"Roboto\", \"Noto Sans Georgian\", sans-serif",
+		tagline: "მთავარი სპორტული სტილი: მთავრული სათაურები + მკაფიო ტექსტი"
+	},
+	{
+		id: "firago",
+		name: "FiraGO",
+		fontFamilyCss: "\"FiraGO\", \"Noto Sans Georgian\", sans-serif",
+		headingFontFamilyCss: "\"FiraGO\", \"Noto Sans Georgian\", sans-serif",
+		monoFontFamilyCss: "\"FiraGO\", \"Noto Sans Georgian\", sans-serif",
+		tagline: "ერთიანი ქართული/ინგლისური გეომეტრია + Tabular ციფრები"
+	},
+	{
+		id: "fira",
+		name: "Fira Code",
+		fontFamilyCss: "\"Fira Code\", \"Noto Sans Georgian\", monospace",
+		tagline: "კოდისა და სპორტული მონაცემების ტექნიკური დიზაინი"
+	},
+	{
+		id: "calibri",
+		name: "Calibri",
+		fontFamilyCss: "\"Calibri\", \"Carlito\", \"Noto Sans Georgian\", sans-serif",
+		tagline: "კლასიკური და კომფორტული შრიფტი"
+	}
+];
+var THEME_OPTIONS = [
+	{
+		id: "system",
+		name: "სისტემის ფერი",
+		tagline: "ტელეფონის სისტემური პალიტრა (Material You)",
+		primaryHex: "#2563eb",
+		accentHex: "#3b82f6",
+		badge: "სისტემური"
+	},
+	{
+		id: "orange",
+		name: "ნარინჯისფერი",
+		tagline: "კლასიკური ენერგია და ძალა",
+		primaryHex: "#ea580c",
+		accentHex: "#f97316",
+		badge: "კლასიკური"
+	},
+	{
+		id: "emerald",
+		name: "ზურმუხტისფერი",
+		tagline: "ჯანმრთელობა, ბუნება და სიცოცხლე",
+		primaryHex: "#059669",
+		accentHex: "#10b981",
+		badge: "პოპულარული"
+	},
+	{
+		id: "cyan",
+		name: "ოკეანისფერი",
+		tagline: "სუფთა ცისფერი, ელექტრო ენერგია",
+		primaryHex: "#0891b2",
+		accentHex: "#06b6d4",
+		badge: "თანამედროვე"
+	},
+	{
+		id: "purple",
+		name: "იასამნისფერი",
+		tagline: "სამეფო იასამნისფერი & ნეონი",
+		primaryHex: "#9333ea",
+		accentHex: "#a855f7",
+		badge: "პრემიუმი"
+	},
+	{
+		id: "crimson",
+		name: "ცეცხლოვანი წითელი",
+		tagline: "მაღალი ადრენალინი & ინტენსივობა",
+		primaryHex: "#dc2626",
+		accentHex: "#ef4444",
+		badge: "ინტენსიური"
+	},
+	{
+		id: "amber",
+		name: "ოქროსფერი ქარვა",
+		tagline: "ჩემპიონის ოქრო და მოტივაცია",
+		primaryHex: "#d97706",
+		accentHex: "#f59e0b",
+		badge: "ჩემპიონი"
+	},
+	{
+		id: "rose",
+		name: "ნეონ ვარდისფერი",
+		tagline: "კაშკაშა, ექსპრესიული სტილი",
+		primaryHex: "#e11d48",
+		accentHex: "#f43f5e",
+		badge: "კაშკაშა"
+	},
+	{
+		id: "slate",
+		name: "მინიმალისტური გრაფიტი",
+		tagline: "მკაცრი, დახვეწილი მონოქრომი",
+		primaryHex: "#475569",
+		accentHex: "#64748b",
+		badge: "მინიმალისტური"
+	}
+];
+var MENU_STYLE_OPTIONS = [
+	{
+		id: "classic",
+		name: "კლასიკური",
+		description: "სუფთა მინიმალისტური ფონი ფერადი აქცენტებითა და ლოგოთი"
+	},
+	{
+		id: "tinted",
+		name: "შეფერილი მინა",
+		description: "რბილი, ელეგანტური ფერადი მინის ეფექტი და განათება"
+	},
+	{
+		id: "vibrant",
+		name: "მკვეთრი ფერადი",
+		description: "სრულად ფერადი მენიუს ზოლი თეთრი კონტრასტული ელემენტებით"
+	},
+	{
+		id: "dark",
+		name: "ღამის გრაფიტი",
+		description: "ღრმა მუქი მენიუ ნეონის ფერადი კონტურითა და დეტალებით"
+	}
+];
+var COACH_SIZE_OPTIONS = [
+	{
+		id: "xs",
+		shortLabel: "XS",
+		name: "მინი",
+		scale: .65
+	},
+	{
+		id: "sm",
+		shortLabel: "S",
+		name: "პატარა",
+		scale: .85
+	},
+	{
+		id: "md",
+		shortLabel: "M",
+		name: "საშუალო",
+		scale: 1
+	},
+	{
+		id: "lg",
+		shortLabel: "L",
+		name: "დიდი",
+		scale: 1.35
+	},
+	{
+		id: "xl",
+		shortLabel: "XL",
+		name: "ძალიან დიდი",
+		scale: 1.8
+	},
+	{
+		id: "xxl",
+		shortLabel: "XXL",
+		name: "მაქსიმალური",
+		scale: 2.3
+	}
+];
+function clampCoachScale(scale) {
+	if (typeof scale !== "number" || Number.isNaN(scale)) return 1;
+	return Math.round(Math.max(.55, Math.min(2.5, scale)) * 100) / 100;
+}
+var COACH_FRAME_OPTIONS = [
+	{
+		id: "circle",
+		name: "მრგვალი",
+		outerRadiusCss: "9999px",
+		innerRadiusCss: "9999px",
+		rimYNormalized: 92,
+		fullPathNormalized: "M 0 50 A 50 50 0 1 0 100 50 A 50 50 0 1 0 0 50 Z",
+		popOutBottomPathNormalized: "L 77.1 92 A 50 50 0 0 1 22.9 92 Z"
+	},
+	{
+		id: "squircle",
+		name: "რბილი კვადრატი",
+		outerRadiusCss: "26%",
+		innerRadiusCss: "24%",
+		rimYNormalized: 92,
+		fullPathNormalized: "M 26 0 L 74 0 Q 100 0 100 26 L 100 74 Q 100 100 74 100 L 26 100 Q 0 100 0 74 L 0 26 Q 0 0 26 0 Z",
+		popOutBottomPathNormalized: "L 92 92 Q 86 100 74 100 L 26 100 Q 14 100 8 92 Z"
+	},
+	{
+		id: "square",
+		name: "კვადრატი",
+		outerRadiusCss: "12px",
+		innerRadiusCss: "9px",
+		rimYNormalized: 94,
+		fullPathNormalized: "M 12 0 L 88 0 Q 100 0 100 12 L 100 88 Q 100 100 88 100 L 12 100 Q 0 100 0 88 L 0 12 Q 0 0 12 0 Z",
+		popOutBottomPathNormalized: "L 97 94 Q 94 100 88 100 L 12 100 Q 6 100 3 94 Z"
+	},
+	{
+		id: "octagon",
+		name: "რვაკუთხედი",
+		outerRadiusCss: "0px",
+		innerRadiusCss: "0px",
+		clipPathCss: "polygon(29% 0%, 71% 0%, 100% 29%, 100% 71%, 71% 100%, 29% 100%, 0% 71%, 0% 29%)",
+		rimYNormalized: 90,
+		fullPathNormalized: "M 29 0 L 71 0 L 100 29 L 100 71 L 71 100 L 29 100 L 0 71 L 0 29 Z",
+		popOutBottomPathNormalized: "L 81 90 L 71 100 L 29 100 L 19 90 Z"
+	},
+	{
+		id: "hexagon",
+		name: "ექვსკუთხედი",
+		outerRadiusCss: "0px",
+		innerRadiusCss: "0px",
+		clipPathCss: "polygon(50% 0%, 96% 25%, 96% 75%, 50% 100%, 4% 75%, 4% 25%)",
+		rimYNormalized: 84,
+		fullPathNormalized: "M 50 0 L 96 25 L 96 75 L 50 100 L 4 75 L 4 25 Z",
+		popOutBottomPathNormalized: "L 79 84 L 50 100 L 21 84 Z"
+	},
+	{
+		id: "shield",
+		name: "ფარი",
+		outerRadiusCss: "0px",
+		innerRadiusCss: "0px",
+		clipPathCss: "polygon(50% 0%, 96% 14%, 92% 62%, 50% 100%, 8% 62%, 4% 14%)",
+		rimYNormalized: 82,
+		fullPathNormalized: "M 50 0 L 96 14 L 92 62 L 50 100 L 8 62 L 4 14 Z",
+		popOutBottomPathNormalized: "L 70 82 L 50 100 L 30 82 Z"
+	}
+];
+function getCoachFrameOption(id) {
+	return COACH_FRAME_OPTIONS.find((o) => o.id === id) || COACH_FRAME_OPTIONS[0];
+}
+var COACH_FRAME_COLOR_PALETTE = [
+	{
+		hex: "#f97316",
+		name: "ნარინჯისფერი"
+	},
+	{
+		hex: "#eab308",
+		name: "ოქროსფერი"
+	},
+	{
+		hex: "#ef4444",
+		name: "წითელი"
+	},
+	{
+		hex: "#ec4899",
+		name: "ვარდისფერი"
+	},
+	{
+		hex: "#a855f7",
+		name: "იასამნისფერი"
+	},
+	{
+		hex: "#6366f1",
+		name: "ინდიგო"
+	},
+	{
+		hex: "#3b82f6",
+		name: "ლურჯი"
+	},
+	{
+		hex: "#06b6d4",
+		name: "ცისფერი"
+	},
+	{
+		hex: "#10b981",
+		name: "ზურმუხტი"
+	},
+	{
+		hex: "#84cc16",
+		name: "ლაიმი"
+	},
+	{
+		hex: "#f8fafc",
+		name: "თეთრი"
+	},
+	{
+		hex: "#64748b",
+		name: "ტიტანი"
+	}
+];
+var COACH_BG_COLOR_PALETTE = [
+	{
+		hex: "#0f172a",
+		name: "ღამის ლურჯი"
+	},
+	{
+		hex: "#18181b",
+		name: "გრაფიტი"
+	},
+	{
+		hex: "#1e1b4b",
+		name: "ღრმა ინდიგო"
+	},
+	{
+		hex: "#064e3b",
+		name: "მუქი ზურმუხტი"
+	},
+	{
+		hex: "#7c2d12",
+		name: "ბრინჯაო"
+	},
+	{
+		hex: "#7f1d1d",
+		name: "ბორდო"
+	},
+	{
+		hex: "#581c87",
+		name: "მუქი იასამანი"
+	},
+	{
+		hex: "#0c4a6e",
+		name: "ოკეანე"
+	},
+	{
+		hex: "#ea580c",
+		name: "ცეცხლოვანი"
+	},
+	{
+		hex: "#10b981",
+		name: "ნეონ მწვანე"
+	},
+	{
+		hex: "#e2e8f0",
+		name: "ღია მარგალიტი"
+	},
+	{
+		hex: "#ffffff",
+		name: "სუფთა თეთრი"
+	}
+];
+function normalizeHexColor(hex) {
+	if (!hex || typeof hex !== "string") return null;
+	const trimmed = hex.trim();
+	if (/^#[0-9a-fA-F]{6}$/.test(trimmed)) return trimmed.toLowerCase();
+	return null;
+}
+function hexToRgbTuple(hex) {
+	const clean = hex.replace("#", "");
+	const num = parseInt(clean, 16);
+	return [
+		num >> 16 & 255,
+		num >> 8 & 255,
+		num & 255
+	];
+}
+function mixRgb(rgb, target, amount) {
+	return `rgb(${Math.round(rgb[0] + (target[0] - rgb[0]) * amount)}, ${Math.round(rgb[1] + (target[1] - rgb[1]) * amount)}, ${Math.round(rgb[2] + (target[2] - rgb[2]) * amount)})`;
+}
+var COACH_RING_OPTIONS = [
+	{
+		id: "ember",
+		name: "ცეცხლოვანი ნარინჯი",
+		idleGradient: "conic-gradient(from 0deg, #ea580c, #334155, #fb923c, #1e293b, #ea580c)",
+		speakingGradient: "conic-gradient(from 0deg, #fbbf24, #f97316, #ea580c, #fde68a, #f97316, #fbbf24)",
+		glowHex: "#f97316",
+		previewHex: "#f97316"
+	},
+	{
+		id: "gold",
+		name: "ჩემპიონის ოქრო",
+		idleGradient: "conic-gradient(from 0deg, #d97706, #451a03, #fbbf24, #292524, #d97706)",
+		speakingGradient: "conic-gradient(from 0deg, #fef08a, #fbbf24, #d97706, #fde047, #f59e0b, #fef08a)",
+		glowHex: "#fbbf24",
+		previewHex: "#eab308"
+	},
+	{
+		id: "emerald",
+		name: "ზურმუხტის ენერგია",
+		idleGradient: "conic-gradient(from 0deg, #059669, #1e293b, #34d399, #0f172a, #059669)",
+		speakingGradient: "conic-gradient(from 0deg, #6ee7b7, #10b981, #06b6d4, #a7f3d0, #10b981, #6ee7b7)",
+		glowHex: "#10b981",
+		previewHex: "#10b981"
+	},
+	{
+		id: "cyber",
+		name: "კიბერ ნეონი",
+		idleGradient: "conic-gradient(from 0deg, #06b6d4, #1e1b4b, #818cf8, #0f172a, #06b6d4)",
+		speakingGradient: "conic-gradient(from 0deg, #67e8f9, #06b6d4, #6366f1, #a5f3fc, #38bdf8, #67e8f9)",
+		glowHex: "#06b6d4",
+		previewHex: "#06b6d4"
+	},
+	{
+		id: "crimson",
+		name: "წითელი არენა",
+		idleGradient: "conic-gradient(from 0deg, #dc2626, #27272a, #fb7185, #18181b, #dc2626)",
+		speakingGradient: "conic-gradient(from 0deg, #fda4af, #f43f5e, #dc2626, #fecdd3, #ef4444, #fda4af)",
+		glowHex: "#f43f5e",
+		previewHex: "#ef4444"
+	},
+	{
+		id: "titanium",
+		name: "ტიტანის სტუდია",
+		idleGradient: "conic-gradient(from 0deg, #cbd5e1, #334155, #f8fafc, #1e293b, #cbd5e1)",
+		speakingGradient: "conic-gradient(from 0deg, #ffffff, #cbd5e1, #94a3b8, #f1f5f9, #e2e8f0, #ffffff)",
+		glowHex: "#cbd5e1",
+		previewHex: "#94a3b8"
+	}
+];
+var COACH_BG_OPTIONS = [
+	{
+		id: "studio_dark",
+		name: "სტუდიური ცეცხლი",
+		backdropCss: "radial-gradient(circle at 50% 34%, rgba(249, 115, 22, 0.36) 0%, rgba(30, 41, 59, 0.96) 56%, rgba(2, 6, 23, 1) 100%)",
+		backlightCss: "radial-gradient(circle, rgba(251, 191, 36, 0.42), transparent 70%)",
+		rimBlendRgba: "rgba(2, 6, 23, 0.65)",
+		previewCss: "radial-gradient(circle at 50% 35%, #f97316 0%, #1e293b 65%, #020617 100%)"
+	},
+	{
+		id: "midnight_indigo",
+		name: "ღამის ინდიგო",
+		backdropCss: "radial-gradient(circle at 50% 32%, rgba(99, 102, 241, 0.44) 0%, rgba(30, 27, 75, 0.96) 58%, rgba(3, 7, 18, 1) 100%)",
+		backlightCss: "radial-gradient(circle, rgba(129, 140, 248, 0.45), transparent 70%)",
+		rimBlendRgba: "rgba(3, 7, 18, 0.68)",
+		previewCss: "radial-gradient(circle at 50% 35%, #6366f1 0%, #1e1b4b 65%, #030712 100%)"
+	},
+	{
+		id: "carbon_stealth",
+		name: "კარბონი / გრაფიტი",
+		backdropCss: "radial-gradient(circle at 50% 34%, rgba(148, 163, 184, 0.24) 0%, rgba(30, 41, 59, 0.95) 55%, rgba(9, 9, 11, 1) 100%)",
+		backlightCss: "radial-gradient(circle, rgba(226, 232, 240, 0.3), transparent 70%)",
+		rimBlendRgba: "rgba(9, 9, 11, 0.68)",
+		previewCss: "radial-gradient(circle at 50% 35%, #64748b 0%, #1e293b 65%, #09090b 100%)"
+	},
+	{
+		id: "emerald_aura",
+		name: "მწვანე აურა",
+		backdropCss: "radial-gradient(circle at 50% 34%, rgba(16, 185, 129, 0.36) 0%, rgba(6, 78, 59, 0.92) 55%, rgba(2, 16, 14, 1) 100%)",
+		backlightCss: "radial-gradient(circle, rgba(52, 211, 153, 0.42), transparent 70%)",
+		rimBlendRgba: "rgba(2, 16, 14, 0.68)",
+		previewCss: "radial-gradient(circle at 50% 35%, #10b981 0%, #064e3b 65%, #022c22 100%)"
+	},
+	{
+		id: "sunset_arena",
+		name: "არენის მზის ჩასვლა",
+		backdropCss: "radial-gradient(circle at 50% 34%, rgba(244, 63, 94, 0.4) 0%, rgba(124, 45, 18, 0.92) 56%, rgba(17, 7, 10, 1) 100%)",
+		backlightCss: "radial-gradient(circle, rgba(251, 146, 60, 0.45), transparent 70%)",
+		rimBlendRgba: "rgba(17, 7, 10, 0.68)",
+		previewCss: "radial-gradient(circle at 50% 35%, #f43f5e 0%, #7c2d12 65%, #11070a 100%)"
+	},
+	{
+		id: "light_pearl",
+		name: "ნათელი სტუდია",
+		backdropCss: "radial-gradient(circle at 50% 32%, rgba(255, 255, 255, 1) 0%, rgba(226, 232, 240, 1) 64%, rgba(148, 163, 184, 0.95) 100%)",
+		backlightCss: "radial-gradient(circle, rgba(249, 115, 22, 0.25), transparent 70%)",
+		rimBlendRgba: "rgba(100, 116, 139, 0.35)",
+		previewCss: "radial-gradient(circle at 50% 35%, #ffffff 0%, #e2e8f0 65%, #94a3b8 100%)"
+	}
+];
+function getCoachRingOption(id, customColorHex) {
+	const validHex = normalizeHexColor(customColorHex);
+	if (validHex) {
+		const rgb = hexToRgbTuple(validHex);
+		const bright = mixRgb(rgb, [
+			255,
+			255,
+			255
+		], .52);
+		const deep = mixRgb(rgb, [
+			15,
+			23,
+			42
+		], .58);
+		return {
+			id: id || "ember",
+			name: "მორგებული ფერი",
+			idleGradient: `conic-gradient(from 0deg, ${validHex}, ${deep}, ${bright}, ${deep}, ${validHex})`,
+			speakingGradient: `conic-gradient(from 0deg, ${bright}, ${validHex}, #ffffff, ${validHex}, ${bright})`,
+			glowHex: validHex,
+			previewHex: validHex
+		};
+	}
+	return COACH_RING_OPTIONS.find((o) => o.id === id) || COACH_RING_OPTIONS[0];
+}
+function getCoachBgOption(id, customColorHex) {
+	const validHex = normalizeHexColor(customColorHex);
+	if (validHex) {
+		const rgb = hexToRgbTuple(validHex);
+		const lum = (.299 * rgb[0] + .587 * rgb[1] + .114 * rgb[2]) / 255;
+		const highlight = mixRgb(rgb, [
+			255,
+			255,
+			255
+		], lum > .72 ? .5 : .28);
+		const edge = mixRgb(rgb, [
+			2,
+			6,
+			23
+		], lum > .72 ? .26 : .62);
+		const rimRgb = mixRgb(rgb, [
+			2,
+			6,
+			23
+		], lum > .72 ? .35 : .72);
+		return {
+			id: id || "studio_dark",
+			name: "მორგებული ფონი",
+			backdropCss: `radial-gradient(circle at 50% 34%, ${highlight} 0%, ${validHex} 58%, ${edge} 100%)`,
+			backlightCss: `radial-gradient(circle, rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, 0.42), transparent 70%)`,
+			rimBlendRgba: rimRgb.replace("rgb(", "rgba(").replace(")", ", 0.62)"),
+			previewCss: `radial-gradient(circle at 50% 35%, ${highlight} 0%, ${validHex} 65%, ${edge} 100%)`
+		};
+	}
+	return COACH_BG_OPTIONS.find((o) => o.id === id) || COACH_BG_OPTIONS[0];
+}
+var SLOGAN_TEXT_SIZE_OPTIONS = [
+	{
+		id: "sm",
+		shortLabel: "S",
+		name: "პატარა",
+		bubbleTextClass: "text-sm sm:text-base",
+		bubbleMaxWidthClass: "max-w-[270px] sm:max-w-[320px]",
+		toastTextClass: "text-2xl sm:text-4xl md:text-5xl"
+	},
+	{
+		id: "md",
+		shortLabel: "M",
+		name: "საშუალო",
+		bubbleTextClass: "text-base sm:text-lg",
+		bubbleMaxWidthClass: "max-w-[290px] sm:max-w-[360px]",
+		toastTextClass: "text-3xl sm:text-5xl md:text-6xl"
+	},
+	{
+		id: "lg",
+		shortLabel: "L",
+		name: "დიდი",
+		bubbleTextClass: "text-lg sm:text-xl",
+		bubbleMaxWidthClass: "max-w-[310px] sm:max-w-[400px]",
+		toastTextClass: "text-4xl sm:text-6xl md:text-7xl"
+	},
+	{
+		id: "xl",
+		shortLabel: "XL",
+		name: "ძალიან დიდი",
+		bubbleTextClass: "text-xl sm:text-2xl",
+		bubbleMaxWidthClass: "max-w-[330px] sm:max-w-[440px]",
+		toastTextClass: "text-5xl sm:text-7xl md:text-8xl"
+	},
+	{
+		id: "xxl",
+		shortLabel: "XXL",
+		name: "მაქსიმალური",
+		bubbleTextClass: "text-2xl sm:text-3xl",
+		bubbleMaxWidthClass: "max-w-[350px] sm:max-w-[480px]",
+		toastTextClass: "text-5xl sm:text-7xl md:text-8xl"
+	}
+];
+function getSloganTextSizeOption(id) {
+	return SLOGAN_TEXT_SIZE_OPTIONS.find((o) => o.id === id) || SLOGAN_TEXT_SIZE_OPTIONS[2];
+}
+var COACH_MOVE_OPTIONS = [
+	{
+		id: "thumbs_up",
+		name: "მოწონება (👍)",
+		shortDesc: "მშვიდი ხელის აწევა და მოწონება"
+	},
+	{
+		id: "victory_fist",
+		name: "გამარჯვების ჟესტი",
+		shortDesc: "ცალი ხელის მაღლა აწევა"
+	},
+	{
+		id: "double_fist",
+		name: "ორმაგი მხარდაჭერა",
+		shortDesc: "ორივე მუშტის ენერგიული აწევა"
+	},
+	{
+		id: "clap",
+		name: "ტაში და აპლოდისმენტი",
+		shortDesc: "უწყვეტი ტაშის დაკვრა რგოლიდან"
+	},
+	{
+		id: "flex",
+		name: "კუნთების ჩვენება",
+		shortDesc: "ძალისა და ბიცეფსის დემონსტრაცია"
+	},
+	{
+		id: "dumbbell_curl",
+		name: "ჰანტელით ვარჯიში",
+		shortDesc: "ბიცეფსის აწევები ჰანტელით"
+	}
+];
+var DEFAULT_COACH_MOVES_BY_TIER = {
+	easy: "thumbs_up",
+	medium: "clap",
+	hard: "flex"
+};
+function getCoachMoveOption(id) {
+	return COACH_MOVE_OPTIONS.find((m) => m.id === id) || COACH_MOVE_OPTIONS[0];
+}
+var COACH_ASSISTANT_OPTIONS = [
+	{
+		id: "zhora",
+		name: "ჟორა",
+		role: "უნივერსალური AI მწვრთნელი",
+		description: "მხიარული, ენერგიული და ინტერაქტიული მწვრთნელი ანიმაციებით",
+		personaPrompt: "შენ ხარ ჟორა — ენერგიული, მეგობრული და მოტივატორი პირადი ფიტნეს მწვრთნელი. უპასუხე ხალისიანად და მკაფიოდ."
+	},
+	{
+		id: "luka",
+		name: "კოჭოია ლაშა",
+		role: "3D პერსონაჟი მწვრთნელი",
+		description: "3D ანიმაციური ასისტენტი სრული ჟესტებითა და ემოციებით",
+		personaPrompt: "შენ ხარ კოჭოია ლაშა — თავდაჯერებული, მეგობრული და ძლიერი პირადი ფიტნეს მწვრთნელი. უპასუხე მოტივაციურად, მკაფიოდ და ზუსტად."
+	},
+	{
+		id: "natia",
+		name: "ნათია მართალი",
+		role: "3D ქალი მწვრთნელი",
+		description: "ენერგიული 3D ქალი ასისტენტი სრული ჟესტებითა და ემოციებით",
+		personaPrompt: "შენ ხარ ნათია მართალი — ენერგიული, ყურადღებიანი, თავდაჯერებული და მეგობრული პირადი ფიტნეს მწვრთნელი ქალი. უპასუხე მოტივაციურად, მკაფიოდ და ზუსტად."
+	},
+	{
+		id: "custom",
+		name: "საკუთარი ასისტენტი",
+		role: "პერსონალური პროფილი",
+		description: "დაარქვი სასურველი სახელი და ატვირთე საკუთარი ფოტო",
+		personaPrompt: "შენ ხარ მომხმარებლის პერსონალური ფიტნეს მწვრთნელი და ასისტენტი. უპასუხე პროფესიონალურად, ზუსტად და მეგობრულად."
+	}
+];
+function getCoachAssistantOption(id) {
+	return COACH_ASSISTANT_OPTIONS.find((a) => a.id === id) || COACH_ASSISTANT_OPTIONS[0];
+}
+function getCoachAssistantDisplayName(id, customNames, legacyCustomName) {
+	const opt = getCoachAssistantOption(id);
+	const mapped = customNames?.[opt.id]?.trim();
+	if (mapped) return mapped;
+	if (opt.id === "custom") {
+		const legacy = legacyCustomName?.trim();
+		if (legacy) return legacy;
+	}
+	return opt.name;
+}
+// src/utils/profileShare.ts
+var VALID_THEMES = new Set(THEME_OPTIONS.map((t) => t.id));
+var VALID_MENU_STYLES = new Set(MENU_STYLE_OPTIONS.map((m) => m.id));
+var VALID_FONTS = new Set(FONT_FAMILY_OPTIONS.map((f) => f.id));
+var VALID_SLOGAN_SIZES = /* @__PURE__ */ new Set([
+	"sm",
+	"md",
+	"lg",
+	"xl",
+	"xxl"
+]);
+var VALID_COACH_SHAPES = /* @__PURE__ */ new Set([
+	"circle",
+	"squircle",
+	"square",
+	"octagon",
+	"hexagon",
+	"shield"
+]);
+var VALID_COACH_RINGS = /* @__PURE__ */ new Set([
+	"ember",
+	"gold",
+	"emerald",
+	"cyber",
+	"crimson",
+	"titanium"
+]);
+var VALID_COACH_BGS = /* @__PURE__ */ new Set([
+	"studio_dark",
+	"midnight_indigo",
+	"carbon_stealth",
+	"emerald_aura",
+	"sunset_arena",
+	"light_pearl"
+]);
+var VALID_COACH_MOVES = /* @__PURE__ */ new Set([
+	"thumbs_up",
+	"victory_fist",
+	"double_fist",
+	"clap",
+	"flex",
+	"dumbbell_curl"
+]);
+var VALID_ASSISTANTS = /* @__PURE__ */ new Set([
+	"zhora",
+	"luka",
+	"natia",
+	"custom"
+]);
+function sanitizeProfileName(raw, fallback = "ჩემი პროფილი") {
+	return String(raw || "").replace(/\s+/g, " ").trim().slice(0, 100) || fallback;
+}
+function clampNum(val, min, max, fallback) {
+	const num = typeof val === "number" ? val : Number(val);
+	if (!Number.isFinite(num)) return fallback;
+	return Math.max(min, Math.min(max, num));
+}
+function clampInt(val, min, max, fallback) {
+	return Math.round(clampNum(val, min, max, fallback));
+}
+function sanitizeShareableVideos(videos) {
+	if (!Array.isArray(videos)) return void 0;
+	const clean = videos.filter((v) => v && v.type !== "local_upload" && v.url && !String(v.url).startsWith("local://")).slice(0, 10).map((v, idx) => ({
+		id: String(v.id || `v_${idx}`).slice(0, 128),
+		title: String(v.title || "ვიდეო").slice(0, 160),
+		type: v.type === "preset" ? "preset" : "url",
+		url: String(v.url || "").slice(0, 500),
+		isPrimary: Boolean(v.isPrimary),
+		createdAt: typeof v.createdAt === "number" ? v.createdAt : Date.now()
+	}));
+	return clean.length > 0 ? clean : void 0;
+}
+function sanitizeExerciseForProfile(ex) {
+	const safeVideoUrl = ex.videoUrl && !String(ex.videoUrl).startsWith("local://") ? String(ex.videoUrl).slice(0, 500) : "";
+	const safeVideos = sanitizeShareableVideos(ex.videos);
+	const defaultSets = clampInt(ex.defaultSets, 1, 20, 3);
+	const defaultReps = String(ex.defaultReps || "10-12").slice(0, 40);
+	const clean = {
+		id: String(ex.id || `ex_${Date.now()}`).slice(0, 128),
+		name: String(ex.name || "ვარჯიში").slice(0, 160),
+		setsReps: String(ex.setsReps || `${defaultSets}×${defaultReps}`).slice(0, 60),
+		muscleGroup: String(ex.muscleGroup || "ზოგადი").slice(0, 80),
+		defaultSets,
+		defaultReps
+	};
+	if (safeVideoUrl) clean.videoUrl = safeVideoUrl;
+	if (ex.youtubeVideoId) clean.youtubeVideoId = String(ex.youtubeVideoId).slice(0, 64);
+	if (safeVideos) clean.videos = safeVideos;
+	if (ex.activeVideoId && !String(ex.activeVideoId).startsWith("local")) clean.activeVideoId = String(ex.activeVideoId).slice(0, 128);
+	if (ex.isTimed) clean.isTimed = true;
+	if (typeof ex.timerDurationSeconds === "number" && ex.timerDurationSeconds > 0) clean.timerDurationSeconds = Math.round(ex.timerDurationSeconds);
+	if (Array.isArray(ex.tips) && ex.tips.length > 0) clean.tips = ex.tips.slice(0, 8).map((t) => String(t).slice(0, 240));
+	if (ex.breathingCue) clean.breathingCue = String(ex.breathingCue).slice(0, 240);
+	if (Array.isArray(ex.mistakesToAvoid) && ex.mistakesToAvoid.length > 0) clean.mistakesToAvoid = ex.mistakesToAvoid.slice(0, 8).map((m) => String(m).slice(0, 240));
+	if (Array.isArray(ex.suggestedWeights) && ex.suggestedWeights.length > 0) clean.suggestedWeights = ex.suggestedWeights.slice(0, 10).map((w) => String(w).slice(0, 40));
+	if (ex.exrxUrl) clean.exrxUrl = String(ex.exrxUrl).slice(0, 400);
+	if (ex.custom) clean.custom = true;
+	if (ex.fitpassActivity) clean.fitpassActivity = true;
+	return clean;
+}
+function sanitizeDaysForProfile(days) {
+	if (!Array.isArray(days)) return [];
+	return days.slice(0, 14).map((d, idx) => ({
+		id: String(d.id || `day_${idx + 1}`).slice(0, 64),
+		dayIndex: clampInt(d.dayIndex, 1, 14, idx + 1),
+		name: String(d.name || `დღე ${idx + 1}`).slice(0, 60),
+		shortName: String(d.shortName || (d.name || "დღე").slice(0, 3)).slice(0, 20),
+		title: String(d.title || d.name || `დღე ${idx + 1}`).slice(0, 120),
+		isRestDay: Boolean(d.isRestDay),
+		exercises: Array.isArray(d.exercises) ? d.exercises.slice(0, 30).map(sanitizeExerciseForProfile) : []
+	}));
+}
+function sanitizeProgramsForProfile(programs) {
+	if (!Array.isArray(programs)) return [];
+	const validIntensities = [
+		"ზომიერი",
+		"საშუალო",
+		"მაღალი",
+		"ინტენსიური"
+	];
+	return programs.slice(0, 10).map((prog, idx) => {
+		const cleanDays = sanitizeDaysForProfile(prog.days || []);
+		const intensity = validIntensities.includes(prog.intensity) ? prog.intensity : "საშუალო";
+		return {
+			id: String(prog.id || `custom_prog_${idx}_${Date.now()}`).slice(0, 128),
+			title: String(prog.title || "სავარჯიშო პროგრამა").slice(0, 120),
+			tagline: String(prog.tagline || "").slice(0, 240),
+			badge: String(prog.badge || "მორგებული").slice(0, 60),
+			goal: String(prog.goal || "პერსონალური სპლიტი").slice(0, 160),
+			intensity,
+			daysPerWeek: clampInt(cleanDays.filter((d) => !d.isRestDay).length || prog.daysPerWeek, 0, 14, 4),
+			durationWeeks: String(prog.durationWeeks || "8 კვირა").slice(0, 40),
+			description: String(prog.description || "").slice(0, 500),
+			suitableFor: String(prog.suitableFor || "ყველასთვის").slice(0, 120),
+			iconName: String(prog.iconName || "Dumbbell").slice(0, 40),
+			days: cleanDays,
+			custom: Boolean(prog.custom ?? true)
+		};
+	});
+}
+function normalizeBiometricsSnapshot(bio) {
+	const base = {
+		...DEFAULT_USER_PROFILE,
+		...bio || {}
+	};
+	const validGenders = /* @__PURE__ */ new Set([
+		"male",
+		"female",
+		"other"
+	]);
+	const validExp = /* @__PURE__ */ new Set([
+		"beginner",
+		"intermediate",
+		"advanced",
+		"athlete"
+	]);
+	const validGoals = /* @__PURE__ */ new Set([
+		"hypertrophy",
+		"strength",
+		"fat_loss",
+		"health_mobility",
+		"endurance"
+	]);
+	const validActivity = /* @__PURE__ */ new Set([
+		"sedentary",
+		"light",
+		"moderate",
+		"very_active"
+	]);
+	const validTimes = /* @__PURE__ */ new Set([
+		"morning",
+		"afternoon",
+		"evening"
+	]);
+	return {
+		name: String(base.name || DEFAULT_USER_PROFILE.name).slice(0, 120),
+		age: clampInt(base.age, 10, 110, DEFAULT_USER_PROFILE.age || 28),
+		gender: validGenders.has(String(base.gender)) ? base.gender : "male",
+		weightKg: clampNum(base.weightKg, 20, 350, DEFAULT_USER_PROFILE.weightKg || 80),
+		heightCm: clampNum(base.heightCm, 80, 250, DEFAULT_USER_PROFILE.heightCm || 180),
+		targetWeightKg: clampNum(base.targetWeightKg, 20, 350, DEFAULT_USER_PROFILE.targetWeightKg || 83),
+		experienceLevel: validExp.has(String(base.experienceLevel)) ? base.experienceLevel : "intermediate",
+		primaryGoal: validGoals.has(String(base.primaryGoal)) ? base.primaryGoal : "hypertrophy",
+		weeklyTrainingDays: clampInt(base.weeklyTrainingDays, 1, 7, DEFAULT_USER_PROFILE.weeklyTrainingDays || 4),
+		activityLevel: validActivity.has(String(base.activityLevel)) ? base.activityLevel : "moderate",
+		injuriesOrLimitations: String(base.injuriesOrLimitations || "").slice(0, 400),
+		preferredTrainingTime: validTimes.has(String(base.preferredTrainingTime)) ? base.preferredTrainingTime : "evening",
+		dietaryPreference: String(base.dietaryPreference || "").slice(0, 200),
+		notes: String(base.notes || "").slice(0, 500),
+		updatedAt: typeof base.updatedAt === "string" ? base.updatedAt : (/* @__PURE__ */ new Date()).toISOString()
+	};
+}
+function normalizeSettingsSnapshot(raw, includeHeavyMedia = true) {
+	const s = raw || {};
+	const reminder = {
+		...DEFAULT_REMINDER_SETTINGS,
+		...s.reminderSettings || {},
+		days: Array.isArray(s.reminderSettings?.days) ? s.reminderSettings.days.slice(0, 14).map((d) => String(d).slice(0, 32)) : DEFAULT_REMINDER_SETTINGS.days
+	};
+	return {
+		theme: VALID_THEMES.has(s.theme) ? s.theme : "system",
+		menuStyle: VALID_MENU_STYLES.has(s.menuStyle) ? s.menuStyle : "classic",
+		fontFamily: VALID_FONTS.has(s.fontFamily) ? s.fontFamily : "sport_pair",
+		darkMode: s.darkMode !== void 0 ? Boolean(s.darkMode) : true,
+		soundEnabled: s.soundEnabled !== void 0 ? Boolean(s.soundEnabled) : true,
+		restTimerSeconds: clampInt(s.restTimerSeconds, 5, 600, 60),
+		slogansEnabled: Boolean(s.slogansEnabled),
+		customSlogansText: String(s.customSlogansText || "").slice(0, 8e3),
+		sloganTextSize: VALID_SLOGAN_SIZES.has(s.sloganTextSize) ? s.sloganTextSize : "lg",
+		coachEnabled: Boolean(s.coachEnabled),
+		coachAssistantId: VALID_ASSISTANTS.has(s.coachAssistantId) ? s.coachAssistantId : "zhora",
+		coachAssistantNames: s.coachAssistantNames ? {
+			...s.coachAssistantNames.zhora ? { zhora: String(s.coachAssistantNames.zhora).slice(0, 80) } : {},
+			...s.coachAssistantNames.luka ? { luka: String(s.coachAssistantNames.luka).slice(0, 80) } : {},
+			...s.coachAssistantNames.natia ? { natia: String(s.coachAssistantNames.natia).slice(0, 80) } : {},
+			...s.coachAssistantNames.custom ? { custom: String(s.coachAssistantNames.custom).slice(0, 80) } : {}
+		} : void 0,
+		coachCustomName: s.coachCustomName ? String(s.coachCustomName).slice(0, 80) : void 0,
+		coachScale: clampCoachScale(s.coachScale),
+		coachFrameShape: VALID_COACH_SHAPES.has(s.coachFrameShape) ? s.coachFrameShape : "circle",
+		coachRingStyle: VALID_COACH_RINGS.has(s.coachRingStyle) ? s.coachRingStyle : "ember",
+		coachRingColor: s.coachRingColor ? String(s.coachRingColor).slice(0, 32) : void 0,
+		coachBgStyle: VALID_COACH_BGS.has(s.coachBgStyle) ? s.coachBgStyle : "studio_dark",
+		coachBgColor: s.coachBgColor ? String(s.coachBgColor).slice(0, 32) : void 0,
+		appBgDim: clampNum(s.appBgDim, 0, 1, .55),
+		coachEasyMove: VALID_COACH_MOVES.has(s.coachEasyMove) ? s.coachEasyMove : DEFAULT_COACH_MOVES_BY_TIER.easy,
+		coachMediumMove: VALID_COACH_MOVES.has(s.coachMediumMove) ? s.coachMediumMove : DEFAULT_COACH_MOVES_BY_TIER.medium,
+		coachHardMove: VALID_COACH_MOVES.has(s.coachHardMove) ? s.coachHardMove : DEFAULT_COACH_MOVES_BY_TIER.hard,
+		coachIdleWorkoutEnabled: s.coachIdleWorkoutEnabled !== void 0 ? Boolean(s.coachIdleWorkoutEnabled) : true,
+		showActiveProgramBar: Boolean(s.showActiveProgramBar),
+		showDailyHabitsBar: Boolean(s.showDailyHabitsBar),
+		showDaySelectorBar: s.showDaySelectorBar !== void 0 ? Boolean(s.showDaySelectorBar) : true,
+		reminderSettings: {
+			enabled: Boolean(reminder.enabled),
+			time: String(reminder.time || "18:00").slice(0, 16),
+			days: reminder.days,
+			includeRestDays: Boolean(reminder.includeRestDays),
+			showOnScreenBanner: Boolean(reminder.showOnScreenBanner),
+			liveWorkoutNotification: Boolean(reminder.liveWorkoutNotification)
+		},
+		waterGoalMl: clampInt(s.waterGoalMl, 250, 1e4, 2500),
+		stepsGoal: clampInt(s.stepsGoal, 500, 1e5, 8e3),
+		...includeHeavyMedia && s.appBgImage ? { appBgImage: s.appBgImage } : {},
+		...includeHeavyMedia && s.coachBgImage ? { coachBgImage: s.coachBgImage } : {},
+		...includeHeavyMedia && s.coachCustomAvatarImage ? { coachCustomAvatarImage: s.coachCustomAvatarImage } : {}
+	};
+}
+function captureProfileSnapshot(params) {
+	const { state, days, currentProgram } = params;
+	const now = (/* @__PURE__ */ new Date()).toISOString();
+	const biometrics = normalizeBiometricsSnapshot(state.profile);
+	const defaultProfileName = biometrics.name && biometrics.name.trim() ? `${biometrics.name.trim()} — ${currentProgram.title}`.slice(0, 100) : currentProgram.title.slice(0, 100);
+	const settings = normalizeSettingsSnapshot({
+		theme: params.theme,
+		menuStyle: params.menuStyle,
+		fontFamily: params.fontFamily,
+		darkMode: state.darkMode,
+		soundEnabled: state.soundEnabled,
+		restTimerSeconds: state.restTimerSeconds,
+		slogansEnabled: Boolean(state.slogansEnabled),
+		customSlogansText: params.customSlogansText,
+		sloganTextSize: state.sloganTextSize || "lg",
+		coachEnabled: Boolean(state.coachEnabled),
+		coachAssistantId: state.coachAssistantId || "zhora",
+		coachAssistantNames: state.coachAssistantNames,
+		coachCustomName: state.coachCustomName,
+		coachScale: state.coachScale ?? 1,
+		coachFrameShape: state.coachFrameShape || "circle",
+		coachRingStyle: state.coachRingStyle || "ember",
+		coachRingColor: state.coachRingColor,
+		coachBgStyle: state.coachBgStyle || "studio_dark",
+		coachBgColor: state.coachBgColor,
+		appBgDim: state.appBgDim ?? .55,
+		coachEasyMove: state.coachEasyMove || DEFAULT_COACH_MOVES_BY_TIER.easy,
+		coachMediumMove: state.coachMediumMove || DEFAULT_COACH_MOVES_BY_TIER.medium,
+		coachHardMove: state.coachHardMove || DEFAULT_COACH_MOVES_BY_TIER.hard,
+		coachIdleWorkoutEnabled: state.coachIdleWorkoutEnabled !== false,
+		showActiveProgramBar: Boolean(state.showActiveProgramBar),
+		showDailyHabitsBar: Boolean(state.showDailyHabitsBar),
+		showDaySelectorBar: state.showDaySelectorBar !== false,
+		reminderSettings: state.reminderSettings || DEFAULT_REMINDER_SETTINGS,
+		waterGoalMl: params.todayHabits?.waterGoalMl || 2500,
+		stepsGoal: params.todayHabits?.stepsGoal || 8e3,
+		appBgImage: state.appBgImage,
+		coachBgImage: state.coachBgImage,
+		coachCustomAvatarImage: state.coachCustomAvatarImage
+	}, true);
+	return {
+		id: params.id || `prof_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+		name: sanitizeProfileName(params.name || defaultProfileName),
+		createdAt: params.createdAt || now,
+		updatedAt: now,
+		...params.sourceOwnerEmail ? { sourceOwnerEmail: params.sourceOwnerEmail } : {},
+		...params.sourceProfileId ? { sourceProfileId: params.sourceProfileId } : {},
+		biometrics,
+		settings,
+		activeProgramId: String(state.activeProgramId || currentProgram.id || "original_split").slice(0, 128),
+		activeProgramTitle: String(currentProgram.title || "სავარჯიშო პროგრამა").slice(0, 120),
+		activeDays: sanitizeDaysForProfile(days),
+		customPrograms: sanitizeProgramsForProfile(state.customPrograms || []),
+		deletedProgramIds: Array.isArray(state.deletedProgramIds) ? state.deletedProgramIds.slice(0, 20).map((id) => String(id).slice(0, 128)) : []
+	};
+}
+function compactDaysForUrl(days) {
+	return sanitizeDaysForProfile(days).map((day) => ({
+		id: day.id,
+		di: day.dayIndex,
+		n: day.name,
+		sn: day.shortName,
+		tt: day.title,
+		r: day.isRestDay,
+		e: day.exercises.map((ex) => ({
+			id: ex.id,
+			n: ex.name,
+			mg: ex.muscleGroup,
+			s: ex.defaultSets,
+			r: ex.defaultReps,
+			sr: ex.setsReps,
+			...ex.videoUrl ? { vu: ex.videoUrl } : {},
+			...ex.youtubeVideoId ? { yt: ex.youtubeVideoId } : {},
+			...ex.videos?.length ? { v: ex.videos.map((v) => ({
+				id: v.id,
+				t: v.title,
+				u: v.url,
+				tp: v.type,
+				ip: v.isPrimary
+			})) } : {},
+			...ex.tips?.length ? { tp: ex.tips } : {},
+			...ex.breathingCue ? { bc: ex.breathingCue } : {},
+			...ex.mistakesToAvoid?.length ? { ma: ex.mistakesToAvoid } : {},
+			...ex.suggestedWeights?.length ? { sw: ex.suggestedWeights } : {},
+			...ex.isTimed ? { tm: true } : {},
+			...ex.timerDurationSeconds ? { td: ex.timerDurationSeconds } : {}
+		}))
+	}));
+}
+function expandDaysFromUrl(rawDays) {
+	if (!Array.isArray(rawDays)) return [];
+	return rawDays.slice(0, 14).map((d, dIdx) => ({
+		id: String(d.id || `day_${dIdx + 1}`),
+		dayIndex: clampInt(d.di, 1, 14, dIdx + 1),
+		name: String(d.n || "სავარჯიშო დღე"),
+		shortName: String(d.sn || (d.n || "დღე").slice(0, 3)),
+		title: String(d.tt || d.n || "სავარჯიშო დღე"),
+		isRestDay: Boolean(d.r),
+		exercises: Array.isArray(d.e) ? d.e.slice(0, 30).map((e, eIdx) => {
+			const videos = Array.isArray(e.v) ? e.v.filter((v) => v.u && !String(v.u).startsWith("local://")).map((v, vIdx) => ({
+				id: String(v.id || `vid_${vIdx}`),
+				title: String(v.t || "ვიდეო"),
+				url: String(v.u || ""),
+				type: v.tp === "preset" ? "preset" : "url",
+				isPrimary: Boolean(v.ip),
+				createdAt: Date.now()
+			})) : void 0;
+			return {
+				id: String(e.id || `ex_${eIdx}`),
+				name: String(e.n || "ვარჯიში"),
+				muscleGroup: String(e.mg || "ზოგადი"),
+				defaultSets: clampInt(e.s, 1, 20, 3),
+				defaultReps: String(e.r || "10-12"),
+				setsReps: String(e.sr || `${e.s || 3}×${e.r || "10-12"}`),
+				...e.vu ? { videoUrl: String(e.vu) } : {},
+				...e.yt ? { youtubeVideoId: String(e.yt) } : {},
+				...videos?.length ? { videos } : {},
+				...e.tp ? { tips: e.tp } : {},
+				...e.bc ? { breathingCue: String(e.bc) } : {},
+				...e.ma ? { mistakesToAvoid: e.ma } : {},
+				...e.sw ? { suggestedWeights: e.sw } : {},
+				...e.tm ? { isTimed: true } : {},
+				...e.td ? { timerDurationSeconds: Number(e.td) } : {}
+			};
+		}) : []
+	}));
+}
+/**
+* Encodes a complete SavedAppProfile (parameters + workouts, excluding heavy base64 images) for URL sharing.
+*/
+function encodeProfilePayload(profile) {
+	try {
+		const cleanSettings = normalizeSettingsSnapshot(profile.settings, false);
+		const cleanBio = normalizeBiometricsSnapshot(profile.biometrics);
+		const compact = {
+			v: 1,
+			n: sanitizeProfileName(profile.name),
+			pid: profile.activeProgramId,
+			pt: profile.activeProgramTitle,
+			b: cleanBio,
+			s: cleanSettings,
+			d: compactDaysForUrl(profile.activeDays),
+			cp: sanitizeProgramsForProfile(profile.customPrograms).map((p) => ({
+				id: p.id,
+				t: p.title,
+				tg: p.tagline,
+				b: p.badge,
+				g: p.goal,
+				in: p.intensity,
+				dw: p.durationWeeks,
+				desc: p.description,
+				sf: p.suitableFor,
+				ic: p.iconName,
+				d: compactDaysForUrl(p.days)
+			})),
+			dp: profile.deletedProgramIds || []
+		};
+		const jsonString = JSON.stringify(compact);
+		return btoa(encodeURIComponent(jsonString));
+	} catch (err) {
+		console.error("Failed to encode profile payload:", err);
+		return "";
+	}
+}
+function decodeProfilePayload(encoded) {
+	try {
+		let jsonString = "";
+		const cleanEncoded = decodeURIComponent(encoded);
+		try {
+			jsonString = decodeURIComponent(atob(cleanEncoded));
+		} catch {
+			const binary = atob(cleanEncoded);
+			const bytes = new Uint8Array(binary.length);
+			for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+			jsonString = new TextDecoder().decode(bytes);
+		}
+		const raw = JSON.parse(jsonString);
+		if (!raw || typeof raw !== "object" || !Array.isArray(raw.d)) return null;
+		const now = (/* @__PURE__ */ new Date()).toISOString();
+		const activeDays = expandDaysFromUrl(raw.d);
+		const customPrograms = Array.isArray(raw.cp) ? raw.cp.slice(0, 10).map((p, idx) => {
+			const days = expandDaysFromUrl(p.d || []);
+			return {
+				id: String(p.id || `imp_prog_${idx}_${Date.now()}`),
+				title: String(p.t || "გაზიარებული პროგრამა"),
+				tagline: String(p.tg || ""),
+				badge: String(p.b || "გაზიარებული"),
+				goal: String(p.g || "გაზიარებული სპლიტი"),
+				intensity: [
+					"ზომიერი",
+					"საშუალო",
+					"მაღალი",
+					"ინტენსიური"
+				].includes(p.in) ? p.in : "საშუალო",
+				daysPerWeek: days.filter((day) => !day.isRestDay).length || 4,
+				durationWeeks: String(p.dw || "8 კვირა"),
+				description: String(p.desc || ""),
+				suitableFor: String(p.sf || "ყველასთვის"),
+				iconName: String(p.ic || "Dumbbell"),
+				days,
+				custom: true
+			};
+		}) : [];
+		return {
+			id: `prof_imp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+			name: sanitizeProfileName(raw.n || "გაზიარებული პროფილი"),
+			createdAt: now,
+			updatedAt: now,
+			biometrics: normalizeBiometricsSnapshot(raw.b),
+			settings: normalizeSettingsSnapshot(raw.s, false),
+			activeProgramId: String(raw.pid || "original_split"),
+			activeProgramTitle: String(raw.pt || "გაზიარებული სპლიტი"),
+			activeDays,
+			customPrograms,
+			deletedProgramIds: Array.isArray(raw.dp) ? raw.dp.map((id) => String(id)) : []
+		};
+	} catch (err) {
+		console.error("Failed to decode profile payload:", err);
+		return null;
+	}
+}
+function buildProfileShareSummary(profile) {
+	const st = normalizeSettingsSnapshot(profile.settings, true);
+	const themeOpt = THEME_OPTIONS.find((t) => t.id === st.theme) || THEME_OPTIONS[0];
+	const menuOpt = MENU_STYLE_OPTIONS.find((m) => m.id === st.menuStyle) || MENU_STYLE_OPTIONS[0];
+	const fontOpt = FONT_FAMILY_OPTIONS.find((f) => f.id === st.fontFamily) || FONT_FAMILY_OPTIONS[0];
+	const coachDisplay = getCoachAssistantDisplayName(st.coachAssistantId, st.coachAssistantNames, st.coachCustomName);
+	const trainingDays = (profile.activeDays || []).filter((d) => !d.isRestDay);
+	const exercisesCount = (profile.activeDays || []).reduce((sum, d) => sum + (Array.isArray(d.exercises) ? d.exercises.length : 0), 0);
+	return {
+		themeName: themeOpt.name,
+		themeHex: themeOpt.accentHex,
+		modeLabel: st.darkMode ? "მუქი რეჟიმი" : "ნათელი რეჟიმი",
+		menuLabel: menuOpt.name,
+		fontLabel: fontOpt.name,
+		coachLabel: st.coachEnabled ? `ჩართული (${coachDisplay})` : "გამორთული",
+		slogansLabel: st.slogansEnabled ? "ჩართული" : "გამორთული",
+		reminderLabel: st.reminderSettings?.enabled ? `${st.reminderSettings.time || "18:00"}${st.reminderSettings.liveWorkoutNotification ? " · Live შეტყობინება" : ""}` : "გამორთული",
+		trainingDaysCount: trainingDays.length,
+		exercisesCount,
+		customProgramsCount: (profile.customPrograms || []).length
+	};
+}
+function exportProfileAsFile(profile) {
+	const fileName = `fitplan-profile-${sanitizeProfileName(profile.name).toLowerCase().replace(/[^a-z0-9\u10d0-\u10ff_-]+/g, "_").slice(0, 40) || "profile"}-${(/* @__PURE__ */ new Date()).toISOString().split("T")[0]}.fitplan-profile.json`;
+	const envelope = {
+		type: "g50_fitplan_profile_v1",
+		exportedAt: (/* @__PURE__ */ new Date()).toISOString(),
+		profile
+	};
+	const jsonText = JSON.stringify(envelope, null, 2);
+	if (isNativeAndroidWorkoutSupported()) {
+		shareNativeText({
+			title: `G50 fitplan — პროფილი: ${profile.name}`,
+			subject: fileName,
+			text: jsonText
+		});
+		return;
+	}
+	const blob = new Blob([jsonText], { type: "application/json" });
+	const url = URL.createObjectURL(blob);
+	const a = document.createElement("a");
+	a.href = url;
+	a.download = fileName;
+	a.click();
+	URL.revokeObjectURL(url);
+}
+async function parseProfileFromFile(file) {
+	const text = await file.text();
+	const parsed = JSON.parse(text);
+	const candidate = parsed?.type === "g50_fitplan_profile_v1" && parsed?.profile ? parsed.profile : parsed;
+	if (!candidate || typeof candidate !== "object" || !Array.isArray(candidate.activeDays)) throw new Error("არასწორი პროფილის ფაილი. აირჩიეთ .fitplan-profile.json ფორმატის ფაილი.");
+	const now = (/* @__PURE__ */ new Date()).toISOString();
+	return {
+		id: `prof_file_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+		name: sanitizeProfileName(candidate.name || "იმპორტირებული პროფილი"),
+		createdAt: candidate.createdAt || now,
+		updatedAt: now,
+		biometrics: normalizeBiometricsSnapshot(candidate.biometrics),
+		settings: normalizeSettingsSnapshot(candidate.settings, true),
+		activeProgramId: String(candidate.activeProgramId || "original_split"),
+		activeProgramTitle: String(candidate.activeProgramTitle || "გაზიარებული პროგრამა"),
+		activeDays: sanitizeDaysForProfile(candidate.activeDays),
+		customPrograms: sanitizeProgramsForProfile(candidate.customPrograms || []),
+		deletedProgramIds: Array.isArray(candidate.deletedProgramIds) ? candidate.deletedProgramIds.map((id) => String(id)) : []
+	};
+}
+// src/utils/firebaseProfiles.ts
+var SHARED_PROFILES_COLLECTION = "shared_profiles";
+function sanitizeProfileDocId(raw) {
+	return raw.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 128) || `profile_${Date.now()}`;
+}
+function buildStrictBiometricsForFirestore(bio) {
+	const clean = normalizeBiometricsSnapshot(bio);
+	return {
+		name: String(clean.name || "").slice(0, 120),
+		age: Math.max(0, Math.min(120, Math.round(clean.age ?? 28))),
+		gender: String(clean.gender || "male").slice(0, 20),
+		weightKg: Math.max(0, Math.min(400, Number(clean.weightKg ?? 80))),
+		heightCm: Math.max(0, Math.min(260, Number(clean.heightCm ?? 180))),
+		targetWeightKg: Math.max(0, Math.min(400, Number(clean.targetWeightKg ?? 83))),
+		experienceLevel: String(clean.experienceLevel || "intermediate").slice(0, 40),
+		primaryGoal: String(clean.primaryGoal || "hypertrophy").slice(0, 40),
+		weeklyTrainingDays: Math.max(0, Math.min(14, Math.round(clean.weeklyTrainingDays ?? 4))),
+		activityLevel: String(clean.activityLevel || "moderate").slice(0, 40),
+		injuriesOrLimitations: String(clean.injuriesOrLimitations || "").slice(0, 400),
+		preferredTrainingTime: String(clean.preferredTrainingTime || "evening").slice(0, 40),
+		dietaryPreference: String(clean.dietaryPreference || "").slice(0, 200),
+		notes: String(clean.notes || "").slice(0, 500)
+	};
+}
+function buildStrictSettingsForFirestore(settings) {
+	const s = normalizeSettingsSnapshot(settings, false);
+	return {
+		theme: String(s.theme).slice(0, 40),
+		menuStyle: String(s.menuStyle).slice(0, 40),
+		fontFamily: String(s.fontFamily).slice(0, 40),
+		darkMode: Boolean(s.darkMode),
+		soundEnabled: Boolean(s.soundEnabled),
+		restTimerSeconds: Math.max(5, Math.min(600, Math.round(s.restTimerSeconds))),
+		slogansEnabled: Boolean(s.slogansEnabled),
+		customSlogansText: String(s.customSlogansText || "").slice(0, 8e3),
+		sloganTextSize: String(s.sloganTextSize).slice(0, 20),
+		coachEnabled: Boolean(s.coachEnabled),
+		coachAssistantId: String(s.coachAssistantId).slice(0, 40),
+		coachNameZhora: String(s.coachAssistantNames?.zhora || "").slice(0, 80),
+		coachNameLuka: String(s.coachAssistantNames?.luka || "").slice(0, 80),
+		coachNameNatia: String(s.coachAssistantNames?.natia || "").slice(0, 80),
+		coachCustomName: String(s.coachAssistantNames?.custom || s.coachCustomName || "").slice(0, 80),
+		coachScale: Math.max(.4, Math.min(3, Number(s.coachScale))),
+		coachFrameShape: String(s.coachFrameShape).slice(0, 40),
+		coachRingStyle: String(s.coachRingStyle).slice(0, 40),
+		coachRingColor: String(s.coachRingColor || "").slice(0, 32),
+		coachBgStyle: String(s.coachBgStyle).slice(0, 40),
+		coachBgColor: String(s.coachBgColor || "").slice(0, 32),
+		appBgDim: Math.max(0, Math.min(1, Number(s.appBgDim))),
+		coachEasyMove: String(s.coachEasyMove).slice(0, 40),
+		coachMediumMove: String(s.coachMediumMove).slice(0, 40),
+		coachHardMove: String(s.coachHardMove).slice(0, 40),
+		coachIdleWorkoutEnabled: Boolean(s.coachIdleWorkoutEnabled),
+		showActiveProgramBar: Boolean(s.showActiveProgramBar),
+		showDailyHabitsBar: Boolean(s.showDailyHabitsBar),
+		showDaySelectorBar: Boolean(s.showDaySelectorBar),
+		reminderEnabled: Boolean(s.reminderSettings.enabled),
+		reminderTime: String(s.reminderSettings.time || "18:00").slice(0, 16),
+		reminderDays: Array.isArray(s.reminderSettings.days) ? s.reminderSettings.days.slice(0, 14).map((d) => String(d).slice(0, 32)) : [
+			"monday",
+			"tuesday",
+			"wednesday",
+			"thursday",
+			"friday",
+			"saturday",
+			"sunday"
+		],
+		reminderIncludeRestDays: Boolean(s.reminderSettings.includeRestDays),
+		reminderShowOnScreenBanner: Boolean(s.reminderSettings.showOnScreenBanner),
+		reminderLiveWorkoutNotification: Boolean(s.reminderSettings.liveWorkoutNotification),
+		waterGoalMl: Math.max(250, Math.min(1e4, Math.round(s.waterGoalMl ?? 2500))),
+		stepsGoal: Math.max(500, Math.min(1e5, Math.round(s.stepsGoal ?? 8e3)))
+	};
+}
+function subscribeToOwnedSharedProfiles(ownerUid, onUpdate, onError) {
+	return onSnapshot(query(collection(db, SHARED_PROFILES_COLLECTION), where("ownerUid", "==", ownerUid)), (snapshot) => {
+		onUpdate(snapshot.docs.map((d) => ({
+			...d.data(),
+			id: d.id
+		})));
+	}, (error) => {
+		try {
+			handleFirestoreError(error, OperationType.LIST, SHARED_PROFILES_COLLECTION);
+		} catch (wrapped) {
+			if (onError && wrapped instanceof Error) onError(wrapped);
+		}
+	});
+}
+function subscribeToIncomingSharedProfiles(userEmail, onUpdate, onError) {
+	const cleanEmail = normalizeGmail(userEmail);
+	return onSnapshot(query(collection(db, SHARED_PROFILES_COLLECTION), where("allowedEmails", "array-contains", cleanEmail)), (snapshot) => {
+		onUpdate(snapshot.docs.map((d) => ({
+			...d.data(),
+			id: d.id
+		})).filter((p) => p.ownerEmail?.toLowerCase() !== cleanEmail));
+	}, (error) => {
+		try {
+			handleFirestoreError(error, OperationType.LIST, SHARED_PROFILES_COLLECTION);
+		} catch (wrapped) {
+			if (onError && wrapped instanceof Error) onError(wrapped);
+		}
+	});
+}
+async function upsertSharedAppProfile(params) {
+	const user = auth$1.currentUser;
+	if (!user || !user.email || !user.emailVerified) throw new Error("საჭიროა დადასტურებული Google ანგარიშით ავტორიზაცია.");
+	const safeSourceId = sanitizeProfileDocId(params.profile.id);
+	const docId = sanitizeProfileDocId(params.existingDocId || `prof_${user.uid.slice(0, 12)}_${safeSourceId.slice(0, 64)}`);
+	const docRef = doc(db, SHARED_PROFILES_COLLECTION, docId);
+	const path = `${SHARED_PROFILES_COLLECTION}/${docId}`;
+	const cleanActiveDays = sanitizeDaysForProfile(params.profile.activeDays);
+	if (cleanActiveDays.length === 0) throw new Error("პროფილის გასაზიარებლად აუცილებელია მინიმუმ 1 სავარჯიშო დღე.");
+	const firestoreDays = cleanActiveDays.map((d, idx) => ({
+		id: String(d.id || `day_${idx + 1}`).slice(0, 64),
+		dayIndex: Math.round(d.dayIndex || idx + 1),
+		name: String(d.name || `დღე ${idx + 1}`).slice(0, 60),
+		shortName: String(d.shortName || (d.name || "დღე").slice(0, 3)).slice(0, 20),
+		title: String(d.title || d.name || `დღე ${idx + 1}`).slice(0, 120),
+		isRestDay: Boolean(d.isRestDay),
+		exercises: Array.isArray(d.exercises) ? d.exercises.slice(0, 30) : []
+	}));
+	const cleanPayload = {
+		id: docId,
+		ownerUid: user.uid,
+		ownerEmail: normalizeGmail(user.email),
+		profileName: sanitizeProfileName(params.profile.name, "ჩემი პროფილი").slice(0, 120),
+		allowedEmails: sanitizeAllowedEmails(params.allowedEmails),
+		biometrics: buildStrictBiometricsForFirestore(params.profile.biometrics),
+		settings: buildStrictSettingsForFirestore(params.profile.settings),
+		activeProgramId: (String(params.profile.activeProgramId || "original_split").trim() || "original_split").slice(0, 128),
+		activeProgramTitle: (String(params.profile.activeProgramTitle || "სავარჯიშო პროგრამა").trim() || "სავარჯიშო პროგრამა").slice(0, 120),
+		activeDays: firestoreDays,
+		customPrograms: sanitizeProgramsForProfile(params.profile.customPrograms),
+		deletedProgramIds: Array.isArray(params.profile.deletedProgramIds) ? params.profile.deletedProgramIds.slice(0, 20).map((id) => String(id).slice(0, 128)) : []
+	};
+	try {
+		let exists = false;
+		try {
+			exists = (await getDoc(docRef)).exists();
+		} catch {
+			exists = false;
+		}
+		if (exists) await updateDoc(docRef, {
+			profileName: cleanPayload.profileName,
+			allowedEmails: cleanPayload.allowedEmails,
+			biometrics: cleanPayload.biometrics,
+			settings: cleanPayload.settings,
+			activeProgramId: cleanPayload.activeProgramId,
+			activeProgramTitle: cleanPayload.activeProgramTitle,
+			activeDays: cleanPayload.activeDays,
+			customPrograms: cleanPayload.customPrograms,
+			deletedProgramIds: cleanPayload.deletedProgramIds,
+			updatedAt: serverTimestamp()
+		});
+		else await setDoc(docRef, {
+			...cleanPayload,
+			createdAt: serverTimestamp(),
+			updatedAt: serverTimestamp()
+		});
+		return cleanPayload;
+	} catch (error) {
+		handleFirestoreError(error, OperationType.WRITE, path);
+	}
+}
+async function updateSharedProfileEmails(profileId, allowedEmails) {
+	const cleanEmails = sanitizeAllowedEmails(allowedEmails);
+	const safeId = sanitizeProfileDocId(profileId);
+	const docRef = doc(db, SHARED_PROFILES_COLLECTION, safeId);
+	const path = `${SHARED_PROFILES_COLLECTION}/${safeId}`;
+	try {
+		await updateDoc(docRef, {
+			allowedEmails: cleanEmails,
+			updatedAt: serverTimestamp()
+		});
+		return cleanEmails;
+	} catch (error) {
+		handleFirestoreError(error, OperationType.UPDATE, path);
+	}
+}
+async function deleteSharedAppProfile(profileId) {
+	const safeId = sanitizeProfileDocId(profileId);
+	const docRef = doc(db, SHARED_PROFILES_COLLECTION, safeId);
+	const path = `${SHARED_PROFILES_COLLECTION}/${safeId}`;
+	try {
+		await deleteDoc(docRef);
+	} catch (error) {
+		handleFirestoreError(error, OperationType.DELETE, path);
+	}
+}
+function convertSharedProfileToSaved(shared) {
+	const now = (/* @__PURE__ */ new Date()).toISOString();
+	const s = shared.settings;
+	const coachAssistantNames = {
+		...s.coachNameZhora ? { zhora: s.coachNameZhora } : {},
+		...s.coachNameLuka ? { luka: s.coachNameLuka } : {},
+		...s.coachNameNatia ? { natia: s.coachNameNatia } : {},
+		...s.coachCustomName ? { custom: s.coachCustomName } : {}
+	};
+	return {
+		id: `shared_prof_${shared.id}`,
+		name: sanitizeProfileName(shared.profileName, "გაზიარებული პროფილი"),
+		createdAt: now,
+		updatedAt: now,
+		sourceOwnerEmail: shared.ownerEmail,
+		sourceProfileId: shared.id,
+		biometrics: normalizeBiometricsSnapshot({
+			...shared.biometrics,
+			gender: shared.biometrics.gender,
+			experienceLevel: shared.biometrics.experienceLevel,
+			primaryGoal: shared.biometrics.primaryGoal,
+			activityLevel: shared.biometrics.activityLevel,
+			preferredTrainingTime: shared.biometrics.preferredTrainingTime
+		}),
+		settings: normalizeSettingsSnapshot({
+			theme: s.theme,
+			menuStyle: s.menuStyle,
+			fontFamily: s.fontFamily,
+			darkMode: s.darkMode,
+			soundEnabled: s.soundEnabled,
+			restTimerSeconds: s.restTimerSeconds,
+			slogansEnabled: s.slogansEnabled,
+			customSlogansText: s.customSlogansText,
+			sloganTextSize: s.sloganTextSize,
+			coachEnabled: s.coachEnabled,
+			coachAssistantId: s.coachAssistantId,
+			coachAssistantNames: Object.keys(coachAssistantNames).length > 0 ? coachAssistantNames : void 0,
+			coachCustomName: s.coachCustomName || void 0,
+			coachScale: s.coachScale,
+			coachFrameShape: s.coachFrameShape,
+			coachRingStyle: s.coachRingStyle,
+			coachRingColor: s.coachRingColor || void 0,
+			coachBgStyle: s.coachBgStyle,
+			coachBgColor: s.coachBgColor || void 0,
+			appBgDim: s.appBgDim,
+			coachEasyMove: s.coachEasyMove,
+			coachMediumMove: s.coachMediumMove,
+			coachHardMove: s.coachHardMove,
+			coachIdleWorkoutEnabled: s.coachIdleWorkoutEnabled,
+			showActiveProgramBar: s.showActiveProgramBar,
+			showDailyHabitsBar: s.showDailyHabitsBar,
+			showDaySelectorBar: s.showDaySelectorBar,
+			reminderSettings: {
+				enabled: s.reminderEnabled,
+				time: s.reminderTime,
+				days: s.reminderDays,
+				includeRestDays: s.reminderIncludeRestDays,
+				showOnScreenBanner: s.reminderShowOnScreenBanner,
+				liveWorkoutNotification: s.reminderLiveWorkoutNotification
+			},
+			waterGoalMl: s.waterGoalMl,
+			stepsGoal: s.stepsGoal
+		}, false),
+		activeProgramId: shared.activeProgramId || "original_split",
+		activeProgramTitle: shared.activeProgramTitle || "გაზიარებული პროგრამა",
+		activeDays: sanitizeDaysForProfile(shared.activeDays || []),
+		customPrograms: sanitizeProgramsForProfile(shared.customPrograms || []),
+		deletedProgramIds: Array.isArray(shared.deletedProgramIds) ? shared.deletedProgramIds : []
+	};
+}
 /*!
 
 JSZip v3.10.2 - A JavaScript class for generating and reading zip files
@@ -64323,7 +65824,7 @@ function formatBytesCompact(bytes) {
 	return `${(bytes / 1048576).toFixed(1)} MB`;
 }
 // src/components/ShareModal.tsx
-var ShareModal = ({ isOpen, onClose, shareUrl, liveShareUrl, publicShareUrl, programs, initialProgramId, initialTab, activeProgramId, activeDays, authUser = null, ownedSharedSplits = [], incomingSharedSplits = [], onImportSharedSplit, onImportZipSplit, onSignIn }) => {
+var ShareModal = ({ isOpen, onClose, shareUrl, liveShareUrl, publicShareUrl, programs, initialProgramId, initialTab, activeProgramId, activeDays, authUser = null, ownedSharedSplits = [], incomingSharedSplits = [], onImportSharedSplit, onImportZipSplit, onSignIn, currentProfileSnapshot, savedProfiles = [], initialProfileId, ownedSharedProfiles = [], incomingSharedProfiles = [], onSelectIncomingProfile, onImportProfileFile }) => {
 	const [selectedProgramId, setSelectedProgramId] = (0, import_react.useState)(initialProgramId || activeProgramId);
 	const [activeTab, setActiveTab] = (0, import_react.useState)(initialTab || "link");
 	const [linkChannel, setLinkChannel] = (0, import_react.useState)("live");
@@ -64360,10 +65861,23 @@ var ShareModal = ({ isOpen, onClose, shareUrl, liveShareUrl, publicShareUrl, pro
 	const [gmailStatus, setGmailStatus] = (0, import_react.useState)(null);
 	const [confirmDeleteId, setConfirmDeleteId] = (0, import_react.useState)(null);
 	const [isSigningIn, setIsSigningIn] = (0, import_react.useState)(false);
+	const [selectedProfileIdForShare, setSelectedProfileIdForShare] = (0, import_react.useState)(initialProfileId || "__current__");
+	const [profileShareCustomName, setProfileShareCustomName] = (0, import_react.useState)("");
+	const [profileGmailInput, setProfileGmailInput] = (0, import_react.useState)("");
+	const [profileAllowedEmails, setProfileAllowedEmails] = (0, import_react.useState)([]);
+	const [isSavingProfileCloud, setIsSavingProfileCloud] = (0, import_react.useState)(false);
+	const [profileShareStatus, setProfileShareStatus] = (0, import_react.useState)(null);
+	const [copiedProfileLink, setCopiedProfileLink] = (0, import_react.useState)(false);
+	const [confirmDeleteProfileCloudId, setConfirmDeleteProfileCloudId] = (0, import_react.useState)(null);
+	const profileFileInputRef = (0, import_react.useRef)(null);
 	(0, import_react.useEffect)(() => {
 		if (isOpen) {
 			setSelectedProgramId(initialProgramId || activeProgramId || programs[0]?.id || "");
 			if (initialTab) setActiveTab(initialTab);
+			setSelectedProfileIdForShare(initialProfileId || "__current__");
+			setProfileShareCustomName("");
+			setProfileShareStatus(null);
+			setConfirmDeleteProfileCloudId(null);
 			setGmailStatus(null);
 			setConfirmDeleteId(null);
 			setZipStatus(null);
@@ -64382,6 +65896,7 @@ var ShareModal = ({ isOpen, onClose, shareUrl, liveShareUrl, publicShareUrl, pro
 	}, [
 		isOpen,
 		initialProgramId,
+		initialProfileId,
 		initialTab,
 		activeProgramId,
 		programs,
@@ -64403,6 +65918,34 @@ var ShareModal = ({ isOpen, onClose, shareUrl, liveShareUrl, publicShareUrl, pro
 		else setAllowedEmails([]);
 		setGmailStatus(null);
 	}, [selectedProgram?.id, existingOwnedRecord?.id]);
+	const activeShareProfileBase = (0, import_react.useMemo)(() => {
+		if (selectedProfileIdForShare && selectedProfileIdForShare !== "__current__") {
+			const found = savedProfiles.find((p) => p.id === selectedProfileIdForShare);
+			if (found) return found;
+		}
+		return currentProfileSnapshot || savedProfiles[0] || null;
+	}, [
+		selectedProfileIdForShare,
+		savedProfiles,
+		currentProfileSnapshot
+	]);
+	const resolvedShareProfile = (0, import_react.useMemo)(() => {
+		if (!activeShareProfileBase) return null;
+		const customName = profileShareCustomName.trim();
+		return customName ? {
+			...activeShareProfileBase,
+			name: sanitizeProfileName(customName, activeShareProfileBase.name)
+		} : activeShareProfileBase;
+	}, [activeShareProfileBase, profileShareCustomName]);
+	const existingOwnedCloudProfile = (0, import_react.useMemo)(() => {
+		if (!activeShareProfileBase) return void 0;
+		return ownedSharedProfiles.find((sp) => sp.id === activeShareProfileBase.sourceProfileId || sp.id.endsWith(`_${activeShareProfileBase.id.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 64)}`));
+	}, [ownedSharedProfiles, activeShareProfileBase]);
+	(0, import_react.useEffect)(() => {
+		if (existingOwnedCloudProfile) setProfileAllowedEmails(existingOwnedCloudProfile.allowedEmails || []);
+		else setProfileAllowedEmails([]);
+		setProfileShareStatus(null);
+	}, [activeShareProfileBase?.id, existingOwnedCloudProfile?.id]);
 	if (!isOpen) return null;
 	const PREVIEW_APP_URL = linkChannel === "live" ? liveShareUrl || shareUrl || "https://ais-dev-gsazf4cqeqafpukoyfb7zv-280158843747.europe-west2.run.app" : publicShareUrl || "https://ais-pre-gsazf4cqeqafpukoyfb7zv-280158843747.europe-west2.run.app";
 	const handleForceRefreshAppVersion = async () => {
@@ -64943,6 +66486,135 @@ var ShareModal = ({ isOpen, onClose, shareUrl, liveShareUrl, publicShareUrl, pro
 	const encodedCustomUrl = encodeURIComponent(customProgramUrl);
 	const telegramShare = `https://t.me/share/url?url=${encodedCustomUrl}&text=${shareText}`;
 	const whatsappShare = `https://api.whatsapp.com/send?text=${shareText}%20${encodedCustomUrl}`;
+	const profileSummaryMeta = resolvedShareProfile ? buildProfileShareSummary(resolvedShareProfile) : null;
+	const encodedProfileHash = resolvedShareProfile ? encodeProfilePayload(resolvedShareProfile) : "";
+	const profileShareUrl = encodedProfileHash ? `${PREVIEW_APP_URL}#import_profile=${encodedProfileHash}` : PREVIEW_APP_URL;
+	const profileWheelOptions = [...currentProfileSnapshot ? [{
+		value: "__current__",
+		label: `მიმდინარე აქტიური (${currentProfileSnapshot.name})`
+	}] : [], ...savedProfiles.map((p) => ({
+		value: p.id,
+		label: p.name
+	}))];
+	const handleCopyProfileUrl = async () => {
+		await copyToClipboard(profileShareUrl, "custom");
+		setCopiedProfileLink(true);
+		setTimeout(() => setCopiedProfileLink(false), 2500);
+	};
+	const handleNativeShareProfile = async () => {
+		if (!resolvedShareProfile) return;
+		const msg = `ჩემი G50 fitplan პროფილი „${resolvedShareProfile.name}“ — ყველა პარამეტრით (ფერი, ფონტი, შეტყობინებები) და ვარჯიშებით (${resolvedShareProfile.activeProgramTitle}). გახსენი და დააყენე შენთანაც!`;
+		if (isNativeAndroidWorkoutSupported()) {
+			if (!await shareNativeText({
+				title: `G50 fitplan პროფილი — ${resolvedShareProfile.name}`,
+				subject: `G50 fitplan — ${resolvedShareProfile.name}`,
+				text: `${msg}\n${profileShareUrl}`
+			})) await handleCopyProfileUrl();
+			return;
+		}
+		if (navigator.share) try {
+			await navigator.share({
+				title: `G50 fitplan პროფილი — ${resolvedShareProfile.name}`,
+				text: msg,
+				url: profileShareUrl
+			});
+		} catch {}
+		else await handleCopyProfileUrl();
+	};
+	const handleAddProfileEmailChip = () => {
+		const clean = normalizeGmail(profileGmailInput);
+		if (!clean) return;
+		if (!isValidGmailOrEmail(clean)) {
+			setProfileShareStatus({
+				type: "error",
+				text: "მიუთითეთ სწორი Gmail მისამართი."
+			});
+			return;
+		}
+		if (authUser?.email && normalizeGmail(authUser.email) === clean) {
+			setProfileShareStatus({
+				type: "error",
+				text: "საკუთარი Gmail უკვე წვდომის მფლობელია."
+			});
+			return;
+		}
+		if (!profileAllowedEmails.includes(clean)) setProfileAllowedEmails((prev) => [...prev, clean]);
+		setProfileGmailInput("");
+		setProfileShareStatus(null);
+	};
+	const handlePublishProfileToGmail = async () => {
+		if (!resolvedShareProfile) return;
+		if (!authUser || !authUser.emailVerified) {
+			setProfileShareStatus({
+				type: "error",
+				text: "გაიარეთ Google ავტორიზაცია."
+			});
+			return;
+		}
+		const finalEmails = [...profileAllowedEmails];
+		if (profileGmailInput.trim()) {
+			const clean = normalizeGmail(profileGmailInput);
+			if (!isValidGmailOrEmail(clean)) {
+				setProfileShareStatus({
+					type: "error",
+					text: "მიუთითეთ სწორი Gmail მისამართი."
+				});
+				return;
+			}
+			if (!finalEmails.includes(clean)) finalEmails.push(clean);
+			setProfileAllowedEmails(finalEmails);
+			setProfileGmailInput("");
+		}
+		if (finalEmails.length === 0) {
+			setProfileShareStatus({
+				type: "error",
+				text: "ჩაწერეთ მინიმუმ ერთი მეგობრის Gmail მისამართი."
+			});
+			return;
+		}
+		setIsSavingProfileCloud(true);
+		setProfileShareStatus(null);
+		try {
+			await upsertSharedAppProfile({
+				existingDocId: existingOwnedCloudProfile?.id,
+				profile: resolvedShareProfile,
+				allowedEmails: finalEmails
+			});
+			setProfileShareStatus({
+				type: "success",
+				text: `პროფილი „${resolvedShareProfile.name}“ ყველა პარამეტრითა და ვარჯიშით გაზიარდა (${finalEmails.length} მეგობართან) ✓`
+			});
+		} catch (err) {
+			console.error("Failed to publish shared profile:", err);
+			setProfileShareStatus({
+				type: "error",
+				text: "პროფილის გაზიარება ვერ მოხერხდა. შეამოწმეთ კავშირი."
+			});
+		} finally {
+			setIsSavingProfileCloud(false);
+		}
+	};
+	const handleRevokeProfileEmail = async (shared, emailToRemove) => {
+		const nextEmails = shared.allowedEmails.filter((e) => e !== emailToRemove);
+		try {
+			await updateSharedProfileEmails(shared.id, nextEmails);
+			if (existingOwnedCloudProfile?.id === shared.id) setProfileAllowedEmails(nextEmails);
+		} catch (err) {
+			console.error("Failed to revoke profile email:", err);
+		}
+	};
+	const handleDeleteOwnedCloudProfile = async (profileId) => {
+		try {
+			await deleteSharedAppProfile(profileId);
+			setConfirmDeleteProfileCloudId(null);
+			setProfileShareStatus({
+				type: "success",
+				text: "გაზიარებული პროფილი წაიშალა."
+			});
+		} catch (err) {
+			console.error("Failed to delete shared profile:", err);
+		}
+	};
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 		className: "fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-sm animate-in fade-in",
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -64963,14 +66635,14 @@ var ShareModal = ({ isOpen, onClose, shareUrl, liveShareUrl, publicShareUrl, pro
 						className: "min-w-0",
 						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h3", {
 							className: "text-lg sm:text-xl font-black text-slate-900 dark:text-white flex items-center gap-1.5",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: activeTab === "apk" ? "APK ფაილის გაზიარება" : "სპლიტისა და აპის გაზიარება" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sparkles, { className: "w-4 h-4 text-orange-500 shrink-0" })]
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: activeTab === "apk" ? "APK ფაილის გაზიარება" : activeTab === "profile" ? "სრული პროფილის გაზიარება" : "სპლიტისა და აპის გაზიარება" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sparkles, { className: "w-4 h-4 text-orange-500 shrink-0" })]
 						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 							className: "text-xs text-slate-500 dark:text-slate-400",
-							children: "გაუზიარეთ სპლიტი ბმულით, ZIP-ით, Gmail-ით ან გააზიარეთ Android APK ფაილი"
+							children: activeTab === "profile" ? "მიჰყვება აპის ყველა მონიშნული პარამეტრი, ფერები, შეტყობინებები და ვარჯიშები" : "გაუზიარეთ სრული პროფილი, სპლიტი ბმულით/ZIP-ით/Gmail-ით ან Android APK"
 						})]
 					})]
 				}),
-				activeTab !== "apk" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				activeTab !== "apk" && activeTab !== "profile" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 space-y-2.5 mb-4",
 					children: [
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -65009,42 +66681,394 @@ var ShareModal = ({ isOpen, onClose, shareUrl, liveShareUrl, publicShareUrl, pro
 					]
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "grid grid-cols-4 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 mb-4",
+					className: "grid grid-cols-5 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 mb-4",
 					children: [
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 							type: "button",
+							onClick: () => setActiveTab("profile"),
+							className: `py-2 px-1 rounded-lg text-[10px] sm:text-xs font-bold flex items-center justify-center gap-1 transition-all relative ${activeTab === "profile" ? "bg-white dark:bg-slate-900 text-orange-600 dark:text-orange-400 shadow-sm" : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"}`,
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)(User$1, { className: "w-3.5 h-3.5 shrink-0" }),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "truncate",
+									children: "პროფილი"
+								}),
+								incomingSharedProfiles.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "px-1 rounded-full bg-emerald-600 text-white text-[9px] font-black",
+									children: incomingSharedProfiles.length
+								})
+							]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
 							onClick: () => setActiveTab("link"),
-							className: `py-2 px-1.5 rounded-lg text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 transition-all ${activeTab === "link" ? "bg-white dark:bg-slate-900 text-orange-600 dark:text-orange-400 shadow-sm" : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"}`,
+							className: `py-2 px-1 rounded-lg text-[10px] sm:text-xs font-bold flex items-center justify-center gap-1 transition-all ${activeTab === "link" ? "bg-white dark:bg-slate-900 text-orange-600 dark:text-orange-400 shadow-sm" : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"}`,
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Film, { className: "w-3.5 h-3.5 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "ბმული" })]
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 							type: "button",
 							onClick: () => setActiveTab("zip"),
-							className: `py-2 px-1.5 rounded-lg text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 transition-all ${activeTab === "zip" ? "bg-white dark:bg-slate-900 text-orange-600 dark:text-orange-400 shadow-sm" : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"}`,
+							className: `py-2 px-1 rounded-lg text-[10px] sm:text-xs font-bold flex items-center justify-center gap-1 transition-all ${activeTab === "zip" ? "bg-white dark:bg-slate-900 text-orange-600 dark:text-orange-400 shadow-sm" : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"}`,
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(FileArchive, { className: "w-3.5 h-3.5 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "ZIP" })]
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 							type: "button",
 							onClick: () => setActiveTab("apk"),
-							className: `py-2 px-1.5 rounded-lg text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 transition-all ${activeTab === "apk" ? "bg-white dark:bg-slate-900 text-emerald-600 dark:text-emerald-400 shadow-sm" : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"}`,
+							className: `py-2 px-1 rounded-lg text-[10px] sm:text-xs font-bold flex items-center justify-center gap-1 transition-all ${activeTab === "apk" ? "bg-white dark:bg-slate-900 text-emerald-600 dark:text-emerald-400 shadow-sm" : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"}`,
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Smartphone, { className: "w-3.5 h-3.5 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "APK" })]
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 							type: "button",
 							onClick: () => setActiveTab("gmail"),
-							className: `py-2 px-1.5 rounded-lg text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 transition-all relative ${activeTab === "gmail" ? "bg-white dark:bg-slate-900 text-orange-600 dark:text-orange-400 shadow-sm" : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"}`,
+							className: `py-2 px-1 rounded-lg text-[10px] sm:text-xs font-bold flex items-center justify-center gap-1 transition-all relative ${activeTab === "gmail" ? "bg-white dark:bg-slate-900 text-orange-600 dark:text-orange-400 shadow-sm" : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"}`,
 							children: [
 								/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Mail, { className: "w-3.5 h-3.5 shrink-0" }),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Gmail" }),
 								incomingSharedSplits.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									className: "px-1.5 py-0.2 rounded-full bg-orange-600 text-white text-[10px] font-black",
+									className: "px-1 rounded-full bg-orange-600 text-white text-[9px] font-black",
 									children: incomingSharedSplits.length
 								})
 							]
 						})
 					]
 				}),
-				activeTab === "link" ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+				activeTab === "profile" ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "space-y-4",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+							ref: profileFileInputRef,
+							type: "file",
+							accept: ".json,.fitplan-profile.json,application/json",
+							onChange: (e) => {
+								const file = e.target.files?.[0];
+								if (file && onImportProfileFile) {
+									onImportProfileFile(file);
+									onClose();
+								}
+								e.target.value = "";
+							},
+							className: "hidden"
+						}),
+						resolvedShareProfile && profileSummaryMeta && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 space-y-3",
+							children: [
+								profileWheelOptions.length > 1 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "space-y-1",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400",
+										children: "აირჩიე გასაზიარებელი პროფილი"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(WheelSelect, {
+										value: selectedProfileIdForShare,
+										options: profileWheelOptions,
+										onChange: (val) => setSelectedProfileIdForShare(val),
+										modalTitle: "აირჩიე პროფილი",
+										triggerLabel: resolvedShareProfile.name,
+										triggerClassName: "w-full justify-between px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-bold text-slate-900 dark:text-white hover:border-orange-500/50 transition-colors text-left"
+									})]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "space-y-1",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+										className: "block text-[11px] font-bold text-slate-500 dark:text-slate-400",
+										children: "გასაზიარებელი პროფილის სახელი (არასავალდებულო)"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+										type: "text",
+										value: profileShareCustomName,
+										onChange: (e) => setProfileShareCustomName(e.target.value),
+										placeholder: activeShareProfileBase?.name || "ჩემი სრული პროფილი",
+										maxLength: 100,
+										className: "w-full min-h-[40px] px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-bold text-slate-900 dark:text-white outline-none focus:border-orange-500"
+									})]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed space-y-1 pt-1 border-t border-slate-200 dark:border-slate-700/70",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "font-bold text-slate-900 dark:text-white flex items-center gap-1.5",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "w-2.5 h-2.5 rounded-full shrink-0",
+												style: { backgroundColor: profileSummaryMeta.themeHex }
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "პროფილს მიჰყვება ყველა პარამეტრი და ვარჯიში:" })]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", { children: [
+											profileSummaryMeta.themeName,
+											" · ",
+											profileSummaryMeta.modeLabel,
+											" · მენიუ:",
+											" ",
+											profileSummaryMeta.menuLabel,
+											" · ",
+											profileSummaryMeta.fontLabel
+										] }),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", { children: [
+											"სპლიტი: ",
+											resolvedShareProfile.activeProgramTitle,
+											" (",
+											profileSummaryMeta.trainingDaysCount,
+											" დღე · ",
+											profileSummaryMeta.exercisesCount,
+											" ",
+											"ვარჯიში)",
+											profileSummaryMeta.customProgramsCount > 0 ? ` · +${profileSummaryMeta.customProgramsCount} მორგებული პროგრამა` : ""
+										] }),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", { children: [
+											"ასისტენტი: ",
+											profileSummaryMeta.coachLabel,
+											" · სლოგანები:",
+											" ",
+											profileSummaryMeta.slogansLabel,
+											" · შეხსენება: ",
+											profileSummaryMeta.reminderLabel
+										] })
+									]
+								})
+							]
+						}),
+						encodedProfileHash && resolvedShareProfile && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "p-3.5 rounded-2xl bg-orange-500/10 border border-orange-500/30 space-y-2.5",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex items-center justify-between gap-2",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+										className: "text-xs font-bold text-orange-600 dark:text-orange-400 flex items-center gap-1.5",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Link2, { className: "w-4 h-4 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "პროფილის პირდაპირი ბმული" })]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex items-center gap-1",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+											type: "button",
+											onClick: () => setLinkChannel("live"),
+											className: `px-2 py-0.5 rounded text-[10px] font-bold ${linkChannel === "live" ? "bg-orange-600 text-white" : "bg-white/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300"}`,
+											children: "Live"
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+											type: "button",
+											onClick: () => setLinkChannel("public"),
+											className: `px-2 py-0.5 rounded text-[10px] font-bold ${linkChannel === "public" ? "bg-orange-600 text-white" : "bg-white/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300"}`,
+											children: "Pre"
+										})]
+									})]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex items-center gap-2 p-2 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+										type: "text",
+										readOnly: true,
+										value: profileShareUrl,
+										className: "bg-transparent flex-1 text-xs text-slate-800 dark:text-slate-200 font-mono outline-none select-all truncate"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										onClick: handleCopyProfileUrl,
+										className: `px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all shrink-0 ${copiedProfileLink ? "bg-emerald-500 text-white" : "bg-orange-600 hover:bg-orange-500 text-white shadow-sm"}`,
+										children: [copiedProfileLink ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-3.5 h-3.5" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Copy, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: copiedProfileLink ? "დაკოპირდა" : "კოპირება" })]
+									})]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "grid grid-cols-2 gap-2",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("a", {
+										href: `https://t.me/share/url?url=${encodeURIComponent(profileShareUrl)}&text=${encodeURIComponent(`ჩემი G50 fitplan პროფილი „${resolvedShareProfile.name}“ ყველა პარამეტრითა და ვარჯიშით:`)}`,
+										target: "_blank",
+										rel: "noopener noreferrer",
+										className: "flex items-center justify-center gap-1.5 py-2 rounded-xl bg-[#229ED9]/10 hover:bg-[#229ED9]/20 text-[#229ED9] text-xs font-bold border border-[#229ED9]/20",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Send, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Telegram" })]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("a", {
+										href: `https://api.whatsapp.com/send?text=${encodeURIComponent(`ჩემი G50 fitplan პროფილი „${resolvedShareProfile.name}“: ${profileShareUrl}`)}`,
+										target: "_blank",
+										rel: "noopener noreferrer",
+										className: "flex items-center justify-center gap-1.5 py-2 rounded-xl bg-[#25D366]/10 hover:bg-[#25D366]/20 text-[#25D366] text-xs font-bold border border-[#25D366]/20",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(MessageCircle, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "WhatsApp" })]
+									})]
+								}),
+								(isNativeAndroid || typeof navigator !== "undefined" && "share" in navigator) && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+									type: "button",
+									onClick: handleNativeShareProfile,
+									className: "w-full py-2 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold flex items-center justify-center gap-1.5",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Share2, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "ბმულის გაზიარება სხვა აპლიკაციით" })]
+								})
+							]
+						}),
+						resolvedShareProfile && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "grid grid-cols-2 gap-2",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								onClick: () => exportProfileAsFile(resolvedShareProfile),
+								className: "min-h-[42px] px-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-bold flex items-center justify-center gap-1.5",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(FileJson, { className: "w-4 h-4 text-orange-500 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "ფაილად გაზიარება" })]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								onClick: () => profileFileInputRef.current?.click(),
+								className: "min-h-[42px] px-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-bold flex items-center justify-center gap-1.5",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Upload, { className: "w-4 h-4 text-emerald-500 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "ფაილიდან შემოტანა" })]
+							})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center justify-between gap-2",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+									className: "text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Mail, { className: "w-4 h-4 text-orange-500" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "მეგობრის Gmail-ით გაზიარება (Cloud)" })]
+								}), authUser?.email && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "text-[10px] text-slate-500 truncate max-w-[140px]",
+									children: authUser.email
+								})]
+							}), !authUser ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "text-center space-y-2 py-1",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+									className: "text-[11px] text-slate-500 dark:text-slate-400",
+									children: "Gmail მისამართებით პირდაპირ გასაზიარებლად გაიარეთ Google ავტორიზაცია."
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+									type: "button",
+									onClick: handleSignInClick,
+									disabled: isSigningIn,
+									className: "px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-60",
+									children: [isSigningIn ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoaderCircle, { className: "w-3.5 h-3.5 animate-spin" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LogIn, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Google-ით შესვლა" })]
+								})]
+							}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex items-center gap-2",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+										type: "email",
+										value: profileGmailInput,
+										onChange: (e) => setProfileGmailInput(e.target.value),
+										onKeyDown: (e) => {
+											if (e.key === "Enter") {
+												e.preventDefault();
+												handleAddProfileEmailChip();
+											}
+										},
+										placeholder: "friend@gmail.com",
+										className: "flex-1 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white outline-none focus:border-orange-500"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										onClick: handleAddProfileEmailChip,
+										className: "px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold flex items-center gap-1 shrink-0",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(UserPlus, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "დამატება" })]
+									})]
+								}),
+								profileAllowedEmails.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "flex flex-wrap gap-1.5",
+									children: profileAllowedEmails.map((em) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+										className: "inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-medium text-slate-700 dark:text-slate-200",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: em }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+											type: "button",
+											onClick: () => setProfileAllowedEmails((prev) => prev.filter((item) => item !== em)),
+											className: "text-slate-400 hover:text-rose-500",
+											"aria-label": `წაშლა: ${em}`,
+											children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X$1, { className: "w-3 h-3" })
+										})]
+									}, em))
+								}),
+								profileShareStatus && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: `text-[11px] font-semibold px-3 py-2 rounded-xl ${profileShareStatus.type === "success" ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30" : "bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30"}`,
+									children: profileShareStatus.text
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+									type: "button",
+									onClick: handlePublishProfileToGmail,
+									disabled: isSavingProfileCloud || !resolvedShareProfile,
+									className: "w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-sm disabled:opacity-60",
+									children: [isSavingProfileCloud ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoaderCircle, { className: "w-4 h-4 animate-spin" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Send, { className: "w-4 h-4" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: existingOwnedCloudProfile ? "გაზიარებული პროფილის განახლება" : "პროფილის გაზიარება Gmail-ზე" })]
+								}),
+								incomingSharedProfiles.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "space-y-2 pt-2 border-t border-slate-200 dark:border-slate-700",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h4", {
+										className: "text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400",
+										children: [
+											"ჩემთან გაზიარებული პროფილები (",
+											incomingSharedProfiles.length,
+											")"
+										]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "space-y-1.5 max-h-40 overflow-y-auto",
+										children: incomingSharedProfiles.map((sp) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-between gap-2",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "min-w-0",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+													className: "text-xs font-bold text-slate-900 dark:text-white truncate",
+													children: sp.profileName
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "text-[10px] text-slate-500 dark:text-slate-400 truncate",
+													children: [
+														sp.ownerEmail,
+														" · ",
+														sp.activeProgramTitle
+													]
+												})]
+											}), onSelectIncomingProfile && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+												type: "button",
+												onClick: () => {
+													onSelectIncomingProfile(sp);
+													onClose();
+												},
+												className: "px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold flex items-center gap-1 shrink-0",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Download, { className: "w-3 h-3" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "არჩევა" })]
+											})]
+										}, sp.id))
+									})]
+								}),
+								ownedSharedProfiles.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "space-y-2 pt-2 border-t border-slate-200 dark:border-slate-700",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h4", {
+										className: "text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400",
+										children: [
+											"ჩემი გაზიარებული პროფილები (",
+											ownedSharedProfiles.length,
+											")"
+										]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "space-y-1.5 max-h-40 overflow-y-auto",
+										children: ownedSharedProfiles.map((sp) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-1.5",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "flex items-center justify-between gap-2",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "min-w-0",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+														className: "text-xs font-bold text-slate-900 dark:text-white truncate",
+														children: sp.profileName
+													}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+														className: "text-[10px] text-slate-500",
+														children: [sp.allowedEmails.length, " მეგობარი"]
+													})]
+												}), confirmDeleteProfileCloudId === sp.id ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "flex items-center gap-1 shrink-0",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+														type: "button",
+														onClick: () => handleDeleteOwnedCloudProfile(sp.id),
+														className: "px-2 py-1 rounded bg-rose-600 text-white text-[10px] font-bold",
+														children: "წაშლა"
+													}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+														type: "button",
+														onClick: () => setConfirmDeleteProfileCloudId(null),
+														className: "px-2 py-1 rounded bg-slate-200 dark:bg-slate-700 text-[10px] font-bold",
+														children: "არა"
+													})]
+												}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+													type: "button",
+													onClick: () => setConfirmDeleteProfileCloudId(sp.id),
+													className: "p-1.5 rounded-lg text-slate-400 hover:text-rose-500",
+													title: "გაზიარების გაუქმება",
+													children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash2, { className: "w-3.5 h-3.5" })
+												})]
+											}), sp.allowedEmails.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+												className: "flex flex-wrap gap-1",
+												children: sp.allowedEmails.map((em) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+													className: "inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] text-slate-600 dark:text-slate-300",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: em }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+														type: "button",
+														onClick: () => handleRevokeProfileEmail(sp, em),
+														className: "text-slate-400 hover:text-rose-500",
+														children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X$1, { className: "w-2.5 h-2.5" })
+													})]
+												}, em))
+											})]
+										}, sp.id))
+									})]
+								})
+							] })]
+						})
+					]
+				}) : activeTab === "link" ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
 					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between gap-2.5 mb-4",
 						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -75557,639 +77581,6 @@ function useReducedMotion() {
 }
 // node_modules/motion/dist/es/react.mjs
 var motion = motion$1;
-// src/types/theme.ts
-var FONT_FAMILY_OPTIONS = [
-	{
-		id: "sport_pair",
-		name: "ALK Sanet + Barlow & Roboto",
-		fontFamilyCss: "\"Noto Sans Georgian\", \"Roboto\", sans-serif",
-		headingFontFamilyCss: "\"ALK Sanet\", \"Barlow Condensed\", \"Noto Sans Georgian\", sans-serif",
-		monoFontFamilyCss: "\"Barlow Condensed\", \"Roboto\", \"Noto Sans Georgian\", sans-serif",
-		tagline: "მთავარი სპორტული სტილი: მთავრული სათაურები + მკაფიო ტექსტი"
-	},
-	{
-		id: "firago",
-		name: "FiraGO",
-		fontFamilyCss: "\"FiraGO\", \"Noto Sans Georgian\", sans-serif",
-		headingFontFamilyCss: "\"FiraGO\", \"Noto Sans Georgian\", sans-serif",
-		monoFontFamilyCss: "\"FiraGO\", \"Noto Sans Georgian\", sans-serif",
-		tagline: "ერთიანი ქართული/ინგლისური გეომეტრია + Tabular ციფრები"
-	},
-	{
-		id: "fira",
-		name: "Fira Code",
-		fontFamilyCss: "\"Fira Code\", \"Noto Sans Georgian\", monospace",
-		tagline: "კოდისა და სპორტული მონაცემების ტექნიკური დიზაინი"
-	},
-	{
-		id: "calibri",
-		name: "Calibri",
-		fontFamilyCss: "\"Calibri\", \"Carlito\", \"Noto Sans Georgian\", sans-serif",
-		tagline: "კლასიკური და კომფორტული შრიფტი"
-	}
-];
-var THEME_OPTIONS = [
-	{
-		id: "system",
-		name: "სისტემის ფერი",
-		tagline: "ტელეფონის სისტემური პალიტრა (Material You)",
-		primaryHex: "#2563eb",
-		accentHex: "#3b82f6",
-		badge: "სისტემური"
-	},
-	{
-		id: "orange",
-		name: "ნარინჯისფერი",
-		tagline: "კლასიკური ენერგია და ძალა",
-		primaryHex: "#ea580c",
-		accentHex: "#f97316",
-		badge: "კლასიკური"
-	},
-	{
-		id: "emerald",
-		name: "ზურმუხტისფერი",
-		tagline: "ჯანმრთელობა, ბუნება და სიცოცხლე",
-		primaryHex: "#059669",
-		accentHex: "#10b981",
-		badge: "პოპულარული"
-	},
-	{
-		id: "cyan",
-		name: "ოკეანისფერი",
-		tagline: "სუფთა ცისფერი, ელექტრო ენერგია",
-		primaryHex: "#0891b2",
-		accentHex: "#06b6d4",
-		badge: "თანამედროვე"
-	},
-	{
-		id: "purple",
-		name: "იასამნისფერი",
-		tagline: "სამეფო იასამნისფერი & ნეონი",
-		primaryHex: "#9333ea",
-		accentHex: "#a855f7",
-		badge: "პრემიუმი"
-	},
-	{
-		id: "crimson",
-		name: "ცეცხლოვანი წითელი",
-		tagline: "მაღალი ადრენალინი & ინტენსივობა",
-		primaryHex: "#dc2626",
-		accentHex: "#ef4444",
-		badge: "ინტენსიური"
-	},
-	{
-		id: "amber",
-		name: "ოქროსფერი ქარვა",
-		tagline: "ჩემპიონის ოქრო და მოტივაცია",
-		primaryHex: "#d97706",
-		accentHex: "#f59e0b",
-		badge: "ჩემპიონი"
-	},
-	{
-		id: "rose",
-		name: "ნეონ ვარდისფერი",
-		tagline: "კაშკაშა, ექსპრესიული სტილი",
-		primaryHex: "#e11d48",
-		accentHex: "#f43f5e",
-		badge: "კაშკაშა"
-	},
-	{
-		id: "slate",
-		name: "მინიმალისტური გრაფიტი",
-		tagline: "მკაცრი, დახვეწილი მონოქრომი",
-		primaryHex: "#475569",
-		accentHex: "#64748b",
-		badge: "მინიმალისტური"
-	}
-];
-var MENU_STYLE_OPTIONS = [
-	{
-		id: "classic",
-		name: "კლასიკური",
-		description: "სუფთა მინიმალისტური ფონი ფერადი აქცენტებითა და ლოგოთი"
-	},
-	{
-		id: "tinted",
-		name: "შეფერილი მინა",
-		description: "რბილი, ელეგანტური ფერადი მინის ეფექტი და განათება"
-	},
-	{
-		id: "vibrant",
-		name: "მკვეთრი ფერადი",
-		description: "სრულად ფერადი მენიუს ზოლი თეთრი კონტრასტული ელემენტებით"
-	},
-	{
-		id: "dark",
-		name: "ღამის გრაფიტი",
-		description: "ღრმა მუქი მენიუ ნეონის ფერადი კონტურითა და დეტალებით"
-	}
-];
-var COACH_SIZE_OPTIONS = [
-	{
-		id: "xs",
-		shortLabel: "XS",
-		name: "მინი",
-		scale: .65
-	},
-	{
-		id: "sm",
-		shortLabel: "S",
-		name: "პატარა",
-		scale: .85
-	},
-	{
-		id: "md",
-		shortLabel: "M",
-		name: "საშუალო",
-		scale: 1
-	},
-	{
-		id: "lg",
-		shortLabel: "L",
-		name: "დიდი",
-		scale: 1.35
-	},
-	{
-		id: "xl",
-		shortLabel: "XL",
-		name: "ძალიან დიდი",
-		scale: 1.8
-	},
-	{
-		id: "xxl",
-		shortLabel: "XXL",
-		name: "მაქსიმალური",
-		scale: 2.3
-	}
-];
-function clampCoachScale(scale) {
-	if (typeof scale !== "number" || Number.isNaN(scale)) return 1;
-	return Math.round(Math.max(.55, Math.min(2.5, scale)) * 100) / 100;
-}
-var COACH_FRAME_OPTIONS = [
-	{
-		id: "circle",
-		name: "მრგვალი",
-		outerRadiusCss: "9999px",
-		innerRadiusCss: "9999px",
-		rimYNormalized: 92,
-		fullPathNormalized: "M 0 50 A 50 50 0 1 0 100 50 A 50 50 0 1 0 0 50 Z",
-		popOutBottomPathNormalized: "L 77.1 92 A 50 50 0 0 1 22.9 92 Z"
-	},
-	{
-		id: "squircle",
-		name: "რბილი კვადრატი",
-		outerRadiusCss: "26%",
-		innerRadiusCss: "24%",
-		rimYNormalized: 92,
-		fullPathNormalized: "M 26 0 L 74 0 Q 100 0 100 26 L 100 74 Q 100 100 74 100 L 26 100 Q 0 100 0 74 L 0 26 Q 0 0 26 0 Z",
-		popOutBottomPathNormalized: "L 92 92 Q 86 100 74 100 L 26 100 Q 14 100 8 92 Z"
-	},
-	{
-		id: "square",
-		name: "კვადრატი",
-		outerRadiusCss: "12px",
-		innerRadiusCss: "9px",
-		rimYNormalized: 94,
-		fullPathNormalized: "M 12 0 L 88 0 Q 100 0 100 12 L 100 88 Q 100 100 88 100 L 12 100 Q 0 100 0 88 L 0 12 Q 0 0 12 0 Z",
-		popOutBottomPathNormalized: "L 97 94 Q 94 100 88 100 L 12 100 Q 6 100 3 94 Z"
-	},
-	{
-		id: "octagon",
-		name: "რვაკუთხედი",
-		outerRadiusCss: "0px",
-		innerRadiusCss: "0px",
-		clipPathCss: "polygon(29% 0%, 71% 0%, 100% 29%, 100% 71%, 71% 100%, 29% 100%, 0% 71%, 0% 29%)",
-		rimYNormalized: 90,
-		fullPathNormalized: "M 29 0 L 71 0 L 100 29 L 100 71 L 71 100 L 29 100 L 0 71 L 0 29 Z",
-		popOutBottomPathNormalized: "L 81 90 L 71 100 L 29 100 L 19 90 Z"
-	},
-	{
-		id: "hexagon",
-		name: "ექვსკუთხედი",
-		outerRadiusCss: "0px",
-		innerRadiusCss: "0px",
-		clipPathCss: "polygon(50% 0%, 96% 25%, 96% 75%, 50% 100%, 4% 75%, 4% 25%)",
-		rimYNormalized: 84,
-		fullPathNormalized: "M 50 0 L 96 25 L 96 75 L 50 100 L 4 75 L 4 25 Z",
-		popOutBottomPathNormalized: "L 79 84 L 50 100 L 21 84 Z"
-	},
-	{
-		id: "shield",
-		name: "ფარი",
-		outerRadiusCss: "0px",
-		innerRadiusCss: "0px",
-		clipPathCss: "polygon(50% 0%, 96% 14%, 92% 62%, 50% 100%, 8% 62%, 4% 14%)",
-		rimYNormalized: 82,
-		fullPathNormalized: "M 50 0 L 96 14 L 92 62 L 50 100 L 8 62 L 4 14 Z",
-		popOutBottomPathNormalized: "L 70 82 L 50 100 L 30 82 Z"
-	}
-];
-function getCoachFrameOption(id) {
-	return COACH_FRAME_OPTIONS.find((o) => o.id === id) || COACH_FRAME_OPTIONS[0];
-}
-var COACH_FRAME_COLOR_PALETTE = [
-	{
-		hex: "#f97316",
-		name: "ნარინჯისფერი"
-	},
-	{
-		hex: "#eab308",
-		name: "ოქროსფერი"
-	},
-	{
-		hex: "#ef4444",
-		name: "წითელი"
-	},
-	{
-		hex: "#ec4899",
-		name: "ვარდისფერი"
-	},
-	{
-		hex: "#a855f7",
-		name: "იასამნისფერი"
-	},
-	{
-		hex: "#6366f1",
-		name: "ინდიგო"
-	},
-	{
-		hex: "#3b82f6",
-		name: "ლურჯი"
-	},
-	{
-		hex: "#06b6d4",
-		name: "ცისფერი"
-	},
-	{
-		hex: "#10b981",
-		name: "ზურმუხტი"
-	},
-	{
-		hex: "#84cc16",
-		name: "ლაიმი"
-	},
-	{
-		hex: "#f8fafc",
-		name: "თეთრი"
-	},
-	{
-		hex: "#64748b",
-		name: "ტიტანი"
-	}
-];
-var COACH_BG_COLOR_PALETTE = [
-	{
-		hex: "#0f172a",
-		name: "ღამის ლურჯი"
-	},
-	{
-		hex: "#18181b",
-		name: "გრაფიტი"
-	},
-	{
-		hex: "#1e1b4b",
-		name: "ღრმა ინდიგო"
-	},
-	{
-		hex: "#064e3b",
-		name: "მუქი ზურმუხტი"
-	},
-	{
-		hex: "#7c2d12",
-		name: "ბრინჯაო"
-	},
-	{
-		hex: "#7f1d1d",
-		name: "ბორდო"
-	},
-	{
-		hex: "#581c87",
-		name: "მუქი იასამანი"
-	},
-	{
-		hex: "#0c4a6e",
-		name: "ოკეანე"
-	},
-	{
-		hex: "#ea580c",
-		name: "ცეცხლოვანი"
-	},
-	{
-		hex: "#10b981",
-		name: "ნეონ მწვანე"
-	},
-	{
-		hex: "#e2e8f0",
-		name: "ღია მარგალიტი"
-	},
-	{
-		hex: "#ffffff",
-		name: "სუფთა თეთრი"
-	}
-];
-function normalizeHexColor(hex) {
-	if (!hex || typeof hex !== "string") return null;
-	const trimmed = hex.trim();
-	if (/^#[0-9a-fA-F]{6}$/.test(trimmed)) return trimmed.toLowerCase();
-	return null;
-}
-function hexToRgbTuple(hex) {
-	const clean = hex.replace("#", "");
-	const num = parseInt(clean, 16);
-	return [
-		num >> 16 & 255,
-		num >> 8 & 255,
-		num & 255
-	];
-}
-function mixRgb(rgb, target, amount) {
-	return `rgb(${Math.round(rgb[0] + (target[0] - rgb[0]) * amount)}, ${Math.round(rgb[1] + (target[1] - rgb[1]) * amount)}, ${Math.round(rgb[2] + (target[2] - rgb[2]) * amount)})`;
-}
-var COACH_RING_OPTIONS = [
-	{
-		id: "ember",
-		name: "ცეცხლოვანი ნარინჯი",
-		idleGradient: "conic-gradient(from 0deg, #ea580c, #334155, #fb923c, #1e293b, #ea580c)",
-		speakingGradient: "conic-gradient(from 0deg, #fbbf24, #f97316, #ea580c, #fde68a, #f97316, #fbbf24)",
-		glowHex: "#f97316",
-		previewHex: "#f97316"
-	},
-	{
-		id: "gold",
-		name: "ჩემპიონის ოქრო",
-		idleGradient: "conic-gradient(from 0deg, #d97706, #451a03, #fbbf24, #292524, #d97706)",
-		speakingGradient: "conic-gradient(from 0deg, #fef08a, #fbbf24, #d97706, #fde047, #f59e0b, #fef08a)",
-		glowHex: "#fbbf24",
-		previewHex: "#eab308"
-	},
-	{
-		id: "emerald",
-		name: "ზურმუხტის ენერგია",
-		idleGradient: "conic-gradient(from 0deg, #059669, #1e293b, #34d399, #0f172a, #059669)",
-		speakingGradient: "conic-gradient(from 0deg, #6ee7b7, #10b981, #06b6d4, #a7f3d0, #10b981, #6ee7b7)",
-		glowHex: "#10b981",
-		previewHex: "#10b981"
-	},
-	{
-		id: "cyber",
-		name: "კიბერ ნეონი",
-		idleGradient: "conic-gradient(from 0deg, #06b6d4, #1e1b4b, #818cf8, #0f172a, #06b6d4)",
-		speakingGradient: "conic-gradient(from 0deg, #67e8f9, #06b6d4, #6366f1, #a5f3fc, #38bdf8, #67e8f9)",
-		glowHex: "#06b6d4",
-		previewHex: "#06b6d4"
-	},
-	{
-		id: "crimson",
-		name: "წითელი არენა",
-		idleGradient: "conic-gradient(from 0deg, #dc2626, #27272a, #fb7185, #18181b, #dc2626)",
-		speakingGradient: "conic-gradient(from 0deg, #fda4af, #f43f5e, #dc2626, #fecdd3, #ef4444, #fda4af)",
-		glowHex: "#f43f5e",
-		previewHex: "#ef4444"
-	},
-	{
-		id: "titanium",
-		name: "ტიტანის სტუდია",
-		idleGradient: "conic-gradient(from 0deg, #cbd5e1, #334155, #f8fafc, #1e293b, #cbd5e1)",
-		speakingGradient: "conic-gradient(from 0deg, #ffffff, #cbd5e1, #94a3b8, #f1f5f9, #e2e8f0, #ffffff)",
-		glowHex: "#cbd5e1",
-		previewHex: "#94a3b8"
-	}
-];
-var COACH_BG_OPTIONS = [
-	{
-		id: "studio_dark",
-		name: "სტუდიური ცეცხლი",
-		backdropCss: "radial-gradient(circle at 50% 34%, rgba(249, 115, 22, 0.36) 0%, rgba(30, 41, 59, 0.96) 56%, rgba(2, 6, 23, 1) 100%)",
-		backlightCss: "radial-gradient(circle, rgba(251, 191, 36, 0.42), transparent 70%)",
-		rimBlendRgba: "rgba(2, 6, 23, 0.65)",
-		previewCss: "radial-gradient(circle at 50% 35%, #f97316 0%, #1e293b 65%, #020617 100%)"
-	},
-	{
-		id: "midnight_indigo",
-		name: "ღამის ინდიგო",
-		backdropCss: "radial-gradient(circle at 50% 32%, rgba(99, 102, 241, 0.44) 0%, rgba(30, 27, 75, 0.96) 58%, rgba(3, 7, 18, 1) 100%)",
-		backlightCss: "radial-gradient(circle, rgba(129, 140, 248, 0.45), transparent 70%)",
-		rimBlendRgba: "rgba(3, 7, 18, 0.68)",
-		previewCss: "radial-gradient(circle at 50% 35%, #6366f1 0%, #1e1b4b 65%, #030712 100%)"
-	},
-	{
-		id: "carbon_stealth",
-		name: "კარბონი / გრაფიტი",
-		backdropCss: "radial-gradient(circle at 50% 34%, rgba(148, 163, 184, 0.24) 0%, rgba(30, 41, 59, 0.95) 55%, rgba(9, 9, 11, 1) 100%)",
-		backlightCss: "radial-gradient(circle, rgba(226, 232, 240, 0.3), transparent 70%)",
-		rimBlendRgba: "rgba(9, 9, 11, 0.68)",
-		previewCss: "radial-gradient(circle at 50% 35%, #64748b 0%, #1e293b 65%, #09090b 100%)"
-	},
-	{
-		id: "emerald_aura",
-		name: "მწვანე აურა",
-		backdropCss: "radial-gradient(circle at 50% 34%, rgba(16, 185, 129, 0.36) 0%, rgba(6, 78, 59, 0.92) 55%, rgba(2, 16, 14, 1) 100%)",
-		backlightCss: "radial-gradient(circle, rgba(52, 211, 153, 0.42), transparent 70%)",
-		rimBlendRgba: "rgba(2, 16, 14, 0.68)",
-		previewCss: "radial-gradient(circle at 50% 35%, #10b981 0%, #064e3b 65%, #022c22 100%)"
-	},
-	{
-		id: "sunset_arena",
-		name: "არენის მზის ჩასვლა",
-		backdropCss: "radial-gradient(circle at 50% 34%, rgba(244, 63, 94, 0.4) 0%, rgba(124, 45, 18, 0.92) 56%, rgba(17, 7, 10, 1) 100%)",
-		backlightCss: "radial-gradient(circle, rgba(251, 146, 60, 0.45), transparent 70%)",
-		rimBlendRgba: "rgba(17, 7, 10, 0.68)",
-		previewCss: "radial-gradient(circle at 50% 35%, #f43f5e 0%, #7c2d12 65%, #11070a 100%)"
-	},
-	{
-		id: "light_pearl",
-		name: "ნათელი სტუდია",
-		backdropCss: "radial-gradient(circle at 50% 32%, rgba(255, 255, 255, 1) 0%, rgba(226, 232, 240, 1) 64%, rgba(148, 163, 184, 0.95) 100%)",
-		backlightCss: "radial-gradient(circle, rgba(249, 115, 22, 0.25), transparent 70%)",
-		rimBlendRgba: "rgba(100, 116, 139, 0.35)",
-		previewCss: "radial-gradient(circle at 50% 35%, #ffffff 0%, #e2e8f0 65%, #94a3b8 100%)"
-	}
-];
-function getCoachRingOption(id, customColorHex) {
-	const validHex = normalizeHexColor(customColorHex);
-	if (validHex) {
-		const rgb = hexToRgbTuple(validHex);
-		const bright = mixRgb(rgb, [
-			255,
-			255,
-			255
-		], .52);
-		const deep = mixRgb(rgb, [
-			15,
-			23,
-			42
-		], .58);
-		return {
-			id: id || "ember",
-			name: "მორგებული ფერი",
-			idleGradient: `conic-gradient(from 0deg, ${validHex}, ${deep}, ${bright}, ${deep}, ${validHex})`,
-			speakingGradient: `conic-gradient(from 0deg, ${bright}, ${validHex}, #ffffff, ${validHex}, ${bright})`,
-			glowHex: validHex,
-			previewHex: validHex
-		};
-	}
-	return COACH_RING_OPTIONS.find((o) => o.id === id) || COACH_RING_OPTIONS[0];
-}
-function getCoachBgOption(id, customColorHex) {
-	const validHex = normalizeHexColor(customColorHex);
-	if (validHex) {
-		const rgb = hexToRgbTuple(validHex);
-		const lum = (.299 * rgb[0] + .587 * rgb[1] + .114 * rgb[2]) / 255;
-		const highlight = mixRgb(rgb, [
-			255,
-			255,
-			255
-		], lum > .72 ? .5 : .28);
-		const edge = mixRgb(rgb, [
-			2,
-			6,
-			23
-		], lum > .72 ? .26 : .62);
-		const rimRgb = mixRgb(rgb, [
-			2,
-			6,
-			23
-		], lum > .72 ? .35 : .72);
-		return {
-			id: id || "studio_dark",
-			name: "მორგებული ფონი",
-			backdropCss: `radial-gradient(circle at 50% 34%, ${highlight} 0%, ${validHex} 58%, ${edge} 100%)`,
-			backlightCss: `radial-gradient(circle, rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, 0.42), transparent 70%)`,
-			rimBlendRgba: rimRgb.replace("rgb(", "rgba(").replace(")", ", 0.62)"),
-			previewCss: `radial-gradient(circle at 50% 35%, ${highlight} 0%, ${validHex} 65%, ${edge} 100%)`
-		};
-	}
-	return COACH_BG_OPTIONS.find((o) => o.id === id) || COACH_BG_OPTIONS[0];
-}
-var SLOGAN_TEXT_SIZE_OPTIONS = [
-	{
-		id: "sm",
-		shortLabel: "S",
-		name: "პატარა",
-		bubbleTextClass: "text-sm sm:text-base",
-		bubbleMaxWidthClass: "max-w-[270px] sm:max-w-[320px]",
-		toastTextClass: "text-2xl sm:text-4xl md:text-5xl"
-	},
-	{
-		id: "md",
-		shortLabel: "M",
-		name: "საშუალო",
-		bubbleTextClass: "text-base sm:text-lg",
-		bubbleMaxWidthClass: "max-w-[290px] sm:max-w-[360px]",
-		toastTextClass: "text-3xl sm:text-5xl md:text-6xl"
-	},
-	{
-		id: "lg",
-		shortLabel: "L",
-		name: "დიდი",
-		bubbleTextClass: "text-lg sm:text-xl",
-		bubbleMaxWidthClass: "max-w-[310px] sm:max-w-[400px]",
-		toastTextClass: "text-4xl sm:text-6xl md:text-7xl"
-	},
-	{
-		id: "xl",
-		shortLabel: "XL",
-		name: "ძალიან დიდი",
-		bubbleTextClass: "text-xl sm:text-2xl",
-		bubbleMaxWidthClass: "max-w-[330px] sm:max-w-[440px]",
-		toastTextClass: "text-5xl sm:text-7xl md:text-8xl"
-	},
-	{
-		id: "xxl",
-		shortLabel: "XXL",
-		name: "მაქსიმალური",
-		bubbleTextClass: "text-2xl sm:text-3xl",
-		bubbleMaxWidthClass: "max-w-[350px] sm:max-w-[480px]",
-		toastTextClass: "text-5xl sm:text-7xl md:text-8xl"
-	}
-];
-function getSloganTextSizeOption(id) {
-	return SLOGAN_TEXT_SIZE_OPTIONS.find((o) => o.id === id) || SLOGAN_TEXT_SIZE_OPTIONS[2];
-}
-var COACH_MOVE_OPTIONS = [
-	{
-		id: "thumbs_up",
-		name: "მოწონება (👍)",
-		shortDesc: "მშვიდი ხელის აწევა და მოწონება"
-	},
-	{
-		id: "victory_fist",
-		name: "გამარჯვების ჟესტი",
-		shortDesc: "ცალი ხელის მაღლა აწევა"
-	},
-	{
-		id: "double_fist",
-		name: "ორმაგი მხარდაჭერა",
-		shortDesc: "ორივე მუშტის ენერგიული აწევა"
-	},
-	{
-		id: "clap",
-		name: "ტაში და აპლოდისმენტი",
-		shortDesc: "უწყვეტი ტაშის დაკვრა რგოლიდან"
-	},
-	{
-		id: "flex",
-		name: "კუნთების ჩვენება",
-		shortDesc: "ძალისა და ბიცეფსის დემონსტრაცია"
-	},
-	{
-		id: "dumbbell_curl",
-		name: "ჰანტელით ვარჯიში",
-		shortDesc: "ბიცეფსის აწევები ჰანტელით"
-	}
-];
-var DEFAULT_COACH_MOVES_BY_TIER = {
-	easy: "thumbs_up",
-	medium: "clap",
-	hard: "flex"
-};
-function getCoachMoveOption(id) {
-	return COACH_MOVE_OPTIONS.find((m) => m.id === id) || COACH_MOVE_OPTIONS[0];
-}
-var COACH_ASSISTANT_OPTIONS = [
-	{
-		id: "zhora",
-		name: "ჟორა",
-		role: "უნივერსალური AI მწვრთნელი",
-		description: "მხიარული, ენერგიული და ინტერაქტიული მწვრთნელი ანიმაციებით",
-		personaPrompt: "შენ ხარ ჟორა — ენერგიული, მეგობრული და მოტივატორი პირადი ფიტნეს მწვრთნელი. უპასუხე ხალისიანად და მკაფიოდ."
-	},
-	{
-		id: "luka",
-		name: "კოჭოია ლაშა",
-		role: "3D პერსონაჟი მწვრთნელი",
-		description: "3D ანიმაციური ასისტენტი სრული ჟესტებითა და ემოციებით",
-		personaPrompt: "შენ ხარ კოჭოია ლაშა — თავდაჯერებული, მეგობრული და ძლიერი პირადი ფიტნეს მწვრთნელი. უპასუხე მოტივაციურად, მკაფიოდ და ზუსტად."
-	},
-	{
-		id: "natia",
-		name: "ნათია მართალი",
-		role: "3D ქალი მწვრთნელი",
-		description: "ენერგიული 3D ქალი ასისტენტი სრული ჟესტებითა და ემოციებით",
-		personaPrompt: "შენ ხარ ნათია მართალი — ენერგიული, ყურადღებიანი, თავდაჯერებული და მეგობრული პირადი ფიტნეს მწვრთნელი ქალი. უპასუხე მოტივაციურად, მკაფიოდ და ზუსტად."
-	},
-	{
-		id: "custom",
-		name: "საკუთარი ასისტენტი",
-		role: "პერსონალური პროფილი",
-		description: "დაარქვი სასურველი სახელი და ატვირთე საკუთარი ფოტო",
-		personaPrompt: "შენ ხარ მომხმარებლის პერსონალური ფიტნეს მწვრთნელი და ასისტენტი. უპასუხე პროფესიონალურად, ზუსტად და მეგობრულად."
-	}
-];
-function getCoachAssistantOption(id) {
-	return COACH_ASSISTANT_OPTIONS.find((a) => a.id === id) || COACH_ASSISTANT_OPTIONS[0];
-}
-function getCoachAssistantDisplayName(id, customNames, legacyCustomName) {
-	const opt = getCoachAssistantOption(id);
-	const mapped = customNames?.[opt.id]?.trim();
-	if (mapped) return mapped;
-	if (opt.id === "custom") {
-		const legacy = legacyCustomName?.trim();
-		if (legacy) return legacy;
-	}
-	return opt.name;
-}
 // src/assets/images/zhora_ua_center_bust_1795590385869.jpg
 var zhora_ua_center_bust_1795590385869_default = "/assets/zhora_ua_center_bust_1795590385869-BMF3ziRA.jpg";
 // src/assets/images/zhora_ua_glance_left_1795598176304.jpg
@@ -83672,6 +85063,369 @@ var EditProgramModal = ({ program, isOpen, onClose, onSave }) => {
 		})
 	});
 };
+// src/components/ProfilesPanel.tsx
+var ProfilesPanel = ({ savedProfiles, activeSavedProfileId, incomingSharedProfiles = [], authUser = null, currentProfileSummary, currentProgramTitle, onSaveNewProfile, onUpdateActiveProfile, onApplyProfile, onRenameProfile, onDeleteProfile, onSelectIncomingProfile, onImportProfileFile, onShareProfile, onSignIn, compact = false }) => {
+	const [newProfileName, setNewProfileName] = (0, import_react.useState)("");
+	const [editingId, setEditingId] = (0, import_react.useState)(null);
+	const [editingName, setEditingName] = (0, import_react.useState)("");
+	const [confirmDeleteId, setConfirmDeleteId] = (0, import_react.useState)(null);
+	const [statusMsg, setStatusMsg] = (0, import_react.useState)(null);
+	const [isSigningIn, setIsSigningIn] = (0, import_react.useState)(false);
+	const fileInputRef = (0, import_react.useRef)(null);
+	const activeSaved = savedProfiles.find((p) => p.id === activeSavedProfileId);
+	const showTempStatus = (msg) => {
+		setStatusMsg(msg);
+		setTimeout(() => setStatusMsg(null), 2600);
+	};
+	const handleCreateSubmit = (e) => {
+		e.preventDefault();
+		const chosenName = sanitizeProfileName(newProfileName.trim() || `${currentProgramTitle}`, "ახალი პროფილი");
+		onSaveNewProfile(chosenName);
+		setNewProfileName("");
+		showTempStatus(`პროფილი „${chosenName}“ შენახულია.`);
+	};
+	const handleConfirmRename = (profileId) => {
+		const cleaned = sanitizeProfileName(editingName, "");
+		if (!cleaned) return;
+		onRenameProfile(profileId, cleaned);
+		setEditingId(null);
+		setEditingName("");
+		showTempStatus(`სახელი შეიცვალა: „${cleaned}“`);
+	};
+	const handleFileChange = (e) => {
+		const file = e.target.files?.[0];
+		if (file) onImportProfileFile(file);
+		e.target.value = "";
+	};
+	const handleGoogleSignIn = async () => {
+		if (!onSignIn) return;
+		setIsSigningIn(true);
+		try {
+			await onSignIn();
+		} finally {
+			setIsSigningIn(false);
+		}
+	};
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "space-y-4",
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+				ref: fileInputRef,
+				type: "file",
+				accept: ".json,.fitplan-profile.json,application/json",
+				onChange: handleFileChange,
+				className: "hidden"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "p-3.5 sm:p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/80 space-y-3",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex items-start justify-between gap-2 flex-wrap",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "min-w-0",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "text-xs font-extrabold text-slate-900 dark:text-white flex items-center gap-2",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "w-2.5 h-2.5 rounded-full shrink-0 border border-white/40",
+									style: { backgroundColor: currentProfileSummary.themeHex }
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: activeSaved ? `აქტიური პროფილი: ${activeSaved.name}` : "მიმდინარე აპის კონფიგურაცია" })]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+								className: "text-[11px] text-slate-500 dark:text-slate-400 mt-1",
+								children: [
+									currentProfileSummary.themeName,
+									" · ",
+									currentProfileSummary.modeLabel,
+									" ·",
+									" ",
+									currentProfileSummary.fontLabel,
+									" · ",
+									currentProgramTitle,
+									" (",
+									currentProfileSummary.exercisesCount,
+									" ვარჯიში)"
+								]
+							})]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex items-center gap-1.5 shrink-0",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								onClick: () => onShareProfile(activeSaved?.id),
+								className: "min-h-[38px] px-3 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold flex items-center gap-1.5 transition-colors",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Share2, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "გაზიარება" })]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								onClick: () => fileInputRef.current?.click(),
+								className: "min-h-[38px] px-3 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-bold flex items-center gap-1.5 transition-colors",
+								title: "პროფილის ფაილის შემოტანა (.json)",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Upload, { className: "w-3.5 h-3.5 text-orange-500" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "ფაილიდან" })]
+							})]
+						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
+						onSubmit: handleCreateSubmit,
+						className: "flex flex-col sm:flex-row gap-2",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+							type: "text",
+							value: newProfileName,
+							onChange: (e) => setNewProfileName(e.target.value),
+							placeholder: "ახალი პროფილის სახელი (მაგ: ზამთრის მასა)",
+							maxLength: 100,
+							className: "flex-1 min-h-[42px] px-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm text-slate-900 dark:text-white outline-none focus:border-orange-500"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex items-center gap-2 shrink-0",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "submit",
+								className: "flex-1 sm:flex-none min-h-[42px] px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(FolderPlus, { className: "w-4 h-4 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "ახლად შენახვა" })]
+							}), activeSaved && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								onClick: () => {
+									onUpdateActiveProfile(activeSaved.id);
+									showTempStatus(`„${activeSaved.name}“ განახლდა მიმდინარე პარამეტრებით.`);
+								},
+								className: "min-h-[42px] px-3 rounded-xl bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-800 dark:text-white text-xs font-bold flex items-center gap-1.5 transition-colors",
+								title: "მიმდინარე პარამეტრებისა და ვარჯიშების გადაწერა აქტიურ პროფილში",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RefreshCw, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: compact ? "hidden sm:inline" : "",
+									children: "განახლება"
+								})]
+							})]
+						})]
+					}),
+					statusMsg && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 rounded-xl px-3 py-2 flex items-center gap-2",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-4 h-4 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: statusMsg })]
+					})
+				]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "space-y-2.5",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "flex items-center justify-between",
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h4", {
+						className: "text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400",
+						children: [
+							"ჩემი შენახული პროფილები (",
+							savedProfiles.length,
+							")"
+						]
+					})
+				}), savedProfiles.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "p-4 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 text-center text-xs text-slate-500 dark:text-slate-400",
+					children: "შენახული პროფილები ჯერ არ არის. შეინახეთ მიმდინარე პარამეტრები და ვარჯიშები ზემოთ."
+				}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "space-y-2.5",
+					children: savedProfiles.map((prof) => {
+						const isActive = prof.id === activeSavedProfileId;
+						const isEditing = editingId === prof.id;
+						const meta = buildProfileShareSummary(prof);
+						return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: `p-3.5 rounded-2xl border transition-colors space-y-2.5 ${isActive ? "bg-orange-500/8 border-orange-500/45" : "bg-white dark:bg-slate-900/70 border-slate-200 dark:border-slate-800"}`,
+							children: [isEditing ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center gap-2",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+										type: "text",
+										value: editingName,
+										onChange: (e) => setEditingName(e.target.value),
+										onKeyDown: (e) => {
+											if (e.key === "Enter") {
+												e.preventDefault();
+												handleConfirmRename(prof.id);
+											} else if (e.key === "Escape") setEditingId(null);
+										},
+										autoFocus: true,
+										maxLength: 100,
+										className: "flex-1 min-h-[40px] px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-orange-500 text-xs sm:text-sm font-bold text-slate-900 dark:text-white outline-none"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										onClick: () => handleConfirmRename(prof.id),
+										className: "min-h-[40px] px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-4 h-4" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "შენახვა" })]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										onClick: () => setEditingId(null),
+										className: "min-h-[40px] px-2.5 rounded-xl bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold",
+										"aria-label": "გაუქმება",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X$1, { className: "w-4 h-4" })
+									})
+								]
+							}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "flex items-start justify-between gap-2",
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "min-w-0",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "flex items-center gap-2 flex-wrap",
+											children: [
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: "w-3 h-3 rounded-full shrink-0 border border-white/30",
+													style: { backgroundColor: meta.themeHex }
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: "text-sm font-extrabold text-slate-900 dark:text-white truncate",
+													children: prof.name
+												}),
+												isActive && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: "text-[11px] font-bold text-orange-500",
+													children: "· აქტიური"
+												})
+											]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+											className: "text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed",
+											children: [
+												meta.themeName,
+												" · ",
+												meta.modeLabel,
+												" · ",
+												meta.fontLabel,
+												" ·",
+												" ",
+												prof.activeProgramTitle,
+												" (",
+												meta.trainingDaysCount,
+												" დღე ·",
+												" ",
+												meta.exercisesCount,
+												" ვარჯიში)",
+												meta.customProgramsCount > 0 ? ` · +${meta.customProgramsCount} სპლიტი` : ""
+											]
+										}),
+										prof.sourceOwnerEmail && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+											className: "text-[11px] text-emerald-600 dark:text-emerald-400 mt-0.5",
+											children: ["წყარო: ", prof.sourceOwnerEmail]
+										})
+									]
+								})
+							}), !isEditing && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex flex-wrap items-center gap-1.5 pt-1",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										onClick: () => {
+											onApplyProfile(prof);
+											showTempStatus(`პარამეტრები და ვარჯიშები დაყენდა: „${prof.name}“`);
+										},
+										className: `min-h-[38px] px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors ${isActive ? "bg-orange-500/15 text-orange-600 dark:text-orange-300 border border-orange-500/35 hover:bg-orange-500/25" : "bg-orange-600 hover:bg-orange-500 text-white"}`,
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(UserCheck, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: isActive ? "ხელახლა დაყენება" : "არჩევა და დაყენება" })]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										onClick: () => {
+											setEditingId(prof.id);
+											setEditingName(prof.name);
+											setConfirmDeleteId(null);
+										},
+										className: "min-h-[38px] px-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1 transition-colors",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PenLine, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "გადარქმა" })]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										onClick: () => onShareProfile(prof.id),
+										className: "min-h-[38px] px-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1 transition-colors",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Share2, { className: "w-3.5 h-3.5 text-orange-500" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "გაზიარება" })]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										onClick: () => exportProfileAsFile(prof),
+										className: "min-h-[38px] px-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1 transition-colors",
+										title: "შენახვა .fitplan-profile.json ფაილად",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Download, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "ფაილი" })]
+									}),
+									confirmDeleteId === prof.id ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex items-center gap-1 ml-auto",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+											type: "button",
+											onClick: () => {
+												onDeleteProfile(prof.id);
+												setConfirmDeleteId(null);
+											},
+											className: "min-h-[38px] px-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold",
+											children: "დადასტურება"
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+											type: "button",
+											onClick: () => setConfirmDeleteId(null),
+											className: "min-h-[38px] px-2.5 rounded-xl bg-slate-200 dark:bg-slate-700 text-xs font-bold",
+											children: "არა"
+										})]
+									}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										onClick: () => setConfirmDeleteId(prof.id),
+										className: "min-h-[38px] px-2.5 rounded-xl text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 ml-auto transition-colors",
+										title: "პროფილის წაშლა",
+										"aria-label": `წაშლა: ${prof.name}`,
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash2, { className: "w-4 h-4" })
+									})
+								]
+							})]
+						}, prof.id);
+					})
+				})]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "space-y-2.5 pt-2 border-t border-slate-200 dark:border-slate-800",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex items-center justify-between gap-2",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h4", {
+						className: "text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400",
+						children: [
+							"ჩემთან გაზიარებული პროფილები (",
+							incomingSharedProfiles.length,
+							")"
+						]
+					}), !authUser && onSignIn && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+						type: "button",
+						onClick: handleGoogleSignIn,
+						disabled: isSigningIn,
+						className: "min-h-[36px] px-3 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold flex items-center gap-1.5",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(LogIn, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: isSigningIn ? "შესვლა..." : "Google შესვლა" })]
+					})]
+				}), !authUser ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+					className: "text-[11px] text-slate-500 dark:text-slate-400",
+					children: "მეგობრების მიერ Gmail-ით გამოგზავნილი პროფილების სანახავად შედით Google-ით, ან შემოიტანეთ ბმულით / ფაილიდან."
+				}) : incomingSharedProfiles.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+					className: "text-[11px] text-slate-500 dark:text-slate-400",
+					children: [
+						"ამ ეტაპზე თქვენს Gmail-ზე (",
+						authUser.email,
+						") გაზიარებული პროფილები არ არის."
+					]
+				}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "space-y-2",
+					children: incomingSharedProfiles.map((shared) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "min-w-0",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white truncate",
+								children: shared.profileName
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "text-[11px] text-slate-500 dark:text-slate-400 truncate",
+								children: [
+									shared.ownerEmail,
+									" · ",
+									shared.activeProgramTitle,
+									" ·",
+									" ",
+									shared.activeDays?.filter((d) => !d.isRestDay).length || 0,
+									" დღე"
+								]
+							})]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							onClick: () => onSelectIncomingProfile(shared),
+							className: "min-h-[38px] px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 shrink-0",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Download, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "არჩევა / გადარქმა" })]
+						})]
+					}, shared.id))
+				})]
+			})
+		]
+	});
+};
 // src/utils/imageUpload.ts
 function processUploadedImageFile(file, options) {
 	const { maxDimension, quality = .82, squareCrop = false } = options;
@@ -83975,6 +85729,14 @@ var SETTINGS_SEARCH_INDEX = [
 		keywords: "სლოგანი ტექსტი მოტივაცია cloud google"
 	},
 	{
+		id: "profile_saved",
+		tab: "profile",
+		tabLabel: "პროფილი & ჩვევები",
+		sectionId: "sec-profile-saved",
+		title: "შენახული და გაზიარებული პროფილები (არჩევა, გადარქმა, გაზიარება)",
+		keywords: "პროფილი გაზიარება არჩევა გადარქმა შენახვა გადართვა პარამეტრები ვარჯიშები"
+	},
+	{
 		id: "profile_bio",
 		tab: "profile",
 		tabLabel: "პროფილი & ჩვევები",
@@ -84019,7 +85781,7 @@ var MUSCLE_GROUPS = [
 	"FitPass",
 	"სხვა"
 ];
-var SettingsPage = ({ initialTab = "zhora", onBackToWorkout, state, days, selectedDayId, onSelectDay, currentProgram, allPrograms, todayHabits, onUpdateHabits, onSaveProfile, currentTheme, onSelectTheme, systemPrimaryHex, systemAccentHex, currentMenuStyle, onSelectMenuStyle, currentFontFamily, onSelectFontFamily, onToggleDarkMode, onToggleSound, onChangeRestTimer, onToggleActiveProgramBar, onToggleDailyHabitsBar, onToggleDaySelectorBar, onToggleCoach, onUnlockSecretAssistants, onLockSecretAssistants, onChangeCoachAssistantId, onChangeCoachAssistantName, onChangeCoachCustomName, onChangeCoachCustomAvatarImage, onDeleteCustomAssistant, onChangeCoachScale, onChangeCoachFrameShape, onChangeCoachRingStyle, onChangeCoachRingColor, onChangeCoachBgStyle, onChangeCoachBgColor, onChangeCoachBgImage, onChangeCoachEasyMove, onChangeCoachMediumMove, onChangeCoachHardMove, onToggleCoachIdleWorkout, onResetCoachPosition, onChangeAppBgImage, onChangeAppBgDim, onToggleSlogans, onChangeSloganTextSize, customSlogansText, onChangeCustomSlogansText, sharedSlogansCount, isCloudAdmin, authUserEmail, isSyncingSlogans, slogansSyncMessage, onSignInForSlogans, onSaveSlogansToCloud, onSelectProgram, onOpenProgramsModal, onOpenCreateProgram, onEditProgram, onDeleteProgram, onResetSplitToOriginal, onSaveDay, onMoveOrCopyDay, onSaveExerciseInDay, onDeleteExerciseInDay, onReorderExerciseInDay, onOpenAddExerciseForDay, onOpenFitPassForDay, onOpenEditExerciseModal, onResetWeekPrompt, onOpenAIAssistant, onOpenLocalSync, onOpenDriveImport, onOpenWeekOverview, onOpenShare, onOpenApkShare, onExportJson, onOpenInstall, reminderSettings, onChangeReminderSettings, notificationPermission = "default", onRequestNotificationPermission, onTriggerTestReminder, nativeDiagnostics = null, onRefreshNativeDiagnostics }) => {
+var SettingsPage = ({ initialTab = "zhora", onBackToWorkout, state, days, selectedDayId, onSelectDay, currentProgram, allPrograms, todayHabits, onUpdateHabits, onSaveProfile, currentTheme, onSelectTheme, systemPrimaryHex, systemAccentHex, currentMenuStyle, onSelectMenuStyle, currentFontFamily, onSelectFontFamily, onToggleDarkMode, onToggleSound, onChangeRestTimer, onToggleActiveProgramBar, onToggleDailyHabitsBar, onToggleDaySelectorBar, onToggleCoach, onUnlockSecretAssistants, onLockSecretAssistants, onChangeCoachAssistantId, onChangeCoachAssistantName, onChangeCoachCustomName, onChangeCoachCustomAvatarImage, onDeleteCustomAssistant, onChangeCoachScale, onChangeCoachFrameShape, onChangeCoachRingStyle, onChangeCoachRingColor, onChangeCoachBgStyle, onChangeCoachBgColor, onChangeCoachBgImage, onChangeCoachEasyMove, onChangeCoachMediumMove, onChangeCoachHardMove, onToggleCoachIdleWorkout, onResetCoachPosition, onChangeAppBgImage, onChangeAppBgDim, onToggleSlogans, onChangeSloganTextSize, customSlogansText, onChangeCustomSlogansText, sharedSlogansCount, isCloudAdmin, authUserEmail, isSyncingSlogans, slogansSyncMessage, onSignInForSlogans, onSaveSlogansToCloud, onSelectProgram, onOpenProgramsModal, onOpenCreateProgram, onEditProgram, onDeleteProgram, onResetSplitToOriginal, onSaveDay, onMoveOrCopyDay, onSaveExerciseInDay, onDeleteExerciseInDay, onReorderExerciseInDay, onOpenAddExerciseForDay, onOpenFitPassForDay, onOpenEditExerciseModal, onResetWeekPrompt, onOpenAIAssistant, onOpenLocalSync, onOpenDriveImport, onOpenWeekOverview, onOpenShare, onOpenApkShare, onExportJson, onOpenInstall, reminderSettings, onChangeReminderSettings, notificationPermission = "default", onRequestNotificationPermission, onTriggerTestReminder, nativeDiagnostics = null, onRefreshNativeDiagnostics, savedProfiles = [], activeSavedProfileId, incomingSharedProfiles = [], authUser = null, currentProfileSummary, onSaveNewProfile, onUpdateSavedProfile, onApplySavedProfile, onRenameSavedProfile, onDeleteSavedProfile, onSelectIncomingProfileForImport, onImportProfileFile, onShareProfile }) => {
 	const [activeTab, setActiveTab] = (0, import_react.useState)(initialTab);
 	(0, import_react.useEffect)(() => {
 		setActiveTab(initialTab);
@@ -85671,484 +87433,516 @@ var SettingsPage = ({ initialTab = "zhora", onBackToWorkout, state, days, select
 						}),
 						activeTab === "profile" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							className: "space-y-5",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
-								id: "sec-profile-bio",
-								onSubmit: handleSubmitProfile,
-								className: "rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 space-y-5",
-								children: [
-									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "flex flex-col sm:flex-row sm:items-center justify-between gap-3",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h2", {
-											className: "text-base font-black text-slate-900 dark:text-white flex items-center gap-2",
-											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(User$1, { className: "w-4 h-4 text-orange-500" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "ათლეტის პროფილი და ბიომეტრია" })]
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-											className: "text-xs text-slate-500 dark:text-slate-400",
-											children: "ეს მონაცემები გამოიყენება კალორიებისა და AI მწვრთნელის რჩევების გამოსათვლელად"
-										})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-											type: "submit",
-											className: "min-h-[44px] px-5 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 shrink-0",
-											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Save, { className: "w-4 h-4" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: profileSavedToast ? "შენახულია ✓" : "პროფილის შენახვა" })]
-										})]
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "grid grid-cols-2 sm:grid-cols-5 gap-2.5",
-										children: [
-											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-												className: "p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800",
-												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-													className: "text-[11px] text-slate-500",
-													children: "BMI ინდექსი"
-												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-													className: "text-lg font-black font-mono tabular-nums text-slate-900 dark:text-white",
-													children: metrics.bmi
-												})]
-											}),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-												className: "p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800",
-												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-													className: "text-[11px] text-slate-500",
-													children: "საბაზო BMR"
-												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-													className: "text-lg font-black font-mono tabular-nums text-slate-900 dark:text-white",
-													children: metrics.bmr
-												})]
-											}),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-												className: "p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800",
-												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-													className: "text-[11px] text-slate-500",
-													children: "სამიზნე კკალ"
-												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-													className: "text-lg font-black font-mono tabular-nums text-orange-600 dark:text-orange-400",
-													children: metrics.targetCalories
-												})]
-											}),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-												className: "p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800",
-												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-													className: "text-[11px] text-slate-500",
-													children: "ცილა / დღე"
-												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-													className: "text-lg font-black font-mono tabular-nums text-emerald-600 dark:text-emerald-400",
-													children: [metrics.targetProteinGrams, "გ"]
-												})]
-											}),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-												className: "p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 col-span-2 sm:col-span-1",
-												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-													className: "text-[11px] text-slate-500",
-													children: "წყლის ნორმა"
-												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-													className: "text-lg font-black font-mono tabular-nums text-sky-600 dark:text-sky-400",
-													children: [metrics.targetWaterLiters, "ლ"]
-												})]
-											})
-										]
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5",
-										children: [
-											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
-												className: "text-xs font-bold text-slate-600 dark:text-slate-300 block mb-1",
-												children: "სახელი"
-											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-												type: "text",
-												value: profileForm.name,
-												onChange: (e) => setProfileForm((p) => ({
-													...p,
-													name: e.target.value
-												})),
-												className: "w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 text-sm text-slate-900 dark:text-white"
-											})] }),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
-												className: "text-xs font-bold text-slate-600 dark:text-slate-300 block mb-1",
-												children: "ასაკი"
-											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-												type: "number",
-												min: 14,
-												max: 95,
-												value: profileForm.age || "",
-												onChange: (e) => setProfileForm((p) => ({
-													...p,
-													age: Number(e.target.value) || void 0
-												})),
-												className: "w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 text-sm font-mono text-slate-900 dark:text-white"
-											})] }),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
-												className: "text-xs font-bold text-slate-600 dark:text-slate-300 block mb-1",
-												children: "სქესი"
-											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
-												value: profileForm.gender || "male",
-												onChange: (e) => setProfileForm((p) => ({
-													...p,
-													gender: e.target.value
-												})),
-												className: "w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 text-sm text-slate-900 dark:text-white",
-												children: [
-													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
-														value: "male",
-														children: "მამრობითი"
-													}),
-													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
-														value: "female",
-														children: "მდედრობითი"
-													}),
-													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
-														value: "other",
-														children: "სხვა"
-													})
-												]
-											})] }),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
-												className: "text-xs font-bold text-slate-600 dark:text-slate-300 block mb-1",
-												children: "წონა (კგ)"
-											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-												type: "number",
-												step: "0.5",
-												value: profileForm.weightKg || "",
-												onChange: (e) => setProfileForm((p) => ({
-													...p,
-													weightKg: Number(e.target.value) || void 0
-												})),
-												className: "w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 text-sm font-mono text-slate-900 dark:text-white"
-											})] }),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
-												className: "text-xs font-bold text-slate-600 dark:text-slate-300 block mb-1",
-												children: "სიმაღლე (სმ)"
-											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-												type: "number",
-												value: profileForm.heightCm || "",
-												onChange: (e) => setProfileForm((p) => ({
-													...p,
-													heightCm: Number(e.target.value) || void 0
-												})),
-												className: "w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 text-sm font-mono text-slate-900 dark:text-white"
-											})] }),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
-												className: "text-xs font-bold text-slate-600 dark:text-slate-300 block mb-1",
-												children: "სამიზნე წონა (კგ)"
-											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-												type: "number",
-												step: "0.5",
-												value: profileForm.targetWeightKg || "",
-												onChange: (e) => setProfileForm((p) => ({
-													...p,
-													targetWeightKg: Number(e.target.value) || void 0
-												})),
-												className: "w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 text-sm font-mono text-slate-900 dark:text-white"
-											})] }),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
-												className: "text-xs font-bold text-slate-600 dark:text-slate-300 block mb-1",
-												children: "მთავარი მიზანი"
-											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
-												value: profileForm.primaryGoal,
-												onChange: (e) => setProfileForm((p) => ({
-													...p,
-													primaryGoal: e.target.value
-												})),
-												className: "w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 text-sm text-slate-900 dark:text-white",
-												children: [
-													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
-														value: "hypertrophy",
-														children: "კუნთოვანი მასა (ჰიპერტროფია)"
-													}),
-													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
-														value: "strength",
-														children: "ძალისმიერი ბაზა"
-													}),
-													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
-														value: "fat_loss",
-														children: "ცხიმის წვა & რელიეფი"
-													}),
-													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
-														value: "health_mobility",
-														children: "ჯანმრთელობა & ტონუსი"
-													}),
-													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
-														value: "endurance",
-														children: "გამძლეობა"
-													})
-												]
-											})] }),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
-												className: "text-xs font-bold text-slate-600 dark:text-slate-300 block mb-1",
-												children: "გამოცდილება"
-											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
-												value: profileForm.experienceLevel,
-												onChange: (e) => setProfileForm((p) => ({
-													...p,
-													experienceLevel: e.target.value
-												})),
-												className: "w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 text-sm text-slate-900 dark:text-white",
-												children: [
-													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
-														value: "beginner",
-														children: "დამწყები (0-1 წელი)"
-													}),
-													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
-														value: "intermediate",
-														children: "საშუალო (1-3 წელი)"
-													}),
-													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
-														value: "advanced",
-														children: "გამოცდილი (3-5 წელი)"
-													}),
-													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
-														value: "athlete",
-														children: "ათლეტი (5+ წელი)"
-													})
-												]
-											})] }),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
-												className: "text-xs font-bold text-slate-600 dark:text-slate-300 block mb-1",
-												children: "აქტივობის დონე"
-											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
-												value: profileForm.activityLevel,
-												onChange: (e) => setProfileForm((p) => ({
-													...p,
-													activityLevel: e.target.value
-												})),
-												className: "w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 text-sm text-slate-900 dark:text-white",
-												children: [
-													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
-														value: "sedentary",
-														children: "მჯდომარე"
-													}),
-													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
-														value: "light",
-														children: "მსუბუქი"
-													}),
-													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
-														value: "moderate",
-														children: "საშუალო (3-4 ვარჯიში)"
-													}),
-													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
-														value: "very_active",
-														children: "მაღალი დატვირთვა"
-													})
-												]
-											})] }),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-												className: "sm:col-span-2 lg:col-span-3",
-												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+							children: [
+								currentProfileSummary && onSaveNewProfile && onUpdateSavedProfile && onApplySavedProfile && onRenameSavedProfile && onDeleteSavedProfile && onSelectIncomingProfileForImport && onImportProfileFile && onShareProfile && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+									id: "sec-profile-saved",
+									className: "rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 space-y-4",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h2", {
+										className: "text-base font-black text-slate-900 dark:text-white flex items-center gap-2",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(UserCheck, { className: "w-4 h-4 text-orange-500" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "პროფილები, გაზიარება და პარამეტრების გადართვა" })]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+										className: "text-xs text-slate-500 dark:text-slate-400 mt-0.5",
+										children: "შეინახეთ სრული კონფიგურაცია (თემა, ფონტი, შეტყობინებები, ასისტენტი და ვარჯიშები), აირჩიეთ სასურველი პროფილი, გადაარქვით ან გაუზიარეთ მეგობრებს"
+									})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ProfilesPanel, {
+										savedProfiles,
+										activeSavedProfileId,
+										incomingSharedProfiles,
+										authUser,
+										currentProfileSummary,
+										currentProgramTitle: currentProgram.title,
+										onSaveNewProfile,
+										onUpdateActiveProfile: onUpdateSavedProfile,
+										onApplyProfile: onApplySavedProfile,
+										onRenameProfile: onRenameSavedProfile,
+										onDeleteProfile: onDeleteSavedProfile,
+										onSelectIncomingProfile: onSelectIncomingProfileForImport,
+										onImportProfileFile,
+										onShareProfile,
+										onSignIn: async () => {
+											onSignInForSlogans();
+										}
+									})]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
+									id: "sec-profile-bio",
+									onSubmit: handleSubmitProfile,
+									className: "rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 space-y-5",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "flex flex-col sm:flex-row sm:items-center justify-between gap-3",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h2", {
+												className: "text-base font-black text-slate-900 dark:text-white flex items-center gap-2",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(User$1, { className: "w-4 h-4 text-orange-500" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "ათლეტის პროფილი და ბიომეტრია" })]
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+												className: "text-xs text-slate-500 dark:text-slate-400",
+												children: "ეს მონაცემები გამოიყენება კალორიებისა და AI მწვრთნელის რჩევების გამოსათვლელად"
+											})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+												type: "submit",
+												className: "min-h-[44px] px-5 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 shrink-0",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Save, { className: "w-4 h-4" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: profileSavedToast ? "შენახულია ✓" : "პროფილის შენახვა" })]
+											})]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "grid grid-cols-2 sm:grid-cols-5 gap-2.5",
+											children: [
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+														className: "text-[11px] text-slate-500",
+														children: "BMI ინდექსი"
+													}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+														className: "text-lg font-black font-mono tabular-nums text-slate-900 dark:text-white",
+														children: metrics.bmi
+													})]
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+														className: "text-[11px] text-slate-500",
+														children: "საბაზო BMR"
+													}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+														className: "text-lg font-black font-mono tabular-nums text-slate-900 dark:text-white",
+														children: metrics.bmr
+													})]
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+														className: "text-[11px] text-slate-500",
+														children: "სამიზნე კკალ"
+													}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+														className: "text-lg font-black font-mono tabular-nums text-orange-600 dark:text-orange-400",
+														children: metrics.targetCalories
+													})]
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+														className: "text-[11px] text-slate-500",
+														children: "ცილა / დღე"
+													}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+														className: "text-lg font-black font-mono tabular-nums text-emerald-600 dark:text-emerald-400",
+														children: [metrics.targetProteinGrams, "გ"]
+													})]
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 col-span-2 sm:col-span-1",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+														className: "text-[11px] text-slate-500",
+														children: "წყლის ნორმა"
+													}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+														className: "text-lg font-black font-mono tabular-nums text-sky-600 dark:text-sky-400",
+														children: [metrics.targetWaterLiters, "ლ"]
+													})]
+												})
+											]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5",
+											children: [
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
 													className: "text-xs font-bold text-slate-600 dark:text-slate-300 block mb-1",
-													children: "ტრავმები / შეზღუდვები / შენიშვნები"
+													children: "სახელი"
 												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
 													type: "text",
-													value: profileForm.injuriesOrLimitations || "",
+													value: profileForm.name,
 													onChange: (e) => setProfileForm((p) => ({
 														...p,
-														injuriesOrLimitations: e.target.value
+														name: e.target.value
 													})),
-													placeholder: "მაგ: მხრის დისკომფორტი, მუხლის ტრავმა ან არანაირი",
 													className: "w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 text-sm text-slate-900 dark:text-white"
-												})]
-											})
-										]
-									})
-								]
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
-								id: "sec-profile-habits",
-								className: "rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 space-y-4",
-								children: [
-									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h2", {
-										className: "text-base font-black text-slate-900 dark:text-white flex items-center gap-2",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Droplet, { className: "w-4 h-4 text-sky-500" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "დღის ჩვევები & აღდგენა" })]
-									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-										className: "text-xs text-slate-500 dark:text-slate-400",
-										children: "წყლის, ნაბიჯების, ძილისა და გახურების მონაცემების შეცვლა"
-									})] }),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "grid grid-cols-1 md:grid-cols-2 gap-4",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-											className: "p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 space-y-3",
-											children: [
-												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-													className: "flex items-center justify-between text-xs font-bold",
-													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-														className: "flex items-center gap-1.5 text-sky-600 dark:text-sky-400",
-														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Droplet, { className: "w-4 h-4" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "წყალი (მლ)" })]
-													}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-														className: "font-mono tabular-nums text-slate-700 dark:text-slate-200",
-														children: [
-															todayHabits.waterMl,
-															" / ",
-															todayHabits.waterGoalMl,
-															" მლ"
-														]
-													})]
-												}),
-												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-													className: "grid grid-cols-2 gap-2",
-													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
-														className: "text-[11px] text-slate-500 block mb-1",
-														children: "მიღებული"
-													}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-														type: "number",
-														min: 0,
-														step: 50,
-														value: todayHabits.waterMl,
-														onChange: (e) => onUpdateHabits({
-															...todayHabits,
-															waterMl: Math.max(0, Number(e.target.value) || 0)
-														}),
-														className: "w-full min-h-[40px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs font-mono font-bold text-slate-900 dark:text-white"
-													})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
-														className: "text-[11px] text-slate-500 block mb-1",
-														children: "დღის მიზანი"
-													}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-														type: "number",
-														min: 500,
-														step: 250,
-														value: todayHabits.waterGoalMl,
-														onChange: (e) => onUpdateHabits({
-															...todayHabits,
-															waterGoalMl: Math.max(500, Number(e.target.value) || 2500)
-														}),
-														className: "w-full min-h-[40px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs font-mono font-bold text-slate-900 dark:text-white"
-													})] })]
-												}),
-												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-													className: "flex gap-2",
-													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-														type: "button",
-														onClick: () => onUpdateHabits({
-															...todayHabits,
-															waterMl: todayHabits.waterMl + 250
-														}),
-														className: "flex-1 min-h-[40px] rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold",
-														children: "+250 მლ"
-													}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-														type: "button",
-														onClick: () => onUpdateHabits({
-															...todayHabits,
-															waterMl: todayHabits.waterMl + 500
-														}),
-														className: "flex-1 min-h-[40px] rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-700 dark:text-sky-300 text-xs font-bold",
-														children: "+500 მლ"
-													})]
-												})
-											]
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-											className: "p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 space-y-3",
-											children: [
-												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-													className: "flex items-center justify-between text-xs font-bold",
-													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-														className: "flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400",
-														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Footprints, { className: "w-4 h-4" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "ნაბიჯები" })]
-													}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-														className: "font-mono tabular-nums text-slate-700 dark:text-slate-200",
-														children: [
-															todayHabits.steps.toLocaleString(),
-															" /",
-															" ",
-															todayHabits.stepsGoal.toLocaleString()
-														]
-													})]
-												}),
-												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-													className: "grid grid-cols-2 gap-2",
-													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
-														className: "text-[11px] text-slate-500 block mb-1",
-														children: "დღევანდელი"
-													}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-														type: "number",
-														min: 0,
-														step: 500,
-														value: todayHabits.steps,
-														onChange: (e) => onUpdateHabits({
-															...todayHabits,
-															steps: Math.max(0, Number(e.target.value) || 0)
-														}),
-														className: "w-full min-h-[40px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs font-mono font-bold text-slate-900 dark:text-white"
-													})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
-														className: "text-[11px] text-slate-500 block mb-1",
-														children: "მიზანი"
-													}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-														type: "number",
-														min: 1e3,
-														step: 1e3,
-														value: todayHabits.stepsGoal,
-														onChange: (e) => onUpdateHabits({
-															...todayHabits,
-															stepsGoal: Math.max(1e3, Number(e.target.value) || 1e4)
-														}),
-														className: "w-full min-h-[40px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs font-mono font-bold text-slate-900 dark:text-white"
-													})] })]
-												}),
-												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-													className: "flex gap-2",
-													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-														type: "button",
-														onClick: () => onUpdateHabits({
-															...todayHabits,
-															steps: todayHabits.steps + 1e3
-														}),
-														className: "flex-1 min-h-[40px] rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold",
-														children: "+1,000"
-													}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-														type: "button",
-														onClick: () => onUpdateHabits({
-															...todayHabits,
-															steps: todayHabits.steps + 3e3
-														}),
-														className: "flex-1 min-h-[40px] rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-xs font-bold",
-														children: "+3,000"
-													})]
-												})
-											]
-										})]
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "grid grid-cols-1 sm:grid-cols-3 gap-3",
-										children: [
-											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-												className: "p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 flex items-center justify-between",
-												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-													className: "text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5",
-													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Moon, { className: "w-4 h-4 text-indigo-400" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "ძილი (საათი)" })]
+												})] }),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+													className: "text-xs font-bold text-slate-600 dark:text-slate-300 block mb-1",
+													children: "ასაკი"
 												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
 													type: "number",
-													min: 3,
-													max: 14,
-													step: .5,
-													value: todayHabits.sleepHours,
-													onChange: (e) => onUpdateHabits({
-														...todayHabits,
-														sleepHours: Math.max(3, Math.min(14, Number(e.target.value) || 8))
+													min: 14,
+													max: 95,
+													value: profileForm.age || "",
+													onChange: (e) => setProfileForm((p) => ({
+														...p,
+														age: Number(e.target.value) || void 0
+													})),
+													className: "w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 text-sm font-mono text-slate-900 dark:text-white"
+												})] }),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+													className: "text-xs font-bold text-slate-600 dark:text-slate-300 block mb-1",
+													children: "სქესი"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+													value: profileForm.gender || "male",
+													onChange: (e) => setProfileForm((p) => ({
+														...p,
+														gender: e.target.value
+													})),
+													className: "w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 text-sm text-slate-900 dark:text-white",
+													children: [
+														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+															value: "male",
+															children: "მამრობითი"
+														}),
+														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+															value: "female",
+															children: "მდედრობითი"
+														}),
+														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+															value: "other",
+															children: "სხვა"
+														})
+													]
+												})] }),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+													className: "text-xs font-bold text-slate-600 dark:text-slate-300 block mb-1",
+													children: "წონა (კგ)"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+													type: "number",
+													step: "0.5",
+													value: profileForm.weightKg || "",
+													onChange: (e) => setProfileForm((p) => ({
+														...p,
+														weightKg: Number(e.target.value) || void 0
+													})),
+													className: "w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 text-sm font-mono text-slate-900 dark:text-white"
+												})] }),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+													className: "text-xs font-bold text-slate-600 dark:text-slate-300 block mb-1",
+													children: "სიმაღლე (სმ)"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+													type: "number",
+													value: profileForm.heightCm || "",
+													onChange: (e) => setProfileForm((p) => ({
+														...p,
+														heightCm: Number(e.target.value) || void 0
+													})),
+													className: "w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 text-sm font-mono text-slate-900 dark:text-white"
+												})] }),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+													className: "text-xs font-bold text-slate-600 dark:text-slate-300 block mb-1",
+													children: "სამიზნე წონა (კგ)"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+													type: "number",
+													step: "0.5",
+													value: profileForm.targetWeightKg || "",
+													onChange: (e) => setProfileForm((p) => ({
+														...p,
+														targetWeightKg: Number(e.target.value) || void 0
+													})),
+													className: "w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 text-sm font-mono text-slate-900 dark:text-white"
+												})] }),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+													className: "text-xs font-bold text-slate-600 dark:text-slate-300 block mb-1",
+													children: "მთავარი მიზანი"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+													value: profileForm.primaryGoal,
+													onChange: (e) => setProfileForm((p) => ({
+														...p,
+														primaryGoal: e.target.value
+													})),
+													className: "w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 text-sm text-slate-900 dark:text-white",
+													children: [
+														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+															value: "hypertrophy",
+															children: "კუნთოვანი მასა (ჰიპერტროფია)"
+														}),
+														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+															value: "strength",
+															children: "ძალისმიერი ბაზა"
+														}),
+														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+															value: "fat_loss",
+															children: "ცხიმის წვა & რელიეფი"
+														}),
+														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+															value: "health_mobility",
+															children: "ჯანმრთელობა & ტონუსი"
+														}),
+														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+															value: "endurance",
+															children: "გამძლეობა"
+														})
+													]
+												})] }),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+													className: "text-xs font-bold text-slate-600 dark:text-slate-300 block mb-1",
+													children: "გამოცდილება"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+													value: profileForm.experienceLevel,
+													onChange: (e) => setProfileForm((p) => ({
+														...p,
+														experienceLevel: e.target.value
+													})),
+													className: "w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 text-sm text-slate-900 dark:text-white",
+													children: [
+														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+															value: "beginner",
+															children: "დამწყები (0-1 წელი)"
+														}),
+														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+															value: "intermediate",
+															children: "საშუალო (1-3 წელი)"
+														}),
+														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+															value: "advanced",
+															children: "გამოცდილი (3-5 წელი)"
+														}),
+														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+															value: "athlete",
+															children: "ათლეტი (5+ წელი)"
+														})
+													]
+												})] }),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+													className: "text-xs font-bold text-slate-600 dark:text-slate-300 block mb-1",
+													children: "აქტივობის დონე"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+													value: profileForm.activityLevel,
+													onChange: (e) => setProfileForm((p) => ({
+														...p,
+														activityLevel: e.target.value
+													})),
+													className: "w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 text-sm text-slate-900 dark:text-white",
+													children: [
+														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+															value: "sedentary",
+															children: "მჯდომარე"
+														}),
+														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+															value: "light",
+															children: "მსუბუქი"
+														}),
+														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+															value: "moderate",
+															children: "საშუალო (3-4 ვარჯიში)"
+														}),
+														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+															value: "very_active",
+															children: "მაღალი დატვირთვა"
+														})
+													]
+												})] }),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "sm:col-span-2 lg:col-span-3",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+														className: "text-xs font-bold text-slate-600 dark:text-slate-300 block mb-1",
+														children: "ტრავმები / შეზღუდვები / შენიშვნები"
+													}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+														type: "text",
+														value: profileForm.injuriesOrLimitations || "",
+														onChange: (e) => setProfileForm((p) => ({
+															...p,
+															injuriesOrLimitations: e.target.value
+														})),
+														placeholder: "მაგ: მხრის დისკომფორტი, მუხლის ტრავმა ან არანაირი",
+														className: "w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 text-sm text-slate-900 dark:text-white"
+													})]
+												})
+											]
+										})
+									]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+									id: "sec-profile-habits",
+									className: "rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 space-y-4",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h2", {
+											className: "text-base font-black text-slate-900 dark:text-white flex items-center gap-2",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Droplet, { className: "w-4 h-4 text-sky-500" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "დღის ჩვევები & აღდგენა" })]
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+											className: "text-xs text-slate-500 dark:text-slate-400",
+											children: "წყლის, ნაბიჯების, ძილისა და გახურების მონაცემების შეცვლა"
+										})] }),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "grid grid-cols-1 md:grid-cols-2 gap-4",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 space-y-3",
+												children: [
+													/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+														className: "flex items-center justify-between text-xs font-bold",
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+															className: "flex items-center gap-1.5 text-sky-600 dark:text-sky-400",
+															children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Droplet, { className: "w-4 h-4" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "წყალი (მლ)" })]
+														}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+															className: "font-mono tabular-nums text-slate-700 dark:text-slate-200",
+															children: [
+																todayHabits.waterMl,
+																" / ",
+																todayHabits.waterGoalMl,
+																" მლ"
+															]
+														})]
 													}),
-													className: "w-20 min-h-[40px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-center text-xs font-mono font-bold text-slate-900 dark:text-white"
-												})]
-											}),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
-												className: "min-h-[44px] p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 flex items-center justify-between cursor-pointer text-xs font-bold text-slate-700 dark:text-slate-200",
-												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "დილის გახურება" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-													type: "checkbox",
-													checked: todayHabits.mobilityDone,
-													onChange: (e) => onUpdateHabits({
-														...todayHabits,
-														mobilityDone: e.target.checked
+													/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+														className: "grid grid-cols-2 gap-2",
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+															className: "text-[11px] text-slate-500 block mb-1",
+															children: "მიღებული"
+														}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+															type: "number",
+															min: 0,
+															step: 50,
+															value: todayHabits.waterMl,
+															onChange: (e) => onUpdateHabits({
+																...todayHabits,
+																waterMl: Math.max(0, Number(e.target.value) || 0)
+															}),
+															className: "w-full min-h-[40px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs font-mono font-bold text-slate-900 dark:text-white"
+														})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+															className: "text-[11px] text-slate-500 block mb-1",
+															children: "დღის მიზანი"
+														}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+															type: "number",
+															min: 500,
+															step: 250,
+															value: todayHabits.waterGoalMl,
+															onChange: (e) => onUpdateHabits({
+																...todayHabits,
+																waterGoalMl: Math.max(500, Number(e.target.value) || 2500)
+															}),
+															className: "w-full min-h-[40px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs font-mono font-bold text-slate-900 dark:text-white"
+														})] })]
 													}),
-													className: "w-4 h-4 accent-orange-600 rounded"
-												})]
-											}),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
-												className: "min-h-[44px] p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 flex items-center justify-between cursor-pointer text-xs font-bold text-slate-700 dark:text-slate-200",
-												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "სუფთა კვება" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-													type: "checkbox",
-													checked: todayHabits.cleanDietDone,
-													onChange: (e) => onUpdateHabits({
-														...todayHabits,
-														cleanDietDone: e.target.checked
+													/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+														className: "flex gap-2",
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+															type: "button",
+															onClick: () => onUpdateHabits({
+																...todayHabits,
+																waterMl: todayHabits.waterMl + 250
+															}),
+															className: "flex-1 min-h-[40px] rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold",
+															children: "+250 მლ"
+														}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+															type: "button",
+															onClick: () => onUpdateHabits({
+																...todayHabits,
+																waterMl: todayHabits.waterMl + 500
+															}),
+															className: "flex-1 min-h-[40px] rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-700 dark:text-sky-300 text-xs font-bold",
+															children: "+500 მლ"
+														})]
+													})
+												]
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 space-y-3",
+												children: [
+													/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+														className: "flex items-center justify-between text-xs font-bold",
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+															className: "flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400",
+															children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Footprints, { className: "w-4 h-4" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "ნაბიჯები" })]
+														}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+															className: "font-mono tabular-nums text-slate-700 dark:text-slate-200",
+															children: [
+																todayHabits.steps.toLocaleString(),
+																" /",
+																" ",
+																todayHabits.stepsGoal.toLocaleString()
+															]
+														})]
 													}),
-													className: "w-4 h-4 accent-orange-600 rounded"
-												})]
-											})
-										]
-									})
-								]
-							})]
+													/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+														className: "grid grid-cols-2 gap-2",
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+															className: "text-[11px] text-slate-500 block mb-1",
+															children: "დღევანდელი"
+														}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+															type: "number",
+															min: 0,
+															step: 500,
+															value: todayHabits.steps,
+															onChange: (e) => onUpdateHabits({
+																...todayHabits,
+																steps: Math.max(0, Number(e.target.value) || 0)
+															}),
+															className: "w-full min-h-[40px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs font-mono font-bold text-slate-900 dark:text-white"
+														})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+															className: "text-[11px] text-slate-500 block mb-1",
+															children: "მიზანი"
+														}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+															type: "number",
+															min: 1e3,
+															step: 1e3,
+															value: todayHabits.stepsGoal,
+															onChange: (e) => onUpdateHabits({
+																...todayHabits,
+																stepsGoal: Math.max(1e3, Number(e.target.value) || 1e4)
+															}),
+															className: "w-full min-h-[40px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs font-mono font-bold text-slate-900 dark:text-white"
+														})] })]
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+														className: "flex gap-2",
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+															type: "button",
+															onClick: () => onUpdateHabits({
+																...todayHabits,
+																steps: todayHabits.steps + 1e3
+															}),
+															className: "flex-1 min-h-[40px] rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold",
+															children: "+1,000"
+														}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+															type: "button",
+															onClick: () => onUpdateHabits({
+																...todayHabits,
+																steps: todayHabits.steps + 3e3
+															}),
+															className: "flex-1 min-h-[40px] rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-xs font-bold",
+															children: "+3,000"
+														})]
+													})
+												]
+											})]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "grid grid-cols-1 sm:grid-cols-3 gap-3",
+											children: [
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 flex items-center justify-between",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+														className: "text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5",
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Moon, { className: "w-4 h-4 text-indigo-400" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "ძილი (საათი)" })]
+													}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+														type: "number",
+														min: 3,
+														max: 14,
+														step: .5,
+														value: todayHabits.sleepHours,
+														onChange: (e) => onUpdateHabits({
+															...todayHabits,
+															sleepHours: Math.max(3, Math.min(14, Number(e.target.value) || 8))
+														}),
+														className: "w-20 min-h-[40px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-center text-xs font-mono font-bold text-slate-900 dark:text-white"
+													})]
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+													className: "min-h-[44px] p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 flex items-center justify-between cursor-pointer text-xs font-bold text-slate-700 dark:text-slate-200",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "დილის გახურება" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+														type: "checkbox",
+														checked: todayHabits.mobilityDone,
+														onChange: (e) => onUpdateHabits({
+															...todayHabits,
+															mobilityDone: e.target.checked
+														}),
+														className: "w-4 h-4 accent-orange-600 rounded"
+													})]
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+													className: "min-h-[44px] p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 flex items-center justify-between cursor-pointer text-xs font-bold text-slate-700 dark:text-slate-200",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "სუფთა კვება" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+														type: "checkbox",
+														checked: todayHabits.cleanDietDone,
+														onChange: (e) => onUpdateHabits({
+															...todayHabits,
+															cleanDietDone: e.target.checked
+														}),
+														className: "w-4 h-4 accent-orange-600 rounded"
+													})]
+												})
+											]
+										})
+									]
+								})
+							]
 						}),
 						activeTab === "reminders" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 							className: "space-y-5",
@@ -86914,12 +88708,12 @@ var SettingsPage = ({ initialTab = "zhora", onBackToWorkout, state, days, select
 													children: APP_VERSION
 												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 													className: "font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400",
-													children: ["Build #", "mxh5djex"]
+													children: ["Build #", "mxh78313"]
 												})]
 											}),
 											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 												className: "text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums",
-												children: ["აწყობის დრო: ", formatBuildDateTime("2026-12-10T05:59:41.960Z")]
+												children: ["აწყობის დრო: ", formatBuildDateTime("2026-12-10T06:51:26.678Z")]
 											})
 										]
 									}), isNativeAndroid ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -91097,6 +92891,242 @@ var CoachMenuModal = ({ isOpen, onClose, onOpenAIAssistant, onOpenFullSettings, 
 		})
 	});
 };
+// src/components/ProfilesModal.tsx
+var ProfilesModal = ({ isOpen, onClose, ...panelProps }) => {
+	if (!isOpen) return null;
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		className: "fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-in fade-in",
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-2xl max-h-[92vh] shadow-2xl flex flex-col overflow-hidden",
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex items-center gap-3 min-w-0",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "w-10 h-10 rounded-2xl bg-orange-500/15 text-orange-500 flex items-center justify-center shrink-0",
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(User$1, { className: "w-5 h-5" })
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "min-w-0",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
+							className: "text-base sm:text-lg font-extrabold text-slate-900 dark:text-white truncate",
+							children: "პროფილები და პარამეტრების გადართვა"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "text-xs text-slate-500 dark:text-slate-400 truncate",
+							children: "აირჩიეთ პროფილი პარამეტრებისა და ვარჯიშების დასაყენებლად, გადაარქვით ან გააზიარეთ"
+						})]
+					})]
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+					type: "button",
+					onClick: onClose,
+					className: "w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center text-slate-500 shrink-0",
+					"aria-label": "დახურვა",
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X$1, { className: "w-5 h-5" })
+				})]
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "p-4 sm:p-5 overflow-y-auto",
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ProfilesPanel, {
+					...panelProps,
+					onApplyProfile: (profile) => {
+						panelProps.onApplyProfile(profile);
+						onClose();
+					},
+					onShareProfile: (profileId) => {
+						onClose();
+						panelProps.onShareProfile(profileId);
+					},
+					onSelectIncomingProfile: (shared) => {
+						onClose();
+						panelProps.onSelectIncomingProfile(shared);
+					}
+				})
+			})]
+		})
+	});
+};
+// src/components/ProfileImportModal.tsx
+var ProfileImportModal = ({ profile, sourceLabel, onClose, onConfirm }) => {
+	const [chosenName, setChosenName] = (0, import_react.useState)("");
+	(0, import_react.useEffect)(() => {
+		if (profile) setChosenName(profile.name || "გაზიარებული პროფილი");
+	}, [profile]);
+	if (!profile) return null;
+	const summary = buildProfileShareSummary(profile);
+	const safeName = sanitizeProfileName(chosenName, profile.name);
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		className: "fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-in fade-in",
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-lg max-h-[92vh] shadow-2xl flex flex-col overflow-hidden",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "min-w-0",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex items-center gap-2",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "w-3 h-3 rounded-full shrink-0",
+								style: { backgroundColor: summary.themeHex }
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
+								className: "text-base sm:text-lg font-extrabold text-slate-900 dark:text-white truncate",
+								children: "გაზიარებული პროფილის მიღება"
+							})]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5",
+							children: sourceLabel || (profile.sourceOwnerEmail ? `Gmail: ${profile.sourceOwnerEmail}` : "სრული პარამეტრები და ვარჯიშები")
+						})]
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						onClick: onClose,
+						className: "w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center text-slate-500 shrink-0",
+						"aria-label": "დახურვა",
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X$1, { className: "w-5 h-5" })
+					})]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "p-4 sm:p-5 space-y-4 overflow-y-auto",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "space-y-1.5",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+								htmlFor: "import-profile-name-input",
+								className: "block text-xs font-bold text-slate-700 dark:text-slate-200",
+								children: "პროფილის სახელი (შეგიძლია გადაარქვა შენახვამდე)"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+								id: "import-profile-name-input",
+								type: "text",
+								value: chosenName,
+								onChange: (e) => setChosenName(e.target.value),
+								maxLength: 100,
+								placeholder: "მაგ: ნიკას სპლიტი",
+								className: "w-full min-h-[44px] px-3.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-900 dark:text-white outline-none focus:border-orange-500"
+							})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/80 space-y-1",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "font-bold text-slate-900 dark:text-white flex items-center gap-1.5",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Palette, { className: "w-3.5 h-3.5 text-orange-500" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "დიზაინი და ფონტი" })]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+											className: "text-slate-600 dark:text-slate-300 leading-relaxed",
+											children: [
+												summary.themeName,
+												" · ",
+												summary.modeLabel
+											]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+											className: "text-[11px] text-slate-500 dark:text-slate-400",
+											children: [
+												"მენიუ: ",
+												summary.menuLabel,
+												" · ",
+												summary.fontLabel
+											]
+										})
+									]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/80 space-y-1",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "font-bold text-slate-900 dark:text-white flex items-center gap-1.5",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Dumbbell, { className: "w-3.5 h-3.5 text-orange-500" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "ვარჯიშები და სპლიტი" })]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+											className: "text-slate-600 dark:text-slate-300 leading-relaxed truncate",
+											children: profile.activeProgramTitle
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+											className: "text-[11px] text-slate-500 dark:text-slate-400",
+											children: [
+												summary.trainingDaysCount,
+												" დღე · ",
+												summary.exercisesCount,
+												" ვარჯიში",
+												summary.customProgramsCount > 0 ? ` · +${summary.customProgramsCount} მორგებული სპლიტი` : ""
+											]
+										})
+									]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/80 space-y-1",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "font-bold text-slate-900 dark:text-white flex items-center gap-1.5",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sparkles, { className: "w-3.5 h-3.5 text-orange-500" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "ასისტენტი და სლოგანები" })]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+											className: "text-slate-600 dark:text-slate-300",
+											children: ["ასისტენტი: ", summary.coachLabel]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+											className: "text-[11px] text-slate-500 dark:text-slate-400",
+											children: [
+												"სლოგანები: ",
+												summary.slogansLabel,
+												" · ტაიმერი: ",
+												profile.settings.restTimerSeconds,
+												"წმ"
+											]
+										})
+									]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/80 space-y-1",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "font-bold text-slate-900 dark:text-white flex items-center gap-1.5",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Bell, { className: "w-3.5 h-3.5 text-orange-500" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "შეხსენება და ბიომეტრია" })]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+											className: "text-slate-600 dark:text-slate-300 truncate",
+											children: summary.reminderLabel
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+											className: "text-[11px] text-slate-500 dark:text-slate-400 truncate",
+											children: [
+												profile.biometrics.name || "ათლეტი",
+												" · ",
+												profile.biometrics.weightKg || 80,
+												" კგ ·",
+												" ",
+												profile.settings.waterGoalMl || 2500,
+												" მლ წყალი"
+											]
+										})
+									]
+								})
+							]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/50 rounded-xl px-3 py-2 flex items-start gap-2",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-3.5 h-3.5 text-emerald-500 shrink-0 mt-0.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "თქვენი მიმდინარე პარამეტრები შენახულია პროფილების სიაში და ნებისმიერ დროს შეგიძლიათ უკან დაბრუნება." })]
+						})
+					]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "p-4 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row gap-2",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+						type: "button",
+						onClick: () => onConfirm(profile, safeName, true),
+						className: "flex-1 min-h-[44px] px-4 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-colors",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(UserCheck, { className: "w-4 h-4 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "დაყენება და შენახვა" })]
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+						type: "button",
+						onClick: () => onConfirm(profile, safeName, false),
+						className: "min-h-[44px] px-4 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-colors",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Save, { className: "w-4 h-4 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "მხოლოდ შენახვა" })]
+					})]
+				})
+			]
+		})
+	});
+};
 // src/utils/systemTheme.ts
 var DEFAULT_SYSTEM_PALETTE = {
 	primary: "#2563eb",
@@ -91346,6 +93376,7 @@ function App() {
 	const [isResetConfirmOpen, setIsResetConfirmOpen] = (0, import_react.useState)(false);
 	const [isShareOpen, setIsShareOpen] = (0, import_react.useState)(false);
 	const [shareTargetProgramId, setShareTargetProgramId] = (0, import_react.useState)(null);
+	const [shareTargetProfileId, setShareTargetProfileId] = (0, import_react.useState)(null);
 	const [shareModalInitialTab, setShareModalInitialTab] = (0, import_react.useState)("link");
 	const [pendingDriveZipId, setPendingDriveZipId] = (0, import_react.useState)(null);
 	const [isImportingPendingDriveZip, setIsImportingPendingDriveZip] = (0, import_react.useState)(false);
@@ -91392,6 +93423,8 @@ function App() {
 	const [isCoachMenuOpen, setIsCoachMenuOpen] = (0, import_react.useState)(false);
 	const [aiInitialPrompt, setAiInitialPrompt] = (0, import_react.useState)(null);
 	const [isProfileOpen, setIsProfileOpen] = (0, import_react.useState)(false);
+	const [isProfilesModalOpen, setIsProfilesModalOpen] = (0, import_react.useState)(false);
+	const [pendingImportProfile, setPendingImportProfile] = (0, import_react.useState)(null);
 	const openSettings = (tab = "zhora") => {
 		setSettingsInitialTab(tab);
 		setActiveView("settings");
@@ -91413,6 +93446,8 @@ function App() {
 	const [sharedSlogans, setSharedSlogans] = (0, import_react.useState)([]);
 	const [ownedSharedSplits, setOwnedSharedSplits] = (0, import_react.useState)([]);
 	const [incomingSharedSplits, setIncomingSharedSplits] = (0, import_react.useState)([]);
+	const [ownedSharedProfiles, setOwnedSharedProfiles] = (0, import_react.useState)([]);
+	const [incomingSharedProfiles, setIncomingSharedProfiles] = (0, import_react.useState)([]);
 	const [splitNotice, setSplitNotice] = (0, import_react.useState)(null);
 	const [isSyncingSlogans, setIsSyncingSlogans] = (0, import_react.useState)(false);
 	const [slogansSyncMessage, setSlogansSyncMessage] = (0, import_react.useState)(null);
@@ -91442,13 +93477,19 @@ function App() {
 		if (!authUser || !authUser.emailVerified || !authUser.email) {
 			setOwnedSharedSplits([]);
 			setIncomingSharedSplits([]);
+			setOwnedSharedProfiles([]);
+			setIncomingSharedProfiles([]);
 			return;
 		}
 		const unsubOwned = subscribeToOwnedSharedSplits(authUser.uid, (list) => setOwnedSharedSplits(list), (err) => console.error("Owned shared splits subscription error:", err));
 		const unsubIncoming = subscribeToIncomingSharedSplits(authUser.email, (list) => setIncomingSharedSplits(list), (err) => console.error("Incoming shared splits subscription error:", err));
+		const unsubOwnedProfiles = subscribeToOwnedSharedProfiles(authUser.uid, (list) => setOwnedSharedProfiles(list), (err) => console.error("Owned shared profiles subscription error:", err));
+		const unsubIncomingProfiles = subscribeToIncomingSharedProfiles(authUser.email, (list) => setIncomingSharedProfiles(list), (err) => console.error("Incoming shared profiles subscription error:", err));
 		return () => {
 			unsubOwned();
 			unsubIncoming();
+			unsubOwnedProfiles();
+			unsubIncomingProfiles();
 		};
 	}, [
 		authUser?.uid,
@@ -91520,7 +93561,7 @@ function App() {
 	const [isScrolledDown, setIsScrolledDown] = (0, import_react.useState)(false);
 	const [backGuardNonce, setBackGuardNonce] = (0, import_react.useState)(0);
 	const suppressScrollGuardUntilRef = (0, import_react.useRef)(0);
-	const hasOpenOverlay = Boolean(motivationToast || isResetConfirmOpen || isInstallModalOpen || isDriveModalOpen || isLocalSyncOpen || isProfileOpen || isCoachMenuOpen || isAIAssistantOpen || isFitPassOpen || isAddExerciseOpen || isWeekOverviewOpen || isShareOpen || isCreateProgramOpen || isEditProgramOpen || isEditDayOpen || isEditExerciseOpen || isProgramsOpen || isCardioTimerOpen || isRestTimerOpen || isVideoModalOpen || isActiveWorkoutOpen);
+	const hasOpenOverlay = Boolean(motivationToast || isResetConfirmOpen || isInstallModalOpen || isDriveModalOpen || isLocalSyncOpen || isProfileOpen || isProfilesModalOpen || pendingImportProfile || isCoachMenuOpen || isAIAssistantOpen || isFitPassOpen || isAddExerciseOpen || isWeekOverviewOpen || isShareOpen || isCreateProgramOpen || isEditProgramOpen || isEditDayOpen || isEditExerciseOpen || isProgramsOpen || isCardioTimerOpen || isRestTimerOpen || isVideoModalOpen || isActiveWorkoutOpen);
 	const closeTopMostOverlay = () => {
 		if (motivationToast) {
 			setMotivationToast(null);
@@ -91540,6 +93581,14 @@ function App() {
 		}
 		if (isLocalSyncOpen) {
 			setIsLocalSyncOpen(false);
+			return true;
+		}
+		if (pendingImportProfile) {
+			setPendingImportProfile(null);
+			return true;
+		}
+		if (isProfilesModalOpen) {
+			setIsProfilesModalOpen(false);
 			return true;
 		}
 		if (isProfileOpen) {
@@ -91861,6 +93910,19 @@ function App() {
 					});
 					setSplitNotice(`🎉 დაემატა გაზიარებული სპლიტი: "${decoded.title}"`);
 					setTimeout(() => setSplitNotice(null), 5e3);
+				}
+			}
+			let rawProfilePayload = "";
+			if (hash && hash.includes("import_profile=")) rawProfilePayload = hash.split("import_profile=")[1]?.split("&")[0] || "";
+			else if (search && search.includes("import_profile=")) rawProfilePayload = new URLSearchParams(search).get("import_profile") || "";
+			if (rawProfilePayload) {
+				const decodedProfile = decodeProfilePayload(rawProfilePayload);
+				if (decodedProfile) {
+					setPendingImportProfile({
+						profile: decodedProfile,
+						sourceLabel: "ბმულით გაზიარებული პროფილი"
+					});
+					window.history.replaceState(null, "", window.location.pathname);
 				}
 			}
 			let driveFileId = "";
@@ -92697,7 +94759,15 @@ function App() {
 	};
 	const handleOpenShareForProgram = (programId, initialTab = "link") => {
 		setShareTargetProgramId(programId || currentProgram.id);
+		setShareTargetProfileId(null);
 		setShareModalInitialTab(initialTab);
+		setIsProgramsOpen(false);
+		setIsShareOpen(true);
+	};
+	const handleOpenShareForProfile = (profileId) => {
+		setShareTargetProfileId(profileId || null);
+		setShareTargetProgramId(currentProgram.id);
+		setShareModalInitialTab("profile");
 		setIsProgramsOpen(false);
 		setIsShareOpen(true);
 	};
@@ -93566,6 +95636,306 @@ function App() {
 			return next;
 		});
 	};
+	const currentProfileSnapshot = (0, import_react.useMemo)(() => captureProfileSnapshot({
+		id: state.activeSavedProfileId || "prof_current",
+		name: (state.savedProfiles || []).find((p) => p.id === state.activeSavedProfileId)?.name || (state.profile?.name?.trim() ? `${state.profile.name.trim()} — ${currentProgram.title}` : currentProgram.title),
+		state,
+		days,
+		currentProgram,
+		theme,
+		menuStyle,
+		fontFamily,
+		customSlogansText,
+		todayHabits: currentHabits
+	}), [
+		state,
+		days,
+		currentProgram,
+		theme,
+		menuStyle,
+		fontFamily,
+		customSlogansText,
+		currentHabits
+	]);
+	const currentProfileSummary = (0, import_react.useMemo)(() => buildProfileShareSummary(currentProfileSnapshot), [currentProfileSnapshot]);
+	(0, import_react.useEffect)(() => {
+		if ((state.savedProfiles || []).length === 0) {
+			const initialSnap = captureProfileSnapshot({
+				id: "prof_default_local",
+				name: state.profile?.name?.trim() ? `${state.profile.name.trim()} (ძირითადი)` : "ჩემი ძირითადი პროფილი",
+				state,
+				days,
+				currentProgram,
+				theme,
+				menuStyle,
+				fontFamily,
+				customSlogansText,
+				todayHabits: currentHabits
+			});
+			setState((prev) => {
+				if ((prev.savedProfiles || []).length > 0) return prev;
+				const next = {
+					...prev,
+					savedProfiles: [initialSnap],
+					activeSavedProfileId: initialSnap.id
+				};
+				saveAppState(next);
+				return next;
+			});
+		}
+	}, []);
+	const handleApplySavedProfile = (profile, activeProfileIdOverride) => {
+		const cleanSettings = normalizeSettingsSnapshot(profile.settings, true);
+		const cleanBio = normalizeBiometricsSnapshot(profile.biometrics);
+		const cleanPrograms = sanitizeProgramsForProfile(profile.customPrograms || []);
+		const cleanedDays = cleanDaysForProgram(profile.activeDays && profile.activeDays.length > 0 ? sanitizeDaysForProfile(profile.activeDays) : days);
+		setTheme(cleanSettings.theme);
+		setMenuStyle(cleanSettings.menuStyle);
+		setFontFamily(cleanSettings.fontFamily);
+		setCustomSlogansText(cleanSettings.customSlogansText || "");
+		try {
+			localStorage.setItem("fitplan_color_theme", cleanSettings.theme);
+			localStorage.setItem("fitplan_menu_style", cleanSettings.menuStyle);
+			localStorage.setItem("fitplan_font_family", cleanSettings.fontFamily);
+			localStorage.setItem("fitplan_custom_slogans_v1", cleanSettings.customSlogansText || "");
+			localStorage.setItem("fitplan_custom_days_v1", JSON.stringify(cleanedDays));
+		} catch (e) {
+			console.error(e);
+		}
+		setDays(cleanedDays);
+		const today = getTodayDayId();
+		const targetDay = cleanedDays.find((d) => d.id === today) || cleanedDays.find((d) => !d.isRestDay) || cleanedDays[0];
+		if (targetDay) setSelectedDayId(targetDay.id);
+		setState((prev) => {
+			const targetProgramId = profile.activeProgramId || prev.activeProgramId;
+			const mergedCustomPrograms = [...prev.customPrograms || []];
+			for (const cp of cleanPrograms) {
+				const idx = mergedCustomPrograms.findIndex((p) => p.id === cp.id);
+				if (idx >= 0) mergedCustomPrograms[idx] = cp;
+				else mergedCustomPrograms.push(cp);
+			}
+			if (!WORKOUT_PROGRAMS.find((bp) => bp.id === targetProgramId) && !mergedCustomPrograms.some((cp) => cp.id === targetProgramId)) mergedCustomPrograms.push({
+				id: targetProgramId,
+				title: profile.activeProgramTitle || profile.name,
+				tagline: `პროფილიდან: ${profile.name}`,
+				badge: "პროფილი",
+				goal: "გაზიარებული სრული პროფილი",
+				intensity: "საშუალო",
+				daysPerWeek: cleanedDays.filter((d) => !d.isRestDay).length || 4,
+				durationWeeks: "8 კვირა",
+				description: `პროფილ „${profile.name}“-ის სავარჯიშო პროგრამა`,
+				suitableFor: "ყველასთვის",
+				iconName: "User",
+				days: cleanedDays,
+				custom: true
+			});
+			const existingTodayHabits = prev.dailyHabits?.[todayDateKey] || {
+				waterMl: 1e3,
+				waterGoalMl: 2500,
+				steps: 5e3,
+				stepsGoal: 8e3,
+				mobilityDone: false,
+				cleanDietDone: false,
+				sleepHours: 8
+			};
+			const nextCustomNames = {
+				...prev.coachAssistantNames || {},
+				...cleanSettings.coachAssistantNames || {}
+			};
+			const safeCoachAssistantId = resolveAccessibleAssistantId(cleanSettings.coachAssistantId, prev.coachSecretUnlocked);
+			const nextProgramProgress = {
+				...prev.programProgress || {},
+				[prev.activeProgramId]: prev.progress
+			};
+			const next = {
+				...prev,
+				activeProgramId: targetProgramId,
+				customPrograms: mergedCustomPrograms,
+				deletedProgramIds: Array.isArray(profile.deletedProgramIds) ? profile.deletedProgramIds : prev.deletedProgramIds,
+				progress: nextProgramProgress[targetProgramId] || {},
+				programProgress: nextProgramProgress,
+				profile: cleanBio,
+				darkMode: cleanSettings.darkMode,
+				soundEnabled: cleanSettings.soundEnabled,
+				restTimerSeconds: cleanSettings.restTimerSeconds,
+				slogansEnabled: cleanSettings.slogansEnabled,
+				sloganTextSize: cleanSettings.sloganTextSize,
+				coachEnabled: cleanSettings.coachEnabled,
+				coachAssistantId: safeCoachAssistantId,
+				coachAssistantNames: Object.keys(nextCustomNames).length > 0 ? nextCustomNames : prev.coachAssistantNames,
+				coachCustomName: cleanSettings.coachCustomName ?? prev.coachCustomName,
+				coachScale: cleanSettings.coachScale,
+				coachFrameShape: cleanSettings.coachFrameShape,
+				coachRingStyle: cleanSettings.coachRingStyle,
+				coachRingColor: cleanSettings.coachRingColor,
+				coachBgStyle: cleanSettings.coachBgStyle,
+				coachBgColor: cleanSettings.coachBgColor,
+				appBgDim: cleanSettings.appBgDim,
+				coachEasyMove: cleanSettings.coachEasyMove,
+				coachMediumMove: cleanSettings.coachMediumMove,
+				coachHardMove: cleanSettings.coachHardMove,
+				coachIdleWorkoutEnabled: cleanSettings.coachIdleWorkoutEnabled,
+				showActiveProgramBar: cleanSettings.showActiveProgramBar,
+				showDailyHabitsBar: cleanSettings.showDailyHabitsBar,
+				showDaySelectorBar: cleanSettings.showDaySelectorBar,
+				reminderSettings: {
+					...cleanSettings.reminderSettings,
+					lastTriggeredDate: prev.reminderSettings?.lastTriggeredDate
+				},
+				dailyHabits: {
+					...prev.dailyHabits || {},
+					[todayDateKey]: {
+						...existingTodayHabits,
+						waterGoalMl: cleanSettings.waterGoalMl ?? existingTodayHabits.waterGoalMl,
+						stepsGoal: cleanSettings.stepsGoal ?? existingTodayHabits.stepsGoal
+					}
+				},
+				...cleanSettings.appBgImage !== void 0 ? { appBgImage: cleanSettings.appBgImage } : {},
+				...cleanSettings.coachBgImage !== void 0 ? { coachBgImage: cleanSettings.coachBgImage } : {},
+				...cleanSettings.coachCustomAvatarImage !== void 0 ? { coachCustomAvatarImage: cleanSettings.coachCustomAvatarImage } : {},
+				activeSavedProfileId: activeProfileIdOverride || profile.id
+			};
+			saveAppState(next);
+			return next;
+		});
+		sound.playCompleteChord();
+		setSplitNotice(`✅ დაყენდა პროფილი: „${profile.name}“ — ყველა პარამეტრი და ვარჯიში განახლდა`);
+		setTimeout(() => setSplitNotice(null), 5e3);
+	};
+	const handleSaveNewProfile = (name) => {
+		const snap = captureProfileSnapshot({
+			name: sanitizeProfileName(name, currentProgram.title),
+			state,
+			days,
+			currentProgram,
+			theme,
+			menuStyle,
+			fontFamily,
+			customSlogansText,
+			todayHabits: currentHabits
+		});
+		setState((prev) => {
+			const next = {
+				...prev,
+				savedProfiles: [snap, ...prev.savedProfiles || []],
+				activeSavedProfileId: snap.id
+			};
+			saveAppState(next);
+			return next;
+		});
+		sound.playCompleteChord();
+	};
+	const handleUpdateSavedProfile = (profileId) => {
+		setState((prev) => {
+			const existing = (prev.savedProfiles || []).find((p) => p.id === profileId);
+			if (!existing) return prev;
+			const updatedSnap = captureProfileSnapshot({
+				id: existing.id,
+				name: existing.name,
+				createdAt: existing.createdAt,
+				sourceOwnerEmail: existing.sourceOwnerEmail,
+				sourceProfileId: existing.sourceProfileId,
+				state: prev,
+				days,
+				currentProgram,
+				theme,
+				menuStyle,
+				fontFamily,
+				customSlogansText,
+				todayHabits: currentHabits
+			});
+			const next = {
+				...prev,
+				savedProfiles: (prev.savedProfiles || []).map((p) => p.id === profileId ? updatedSnap : p),
+				activeSavedProfileId: profileId
+			};
+			saveAppState(next);
+			return next;
+		});
+		sound.playCompleteChord();
+	};
+	const handleRenameSavedProfile = (profileId, newName) => {
+		const cleaned = sanitizeProfileName(newName);
+		setState((prev) => {
+			const next = {
+				...prev,
+				savedProfiles: (prev.savedProfiles || []).map((p) => p.id === profileId ? {
+					...p,
+					name: cleaned,
+					updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+				} : p)
+			};
+			saveAppState(next);
+			return next;
+		});
+		sound.playTick();
+	};
+	const handleDeleteSavedProfile = (profileId) => {
+		setState((prev) => {
+			const nextList = (prev.savedProfiles || []).filter((p) => p.id !== profileId);
+			const nextActiveId = prev.activeSavedProfileId === profileId ? nextList[0]?.id : prev.activeSavedProfileId;
+			const next = {
+				...prev,
+				savedProfiles: nextList,
+				activeSavedProfileId: nextActiveId
+			};
+			saveAppState(next);
+			return next;
+		});
+	};
+	const handleSelectIncomingProfileForImport = (shared) => {
+		const converted = convertSharedProfileToSaved(shared);
+		setPendingImportProfile({
+			profile: converted,
+			sourceLabel: `Gmail: ${shared.ownerEmail}`
+		});
+	};
+	const handleImportProfileFile = async (file) => {
+		try {
+			const parsed = await parseProfileFromFile(file);
+			setPendingImportProfile({
+				profile: parsed,
+				sourceLabel: `ფაილი: ${file.name}`
+			});
+		} catch (err) {
+			setSplitNotice(`⚠️ ${err?.message || "პროფილის ფაილის წაკითხვა ვერ მოხერხდა."}`);
+			setTimeout(() => setSplitNotice(null), 5e3);
+		}
+	};
+	const handleConfirmImportProfile = (profile, chosenName, applyImmediately) => {
+		const finalName = sanitizeProfileName(chosenName, profile.name);
+		const savedId = `prof_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+		const now = (/* @__PURE__ */ new Date()).toISOString();
+		const normalizedToSave = {
+			...profile,
+			id: savedId,
+			name: finalName,
+			createdAt: profile.createdAt || now,
+			updatedAt: now
+		};
+		setState((prev) => {
+			const existing = prev.savedProfiles || [];
+			const next = {
+				...prev,
+				savedProfiles: [normalizedToSave, ...existing.filter((p) => p.id !== savedId)]
+			};
+			saveAppState(next);
+			return next;
+		});
+		setPendingImportProfile(null);
+		if (applyImmediately) {
+			handleApplySavedProfile(normalizedToSave, savedId);
+			confetti_module_default({
+				particleCount: 95,
+				spread: 80,
+				origin: { y: .6 }
+			});
+		} else {
+			sound.playCompleteChord();
+			setSplitNotice(`💾 პროფილი „${finalName}“ შენახულია პროფილების სიაში`);
+			setTimeout(() => setSplitNotice(null), 4500);
+		}
+	};
 	const effectiveCoachAssistantId = resolveAccessibleAssistantId(state.coachAssistantId, state.coachSecretUnlocked);
 	const activeAssistantOption = getCoachAssistantOption(effectiveCoachAssistantId);
 	const activeAssistantName = getCoachAssistantDisplayName(effectiveCoachAssistantId, state.coachAssistantNames, state.coachCustomName);
@@ -94156,6 +96526,7 @@ function App() {
 				onOpenStatisticsPage: openStatistics,
 				onOpenSettingsPage: () => openSettings("reminders"),
 				onOpenPrograms: () => setIsProgramsOpen(true),
+				onOpenProfilesModal: () => setIsProfilesModalOpen(true),
 				onOpenShare: () => handleOpenShareForProgram(currentProgram.id),
 				onStartActiveWorkout: handleStartWorkoutSession,
 				menuStyle,
@@ -94518,7 +96889,20 @@ function App() {
 					onRequestNotificationPermission: handleRequestNotifPermission,
 					onTriggerTestReminder: () => triggerTodayReminderNotice(false),
 					nativeDiagnostics,
-					onRefreshNativeDiagnostics: refreshNativeDiagnostics
+					onRefreshNativeDiagnostics: refreshNativeDiagnostics,
+					savedProfiles: state.savedProfiles || [],
+					activeSavedProfileId: state.activeSavedProfileId,
+					incomingSharedProfiles,
+					authUser,
+					currentProfileSummary,
+					onSaveNewProfile: handleSaveNewProfile,
+					onUpdateSavedProfile: handleUpdateSavedProfile,
+					onApplySavedProfile: (p) => handleApplySavedProfile(p),
+					onRenameSavedProfile: handleRenameSavedProfile,
+					onDeleteSavedProfile: handleDeleteSavedProfile,
+					onSelectIncomingProfileForImport: handleSelectIncomingProfileForImport,
+					onImportProfileFile: handleImportProfileFile,
+					onShareProfile: (profileId) => handleOpenShareForProfile(profileId)
 				})
 			}) : activeView === "statistics" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("main", {
 				className: "relative z-10 flex-1 w-full overflow-x-hidden pb-16",
@@ -94937,6 +97321,7 @@ function App() {
 				onClose: () => {
 					setIsShareOpen(false);
 					setShareTargetProgramId(null);
+					setShareTargetProfileId(null);
 				},
 				shareUrl,
 				liveShareUrl,
@@ -94951,7 +97336,14 @@ function App() {
 				incomingSharedSplits,
 				onImportSharedSplit: handleImportSharedSplit,
 				onImportZipSplit: handleImportZipSplit,
-				onSignIn: handleSignInForSlogans
+				onSignIn: handleSignInForSlogans,
+				currentProfileSnapshot,
+				savedProfiles: state.savedProfiles || [],
+				initialProfileId: shareTargetProfileId,
+				ownedSharedProfiles,
+				incomingSharedProfiles,
+				onSelectIncomingProfile: handleSelectIncomingProfileForImport,
+				onImportProfileFile: handleImportProfileFile
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PWAInstallModal, {
 				isOpen: isInstallModalOpen,
@@ -95161,6 +97553,31 @@ function App() {
 				profile: state.profile,
 				onSaveProfile: handleSaveProfile,
 				onOpenAIAssistant: () => setIsAIAssistantOpen(true)
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ProfilesModal, {
+				isOpen: isProfilesModalOpen,
+				onClose: () => setIsProfilesModalOpen(false),
+				savedProfiles: state.savedProfiles || [],
+				activeSavedProfileId: state.activeSavedProfileId,
+				incomingSharedProfiles,
+				authUser,
+				currentProfileSummary,
+				currentProgramTitle: currentProgram.title,
+				onSaveNewProfile: handleSaveNewProfile,
+				onUpdateActiveProfile: handleUpdateSavedProfile,
+				onApplyProfile: (prof) => handleApplySavedProfile(prof),
+				onRenameProfile: handleRenameSavedProfile,
+				onDeleteProfile: handleDeleteSavedProfile,
+				onSelectIncomingProfile: handleSelectIncomingProfileForImport,
+				onImportProfileFile: handleImportProfileFile,
+				onShareProfile: (profileId) => handleOpenShareForProfile(profileId),
+				onSignIn: handleSignInForSlogans
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ProfileImportModal, {
+				profile: pendingImportProfile?.profile || null,
+				sourceLabel: pendingImportProfile?.sourceLabel,
+				onClose: () => setPendingImportProfile(null),
+				onConfirm: handleConfirmImportProfile
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("datalist", {
 				id: "common-weights-datalist",

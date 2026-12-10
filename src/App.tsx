@@ -6,7 +6,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { DEFAULT_WORKOUT_DAYS } from './data/defaultPlan';
 import { getRandomMotivationSlogan, parseSlogansFromText } from './data/motivationSlogans';
-import { WorkoutDay, Exercise, ExerciseProgress, AppState, WorkoutSessionHistory, WorkoutProgram, DailyHabits, ExerciseVideoSource, UserProfile, WeeklyArchiveSnapshot, WeightRecommendation } from './types/workout';
+import { WorkoutDay, Exercise, ExerciseProgress, AppState, WorkoutSessionHistory, WorkoutProgram, DailyHabits, ExerciseVideoSource, UserProfile, WeeklyArchiveSnapshot, WeightRecommendation, SavedAppProfile } from './types/workout';
 import { WORKOUT_PROGRAMS } from './data/programs';
 import { getExerciseVideoId } from './data/exerciseVideos';
 import {
@@ -78,6 +78,8 @@ import { StatisticsPage } from './components/StatisticsPage';
 import { LocalFolderSyncModal } from './components/LocalFolderSyncModal';
 import { GoogleDriveImportModal } from './components/GoogleDriveImportModal';
 import { CoachMenuModal } from './components/CoachMenuModal';
+import { ProfilesModal } from './components/ProfilesModal';
+import { ProfileImportModal } from './components/ProfileImportModal';
 import { ThemeId, MenuStyle, FontFamilyId, CoachAssistantId, FONT_FAMILY_OPTIONS, THEME_OPTIONS, DEFAULT_COACH_MOVES_BY_TIER, clampCoachScale, getSloganTextSizeOption, getCoachAssistantDisplayName, getCoachAssistantOption } from './types/theme';
 import {
   SystemThemePalette,
@@ -88,6 +90,17 @@ import {
 } from './utils/systemTheme';
 import { resolveAccessibleAssistantId } from './utils/assistantAccess';
 import { decodeProgramPayload } from './utils/shareEncoder';
+import {
+  buildProfileShareSummary,
+  captureProfileSnapshot,
+  decodeProfilePayload,
+  normalizeBiometricsSnapshot,
+  normalizeSettingsSnapshot,
+  parseProfileFromFile,
+  sanitizeDaysForProfile,
+  sanitizeProfileName,
+  sanitizeProgramsForProfile,
+} from './utils/profileShare';
 import { AIAppContext, AppAIAction } from './utils/aiSplitGenerator';
 import {
   Bell,
@@ -135,6 +148,12 @@ import {
   subscribeToIncomingSharedSplits,
   convertSharedSplitToProgram,
 } from './utils/firebaseSplits';
+import {
+  SharedAppProfile,
+  subscribeToOwnedSharedProfiles,
+  subscribeToIncomingSharedProfiles,
+  convertSharedProfileToSaved,
+} from './utils/firebaseProfiles';
 import { SplitZipImportResult, importSplitFromZipFile } from './utils/splitZip';
 
 function cleanDaysForProgram(daysList: WorkoutDay[]): WorkoutDay[] {
@@ -246,6 +265,7 @@ export default function App() {
   const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
   const [isShareOpen, setIsShareOpen] = useState(false);
   const [shareTargetProgramId, setShareTargetProgramId] = useState<string | null>(null);
+  const [shareTargetProfileId, setShareTargetProfileId] = useState<string | null>(null);
   const [shareModalInitialTab, setShareModalInitialTab] = useState<ShareTab>('link');
   const [pendingDriveZipId, setPendingDriveZipId] = useState<string | null>(null);
   const [isImportingPendingDriveZip, setIsImportingPendingDriveZip] = useState(false);
@@ -294,6 +314,11 @@ export default function App() {
   const [isCoachMenuOpen, setIsCoachMenuOpen] = useState(false);
   const [aiInitialPrompt, setAiInitialPrompt] = useState<string | null>(null);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [isProfilesModalOpen, setIsProfilesModalOpen] = useState(false);
+  const [pendingImportProfile, setPendingImportProfile] = useState<{
+    profile: SavedAppProfile;
+    sourceLabel?: string;
+  } | null>(null);
 
   const openSettings = (tab: SettingsTabId = 'zhora') => {
     setSettingsInitialTab(tab);
@@ -312,6 +337,8 @@ export default function App() {
   const [sharedSlogans, setSharedSlogans] = useState<string[]>([]);
   const [ownedSharedSplits, setOwnedSharedSplits] = useState<SharedWorkoutSplit[]>([]);
   const [incomingSharedSplits, setIncomingSharedSplits] = useState<SharedWorkoutSplit[]>([]);
+  const [ownedSharedProfiles, setOwnedSharedProfiles] = useState<SharedAppProfile[]>([]);
+  const [incomingSharedProfiles, setIncomingSharedProfiles] = useState<SharedAppProfile[]>([]);
   const [splitNotice, setSplitNotice] = useState<string | null>(null);
   const [isSyncingSlogans, setIsSyncingSlogans] = useState(false);
   const [slogansSyncMessage, setSlogansSyncMessage] = useState<string | null>(null);
@@ -348,6 +375,8 @@ export default function App() {
     if (!authUser || !authUser.emailVerified || !authUser.email) {
       setOwnedSharedSplits([]);
       setIncomingSharedSplits([]);
+      setOwnedSharedProfiles([]);
+      setIncomingSharedProfiles([]);
       return;
     }
 
@@ -361,10 +390,22 @@ export default function App() {
       (list) => setIncomingSharedSplits(list),
       (err) => console.error('Incoming shared splits subscription error:', err)
     );
+    const unsubOwnedProfiles = subscribeToOwnedSharedProfiles(
+      authUser.uid,
+      (list) => setOwnedSharedProfiles(list),
+      (err) => console.error('Owned shared profiles subscription error:', err)
+    );
+    const unsubIncomingProfiles = subscribeToIncomingSharedProfiles(
+      authUser.email,
+      (list) => setIncomingSharedProfiles(list),
+      (err) => console.error('Incoming shared profiles subscription error:', err)
+    );
 
     return () => {
       unsubOwned();
       unsubIncoming();
+      unsubOwnedProfiles();
+      unsubIncomingProfiles();
     };
   }, [authUser?.uid, authUser?.email, authUser?.emailVerified]);
 
@@ -454,6 +495,8 @@ export default function App() {
       isDriveModalOpen ||
       isLocalSyncOpen ||
       isProfileOpen ||
+      isProfilesModalOpen ||
+      pendingImportProfile ||
       isCoachMenuOpen ||
       isAIAssistantOpen ||
       isFitPassOpen ||
@@ -477,6 +520,8 @@ export default function App() {
     if (isInstallModalOpen) { setIsInstallModalOpen(false); return true; }
     if (isDriveModalOpen) { setIsDriveModalOpen(false); return true; }
     if (isLocalSyncOpen) { setIsLocalSyncOpen(false); return true; }
+    if (pendingImportProfile) { setPendingImportProfile(null); return true; }
+    if (isProfilesModalOpen) { setIsProfilesModalOpen(false); return true; }
     if (isProfileOpen) { setIsProfileOpen(false); return true; }
     if (isCoachMenuOpen) { setIsCoachMenuOpen(false); return true; }
     if (isAIAssistantOpen) { setIsAIAssistantOpen(false); return true; }
@@ -794,6 +839,24 @@ export default function App() {
           confetti({ particleCount: 90, spread: 80, origin: { y: 0.6 } });
           setSplitNotice(`🎉 დაემატა გაზიარებული სპლიტი: "${decoded.title}"`);
           setTimeout(() => setSplitNotice(null), 5000);
+        }
+      }
+
+      // Check for shared full profile link (#import_profile=...)
+      let rawProfilePayload = '';
+      if (hash && hash.includes('import_profile=')) {
+        rawProfilePayload = hash.split('import_profile=')[1]?.split('&')[0] || '';
+      } else if (search && search.includes('import_profile=')) {
+        rawProfilePayload = new URLSearchParams(search).get('import_profile') || '';
+      }
+      if (rawProfilePayload) {
+        const decodedProfile = decodeProfilePayload(rawProfilePayload);
+        if (decodedProfile) {
+          setPendingImportProfile({
+            profile: decodedProfile,
+            sourceLabel: 'ბმულით გაზიარებული პროფილი',
+          });
+          window.history.replaceState(null, '', window.location.pathname);
         }
       }
 
@@ -1834,7 +1897,16 @@ export default function App() {
 
   const handleOpenShareForProgram = (programId?: string, initialTab: ShareTab = 'link') => {
     setShareTargetProgramId(programId || currentProgram.id);
+    setShareTargetProfileId(null);
     setShareModalInitialTab(initialTab);
+    setIsProgramsOpen(false);
+    setIsShareOpen(true);
+  };
+
+  const handleOpenShareForProfile = (profileId?: string) => {
+    setShareTargetProfileId(profileId || null);
+    setShareTargetProgramId(currentProgram.id);
+    setShareModalInitialTab('profile');
     setIsProgramsOpen(false);
     setIsShareOpen(true);
   };
@@ -2995,6 +3067,362 @@ export default function App() {
     });
   };
 
+  // Current live full profile snapshot & summary (all settings + biometrics + workouts)
+  const currentProfileSnapshot = useMemo(
+    () =>
+      captureProfileSnapshot({
+        id: state.activeSavedProfileId || 'prof_current',
+        name:
+          (state.savedProfiles || []).find((p) => p.id === state.activeSavedProfileId)?.name ||
+          (state.profile?.name?.trim()
+            ? `${state.profile.name.trim()} — ${currentProgram.title}`
+            : currentProgram.title),
+        state,
+        days,
+        currentProgram,
+        theme,
+        menuStyle,
+        fontFamily,
+        customSlogansText,
+        todayHabits: currentHabits,
+      }),
+    [state, days, currentProgram, theme, menuStyle, fontFamily, customSlogansText, currentHabits]
+  );
+
+  const currentProfileSummary = useMemo(
+    () => buildProfileShareSummary(currentProfileSnapshot),
+    [currentProfileSnapshot]
+  );
+
+  // Auto-seed initial profile once if savedProfiles is empty so user always has their starting setup preserved
+  useEffect(() => {
+    if ((state.savedProfiles || []).length === 0) {
+      const initialSnap = captureProfileSnapshot({
+        id: 'prof_default_local',
+        name:
+          state.profile?.name?.trim()
+            ? `${state.profile.name.trim()} (ძირითადი)`
+            : 'ჩემი ძირითადი პროფილი',
+        state,
+        days,
+        currentProgram,
+        theme,
+        menuStyle,
+        fontFamily,
+        customSlogansText,
+        todayHabits: currentHabits,
+      });
+      setState((prev) => {
+        if ((prev.savedProfiles || []).length > 0) return prev;
+        const next: AppState = {
+          ...prev,
+          savedProfiles: [initialSnap],
+          activeSavedProfileId: initialSnap.id,
+        };
+        saveAppState(next);
+        return next;
+      });
+    }
+  }, []);
+
+  const handleApplySavedProfile = (profile: SavedAppProfile, activeProfileIdOverride?: string) => {
+    const cleanSettings = normalizeSettingsSnapshot(profile.settings, true);
+    const cleanBio = normalizeBiometricsSnapshot(profile.biometrics);
+    const cleanPrograms = sanitizeProgramsForProfile(profile.customPrograms || []);
+    const fallbackDays =
+      profile.activeDays && profile.activeDays.length > 0
+        ? sanitizeDaysForProfile(profile.activeDays)
+        : days;
+    const cleanedDays = cleanDaysForProgram(fallbackDays);
+
+    setTheme(cleanSettings.theme);
+    setMenuStyle(cleanSettings.menuStyle);
+    setFontFamily(cleanSettings.fontFamily);
+    setCustomSlogansText(cleanSettings.customSlogansText || '');
+
+    try {
+      localStorage.setItem('fitplan_color_theme', cleanSettings.theme);
+      localStorage.setItem('fitplan_menu_style', cleanSettings.menuStyle);
+      localStorage.setItem('fitplan_font_family', cleanSettings.fontFamily);
+      localStorage.setItem('fitplan_custom_slogans_v1', cleanSettings.customSlogansText || '');
+      localStorage.setItem('fitplan_custom_days_v1', JSON.stringify(cleanedDays));
+    } catch (e) {
+      console.error(e);
+    }
+
+    setDays(cleanedDays);
+    const today = getTodayDayId();
+    const targetDay =
+      cleanedDays.find((d) => d.id === today) ||
+      cleanedDays.find((d) => !d.isRestDay) ||
+      cleanedDays[0];
+    if (targetDay) setSelectedDayId(targetDay.id);
+
+    setState((prev) => {
+      const targetProgramId = profile.activeProgramId || prev.activeProgramId;
+      const mergedCustomPrograms = [...(prev.customPrograms || [])];
+      for (const cp of cleanPrograms) {
+        const idx = mergedCustomPrograms.findIndex((p) => p.id === cp.id);
+        if (idx >= 0) mergedCustomPrograms[idx] = cp;
+        else mergedCustomPrograms.push(cp);
+      }
+
+      // Ensure the imported active program days are accessible in customPrograms if not already matching a built-in split
+      const builtInMatch = WORKOUT_PROGRAMS.find((bp) => bp.id === targetProgramId);
+      if (!builtInMatch && !mergedCustomPrograms.some((cp) => cp.id === targetProgramId)) {
+        mergedCustomPrograms.push({
+          id: targetProgramId,
+          title: profile.activeProgramTitle || profile.name,
+          tagline: `პროფილიდან: ${profile.name}`,
+          badge: 'პროფილი',
+          goal: 'გაზიარებული სრული პროფილი',
+          intensity: 'საშუალო',
+          daysPerWeek: cleanedDays.filter((d) => !d.isRestDay).length || 4,
+          durationWeeks: '8 კვირა',
+          description: `პროფილ „${profile.name}“-ის სავარჯიშო პროგრამა`,
+          suitableFor: 'ყველასთვის',
+          iconName: 'User',
+          days: cleanedDays,
+          custom: true,
+        });
+      }
+
+      const existingTodayHabits = prev.dailyHabits?.[todayDateKey] || {
+        waterMl: 1000,
+        waterGoalMl: 2500,
+        steps: 5000,
+        stepsGoal: 8000,
+        mobilityDone: false,
+        cleanDietDone: false,
+        sleepHours: 8,
+      };
+
+      const nextCustomNames = {
+        ...(prev.coachAssistantNames || {}),
+        ...(cleanSettings.coachAssistantNames || {}),
+      };
+
+      const safeCoachAssistantId = resolveAccessibleAssistantId(
+        cleanSettings.coachAssistantId,
+        prev.coachSecretUnlocked
+      );
+
+      const nextProgramProgress = {
+        ...(prev.programProgress || {}),
+        [prev.activeProgramId]: prev.progress,
+      };
+
+      const next: AppState = {
+        ...prev,
+        activeProgramId: targetProgramId,
+        customPrograms: mergedCustomPrograms,
+        deletedProgramIds: Array.isArray(profile.deletedProgramIds)
+          ? profile.deletedProgramIds
+          : prev.deletedProgramIds,
+        progress: nextProgramProgress[targetProgramId] || {},
+        programProgress: nextProgramProgress,
+        profile: cleanBio,
+        darkMode: cleanSettings.darkMode,
+        soundEnabled: cleanSettings.soundEnabled,
+        restTimerSeconds: cleanSettings.restTimerSeconds,
+        slogansEnabled: cleanSettings.slogansEnabled,
+        sloganTextSize: cleanSettings.sloganTextSize,
+        coachEnabled: cleanSettings.coachEnabled,
+        coachAssistantId: safeCoachAssistantId,
+        coachAssistantNames:
+          Object.keys(nextCustomNames).length > 0 ? nextCustomNames : prev.coachAssistantNames,
+        coachCustomName: cleanSettings.coachCustomName ?? prev.coachCustomName,
+        coachScale: cleanSettings.coachScale,
+        coachFrameShape: cleanSettings.coachFrameShape,
+        coachRingStyle: cleanSettings.coachRingStyle,
+        coachRingColor: cleanSettings.coachRingColor,
+        coachBgStyle: cleanSettings.coachBgStyle,
+        coachBgColor: cleanSettings.coachBgColor,
+        appBgDim: cleanSettings.appBgDim,
+        coachEasyMove: cleanSettings.coachEasyMove,
+        coachMediumMove: cleanSettings.coachMediumMove,
+        coachHardMove: cleanSettings.coachHardMove,
+        coachIdleWorkoutEnabled: cleanSettings.coachIdleWorkoutEnabled,
+        showActiveProgramBar: cleanSettings.showActiveProgramBar,
+        showDailyHabitsBar: cleanSettings.showDailyHabitsBar,
+        showDaySelectorBar: cleanSettings.showDaySelectorBar,
+        reminderSettings: {
+          ...cleanSettings.reminderSettings,
+          lastTriggeredDate: prev.reminderSettings?.lastTriggeredDate,
+        },
+        dailyHabits: {
+          ...(prev.dailyHabits || {}),
+          [todayDateKey]: {
+            ...existingTodayHabits,
+            waterGoalMl: cleanSettings.waterGoalMl ?? existingTodayHabits.waterGoalMl,
+            stepsGoal: cleanSettings.stepsGoal ?? existingTodayHabits.stepsGoal,
+          },
+        },
+        ...(cleanSettings.appBgImage !== undefined
+          ? { appBgImage: cleanSettings.appBgImage }
+          : {}),
+        ...(cleanSettings.coachBgImage !== undefined
+          ? { coachBgImage: cleanSettings.coachBgImage }
+          : {}),
+        ...(cleanSettings.coachCustomAvatarImage !== undefined
+          ? { coachCustomAvatarImage: cleanSettings.coachCustomAvatarImage }
+          : {}),
+        activeSavedProfileId: activeProfileIdOverride || profile.id,
+      };
+      saveAppState(next);
+      return next;
+    });
+
+    sound.playCompleteChord();
+    setSplitNotice(`✅ დაყენდა პროფილი: „${profile.name}“ — ყველა პარამეტრი და ვარჯიში განახლდა`);
+    setTimeout(() => setSplitNotice(null), 5000);
+  };
+
+  const handleSaveNewProfile = (name: string) => {
+    const snap = captureProfileSnapshot({
+      name: sanitizeProfileName(name, currentProgram.title),
+      state,
+      days,
+      currentProgram,
+      theme,
+      menuStyle,
+      fontFamily,
+      customSlogansText,
+      todayHabits: currentHabits,
+    });
+    setState((prev) => {
+      const next: AppState = {
+        ...prev,
+        savedProfiles: [snap, ...(prev.savedProfiles || [])],
+        activeSavedProfileId: snap.id,
+      };
+      saveAppState(next);
+      return next;
+    });
+    sound.playCompleteChord();
+  };
+
+  const handleUpdateSavedProfile = (profileId: string) => {
+    setState((prev) => {
+      const existing = (prev.savedProfiles || []).find((p) => p.id === profileId);
+      if (!existing) return prev;
+      const updatedSnap = captureProfileSnapshot({
+        id: existing.id,
+        name: existing.name,
+        createdAt: existing.createdAt,
+        sourceOwnerEmail: existing.sourceOwnerEmail,
+        sourceProfileId: existing.sourceProfileId,
+        state: prev,
+        days,
+        currentProgram,
+        theme,
+        menuStyle,
+        fontFamily,
+        customSlogansText,
+        todayHabits: currentHabits,
+      });
+      const next: AppState = {
+        ...prev,
+        savedProfiles: (prev.savedProfiles || []).map((p) =>
+          p.id === profileId ? updatedSnap : p
+        ),
+        activeSavedProfileId: profileId,
+      };
+      saveAppState(next);
+      return next;
+    });
+    sound.playCompleteChord();
+  };
+
+  const handleRenameSavedProfile = (profileId: string, newName: string) => {
+    const cleaned = sanitizeProfileName(newName);
+    setState((prev) => {
+      const next: AppState = {
+        ...prev,
+        savedProfiles: (prev.savedProfiles || []).map((p) =>
+          p.id === profileId ? { ...p, name: cleaned, updatedAt: new Date().toISOString() } : p
+        ),
+      };
+      saveAppState(next);
+      return next;
+    });
+    sound.playTick();
+  };
+
+  const handleDeleteSavedProfile = (profileId: string) => {
+    setState((prev) => {
+      const nextList = (prev.savedProfiles || []).filter((p) => p.id !== profileId);
+      const nextActiveId =
+        prev.activeSavedProfileId === profileId ? nextList[0]?.id : prev.activeSavedProfileId;
+      const next: AppState = {
+        ...prev,
+        savedProfiles: nextList,
+        activeSavedProfileId: nextActiveId,
+      };
+      saveAppState(next);
+      return next;
+    });
+  };
+
+  const handleSelectIncomingProfileForImport = (shared: SharedAppProfile) => {
+    const converted = convertSharedProfileToSaved(shared);
+    setPendingImportProfile({
+      profile: converted,
+      sourceLabel: `Gmail: ${shared.ownerEmail}`,
+    });
+  };
+
+  const handleImportProfileFile = async (file: File) => {
+    try {
+      const parsed = await parseProfileFromFile(file);
+      setPendingImportProfile({
+        profile: parsed,
+        sourceLabel: `ფაილი: ${file.name}`,
+      });
+    } catch (err: any) {
+      setSplitNotice(`⚠️ ${err?.message || 'პროფილის ფაილის წაკითხვა ვერ მოხერხდა.'}`);
+      setTimeout(() => setSplitNotice(null), 5000);
+    }
+  };
+
+  const handleConfirmImportProfile = (
+    profile: SavedAppProfile,
+    chosenName: string,
+    applyImmediately: boolean
+  ) => {
+    const finalName = sanitizeProfileName(chosenName, profile.name);
+    const savedId = `prof_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const now = new Date().toISOString();
+    const normalizedToSave: SavedAppProfile = {
+      ...profile,
+      id: savedId,
+      name: finalName,
+      createdAt: profile.createdAt || now,
+      updatedAt: now,
+    };
+
+    setState((prev) => {
+      const existing = prev.savedProfiles || [];
+      const next: AppState = {
+        ...prev,
+        savedProfiles: [normalizedToSave, ...existing.filter((p) => p.id !== savedId)],
+      };
+      saveAppState(next);
+      return next;
+    });
+
+    setPendingImportProfile(null);
+
+    if (applyImmediately) {
+      handleApplySavedProfile(normalizedToSave, savedId);
+      confetti({ particleCount: 95, spread: 80, origin: { y: 0.6 } });
+    } else {
+      sound.playCompleteChord();
+      setSplitNotice(`💾 პროფილი „${finalName}“ შენახულია პროფილების სიაში`);
+      setTimeout(() => setSplitNotice(null), 4500);
+    }
+  };
+
   const effectiveCoachAssistantId = resolveAccessibleAssistantId(
     state.coachAssistantId,
     state.coachSecretUnlocked
@@ -3745,6 +4173,7 @@ export default function App() {
         onOpenStatisticsPage={openStatistics}
         onOpenSettingsPage={() => openSettings('reminders')}
         onOpenPrograms={() => setIsProgramsOpen(true)}
+        onOpenProfilesModal={() => setIsProfilesModalOpen(true)}
         onOpenShare={() => handleOpenShareForProgram(currentProgram.id)}
         onStartActiveWorkout={handleStartWorkoutSession}
         menuStyle={menuStyle}
@@ -4110,6 +4539,19 @@ export default function App() {
             onTriggerTestReminder={() => triggerTodayReminderNotice(false)}
             nativeDiagnostics={nativeDiagnostics}
             onRefreshNativeDiagnostics={refreshNativeDiagnostics}
+            savedProfiles={state.savedProfiles || []}
+            activeSavedProfileId={state.activeSavedProfileId}
+            incomingSharedProfiles={incomingSharedProfiles}
+            authUser={authUser}
+            currentProfileSummary={currentProfileSummary}
+            onSaveNewProfile={handleSaveNewProfile}
+            onUpdateSavedProfile={handleUpdateSavedProfile}
+            onApplySavedProfile={(p) => handleApplySavedProfile(p)}
+            onRenameSavedProfile={handleRenameSavedProfile}
+            onDeleteSavedProfile={handleDeleteSavedProfile}
+            onSelectIncomingProfileForImport={handleSelectIncomingProfileForImport}
+            onImportProfileFile={handleImportProfileFile}
+            onShareProfile={(profileId) => handleOpenShareForProfile(profileId)}
           />
         </main>
       ) : activeView === 'statistics' ? (
@@ -4608,6 +5050,7 @@ export default function App() {
         onClose={() => {
           setIsShareOpen(false);
           setShareTargetProgramId(null);
+          setShareTargetProfileId(null);
         }}
         shareUrl={shareUrl}
         liveShareUrl={liveShareUrl}
@@ -4623,6 +5066,13 @@ export default function App() {
         onImportSharedSplit={handleImportSharedSplit}
         onImportZipSplit={handleImportZipSplit}
         onSignIn={handleSignInForSlogans}
+        currentProfileSnapshot={currentProfileSnapshot}
+        savedProfiles={state.savedProfiles || []}
+        initialProfileId={shareTargetProfileId}
+        ownedSharedProfiles={ownedSharedProfiles}
+        incomingSharedProfiles={incomingSharedProfiles}
+        onSelectIncomingProfile={handleSelectIncomingProfileForImport}
+        onImportProfileFile={handleImportProfileFile}
       />
 
       {/* PWA Home Screen Install Modal (Android & iOS) */}
@@ -4862,6 +5312,35 @@ export default function App() {
         profile={state.profile}
         onSaveProfile={handleSaveProfile}
         onOpenAIAssistant={() => setIsAIAssistantOpen(true)}
+      />
+
+      {/* Saved Profiles Switcher, Renamer & Manager Modal */}
+      <ProfilesModal
+        isOpen={isProfilesModalOpen}
+        onClose={() => setIsProfilesModalOpen(false)}
+        savedProfiles={state.savedProfiles || []}
+        activeSavedProfileId={state.activeSavedProfileId}
+        incomingSharedProfiles={incomingSharedProfiles}
+        authUser={authUser}
+        currentProfileSummary={currentProfileSummary}
+        currentProgramTitle={currentProgram.title}
+        onSaveNewProfile={handleSaveNewProfile}
+        onUpdateActiveProfile={handleUpdateSavedProfile}
+        onApplyProfile={(prof) => handleApplySavedProfile(prof)}
+        onRenameProfile={handleRenameSavedProfile}
+        onDeleteProfile={handleDeleteSavedProfile}
+        onSelectIncomingProfile={handleSelectIncomingProfileForImport}
+        onImportProfileFile={handleImportProfileFile}
+        onShareProfile={(profileId) => handleOpenShareForProfile(profileId)}
+        onSignIn={handleSignInForSlogans}
+      />
+
+      {/* Shared / Imported Profile Preview, Rename & Save Modal */}
+      <ProfileImportModal
+        profile={pendingImportProfile?.profile || null}
+        sourceLabel={pendingImportProfile?.sourceLabel}
+        onClose={() => setPendingImportProfile(null)}
+        onConfirm={handleConfirmImportProfile}
       />
 
       {/* Global Shared Common Weights Datalist */}

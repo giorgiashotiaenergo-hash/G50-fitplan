@@ -61,15 +61,20 @@ import {
   openNativeNotificationSettings,
   openNativeSpecificSetting,
 } from '../utils/nativeWorkoutNotification';
+import { User as FirebaseUser } from 'firebase/auth';
 import {
   AppState,
   DailyHabits,
   Exercise,
+  SavedAppProfile,
   UserProfile,
   WorkoutDay,
   WorkoutProgram,
   WorkoutReminderSettings,
 } from '../types/workout';
+import { SharedAppProfile } from '../utils/firebaseProfiles';
+import { ProfileSummaryMeta } from '../utils/profileShare';
+import { ProfilesPanel } from './ProfilesPanel';
 import {
   COACH_BG_COLOR_PALETTE,
   COACH_BG_OPTIONS,
@@ -218,6 +223,14 @@ const SETTINGS_SEARCH_INDEX: SettingsSearchItem[] = [
     keywords: 'სლოგანი ტექსტი მოტივაცია cloud google',
   },
   {
+    id: 'profile_saved',
+    tab: 'profile',
+    tabLabel: 'პროფილი & ჩვევები',
+    sectionId: 'sec-profile-saved',
+    title: 'შენახული და გაზიარებული პროფილები (არჩევა, გადარქმა, გაზიარება)',
+    keywords: 'პროფილი გაზიარება არჩევა გადარქმა შენახვა გადართვა პარამეტრები ვარჯიშები',
+  },
+  {
     id: 'profile_bio',
     tab: 'profile',
     tabLabel: 'პროფილი & ჩვევები',
@@ -352,6 +365,21 @@ interface SettingsPageProps {
   onTriggerTestReminder?: () => void;
   nativeDiagnostics?: NativeSystemDiagnostics | null;
   onRefreshNativeDiagnostics?: () => Promise<NativeSystemDiagnostics | null>;
+
+  // Saved & Shared App Profiles
+  savedProfiles?: SavedAppProfile[];
+  activeSavedProfileId?: string;
+  incomingSharedProfiles?: SharedAppProfile[];
+  authUser?: FirebaseUser | null;
+  currentProfileSummary?: ProfileSummaryMeta;
+  onSaveNewProfile?: (name: string) => void;
+  onUpdateSavedProfile?: (profileId: string) => void;
+  onApplySavedProfile?: (profile: SavedAppProfile) => void;
+  onRenameSavedProfile?: (profileId: string, newName: string) => void;
+  onDeleteSavedProfile?: (profileId: string) => void;
+  onSelectIncomingProfileForImport?: (shared: SharedAppProfile) => void;
+  onImportProfileFile?: (file: File) => void;
+  onShareProfile?: (profileId?: string) => void;
 }
 
 const MUSCLE_GROUPS = [
@@ -456,6 +484,19 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   onTriggerTestReminder,
   nativeDiagnostics = null,
   onRefreshNativeDiagnostics,
+  savedProfiles = [],
+  activeSavedProfileId,
+  incomingSharedProfiles = [],
+  authUser = null,
+  currentProfileSummary,
+  onSaveNewProfile,
+  onUpdateSavedProfile,
+  onApplySavedProfile,
+  onRenameSavedProfile,
+  onDeleteSavedProfile,
+  onSelectIncomingProfileForImport,
+  onImportProfileFile,
+  onShareProfile,
 }) => {
   const [activeTab, setActiveTab] = useState<SettingsTabId>(initialTab);
   useEffect(() => {
@@ -2455,6 +2496,53 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           {/* ===================== TAB 3: PROFILE & DAILY HABITS ===================== */}
           {activeTab === 'profile' && (
             <div className="space-y-5">
+              {/* Saved & Shared App Profiles */}
+              {currentProfileSummary &&
+                onSaveNewProfile &&
+                onUpdateSavedProfile &&
+                onApplySavedProfile &&
+                onRenameSavedProfile &&
+                onDeleteSavedProfile &&
+                onSelectIncomingProfileForImport &&
+                onImportProfileFile &&
+                onShareProfile && (
+                  <section
+                    id="sec-profile-saved"
+                    className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 space-y-4"
+                  >
+                    <div>
+                      <h2 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+                        <UserCheck className="w-4 h-4 text-orange-500" />
+                        <span>პროფილები, გაზიარება და პარამეტრების გადართვა</span>
+                      </h2>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        შეინახეთ სრული კონფიგურაცია (თემა, ფონტი, შეტყობინებები, ასისტენტი და ვარჯიშები),
+                        აირჩიეთ სასურველი პროფილი, გადაარქვით ან გაუზიარეთ მეგობრებს
+                      </p>
+                    </div>
+
+                    <ProfilesPanel
+                      savedProfiles={savedProfiles}
+                      activeSavedProfileId={activeSavedProfileId}
+                      incomingSharedProfiles={incomingSharedProfiles}
+                      authUser={authUser}
+                      currentProfileSummary={currentProfileSummary}
+                      currentProgramTitle={currentProgram.title}
+                      onSaveNewProfile={onSaveNewProfile}
+                      onUpdateActiveProfile={onUpdateSavedProfile}
+                      onApplyProfile={onApplySavedProfile}
+                      onRenameProfile={onRenameSavedProfile}
+                      onDeleteProfile={onDeleteSavedProfile}
+                      onSelectIncomingProfile={onSelectIncomingProfileForImport}
+                      onImportProfileFile={onImportProfileFile}
+                      onShareProfile={onShareProfile}
+                      onSignIn={async () => {
+                        onSignInForSlogans();
+                      }}
+                    />
+                  </section>
+                )}
+
               {/* Biometrics & Profile Editor */}
               <form
                 id="sec-profile-bio"

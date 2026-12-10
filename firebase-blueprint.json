@@ -189,6 +189,97 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "SharedAppProfile": {
+      "title": "SharedAppProfile",
+      "description": "Complete user profile bundle (theme, fonts, assistant settings, reminders, biometrics, active workouts, and custom splits) shared with specified Gmail friends",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique document ID matching path profileId"
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Firebase Auth UID of the profile owner"
+        },
+        "ownerEmail": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Verified Gmail address of the profile owner"
+        },
+        "profileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Display name of the shared profile"
+        },
+        "allowedEmails": {
+          "type": "array",
+          "description": "Bounded list (max 50) of lowercase Gmail addresses allowed to read and import this profile"
+        },
+        "biometrics": {
+          "type": "object",
+          "description": "Normalized user biometrics object (name, age, gender, weight, height, goals, etc.)"
+        },
+        "settings": {
+          "type": "object",
+          "description": "Complete app parameter configuration snapshot (theme, menuStyle, fontFamily, darkMode, assistant, slogans, reminders, front visibility, goals)"
+        },
+        "activeProgramId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Active workout program ID"
+        },
+        "activeProgramTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Active workout program display title"
+        },
+        "activeDays": {
+          "type": "array",
+          "description": "Bounded list (max 14) of active workout days and exercises"
+        },
+        "customPrograms": {
+          "type": "array",
+          "description": "Bounded list (max 10) of user custom or customized workout programs"
+        },
+        "deletedProgramIds": {
+          "type": "array",
+          "description": "Bounded list (max 20) of deleted built-in program IDs"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update"
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "ownerEmail",
+        "profileName",
+        "allowedEmails",
+        "biometrics",
+        "settings",
+        "activeProgramId",
+        "activeProgramTitle",
+        "activeDays",
+        "customPrograms",
+        "deletedProgramIds",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -209,6 +300,13 @@
         "$ref": "#/entities/SharedWorkoutSplit"
       },
       "description": "Individual workout splits shared with specific friends via Gmail addresses"
+    },
+    "/shared_profiles/{profileId}": {
+      "schema": {
+        "$ref": "#/entities/SharedAppProfile"
+      },
+      "description": "Full user profiles (parameters and workouts) shared with specific friends via Gmail addresses"
     }
   }
 }
+

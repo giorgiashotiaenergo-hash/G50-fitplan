@@ -6,6 +6,7 @@ import {
   Play,
   Share2,
   SlidersHorizontal,
+  User as UserIcon,
 } from 'lucide-react';
 import { MenuStyle } from '../types/theme';
 import zhoraAppLogo from '../assets/images/zhora_app_logo_1795603972888.jpg';
@@ -16,6 +17,7 @@ interface HeaderProps {
   onOpenStatisticsPage: () => void;
   onOpenSettingsPage: () => void;
   onOpenPrograms: () => void;
+  onOpenProfilesModal?: () => void;
   onOpenShare?: () => void;
   onStartActiveWorkout: () => void;
   menuStyle?: MenuStyle;
@@ -29,6 +31,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenStatisticsPage,
   onOpenSettingsPage,
   onOpenPrograms,
+  onOpenProfilesModal,
   onOpenShare,
   onStartActiveWorkout,
   menuStyle = 'classic',
@@ -135,6 +138,19 @@ export const Header: React.FC<HeaderProps> = ({
             <span>პროგრამები</span>
           </button>
 
+          {onOpenProfilesModal && (
+            <button
+              type="button"
+              onClick={onOpenProfilesModal}
+              className={`h-9 px-2.5 lg:px-3 rounded-lg flex items-center gap-1.5 transition-colors whitespace-nowrap ${navBtnClass(
+                false
+              )}`}
+            >
+              <UserIcon className="w-4 h-4 shrink-0" />
+              <span>პროფილები</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={onOpenSettingsPage}
@@ -162,6 +178,22 @@ export const Header: React.FC<HeaderProps> = ({
             <BarChart3 className="w-4 h-4 shrink-0" />
             <span className="hidden sm:inline">სტატისტიკა</span>
           </button>
+
+          {/* Mobile quick access: Profiles */}
+          {onOpenProfilesModal && (
+            <button
+              type="button"
+              onClick={onOpenProfilesModal}
+              className={`md:hidden h-9 w-9 sm:w-auto sm:px-2.5 rounded-lg flex items-center justify-center gap-1 text-xs font-bold transition-colors shrink-0 ${navBtnClass(
+                false
+              )}`}
+              aria-label="პროფილები"
+              title="პროფილები"
+            >
+              <UserIcon className="w-4 h-4 shrink-0" />
+              <span className="hidden sm:inline">პროფილები</span>
+            </button>
+          )}
 
           {/* Share Split quick access */}
           {onOpenShare && (

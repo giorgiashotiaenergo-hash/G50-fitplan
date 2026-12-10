@@ -25,9 +25,11 @@ import {
   Link2,
   Smartphone,
   ShieldCheck,
+  User as UserIcon,
+  FileJson,
 } from 'lucide-react';
 import { User } from 'firebase/auth';
-import { WorkoutDay, WorkoutProgram } from '../types/workout';
+import { SavedAppProfile, WorkoutDay, WorkoutProgram } from '../types/workout';
 import { encodeProgramPayload } from '../utils/shareEncoder';
 import { APP_VERSION, forceUpdateAndReload } from '../utils/appVersion';
 import { WheelSelect, WheelOption } from './WheelSelect';
@@ -38,6 +40,18 @@ import {
   updateSharedSplitEmails,
   deleteSharedWorkoutSplit,
 } from '../utils/firebaseSplits';
+import {
+  SharedAppProfile,
+  upsertSharedAppProfile,
+  updateSharedProfileEmails,
+  deleteSharedAppProfile,
+} from '../utils/firebaseProfiles';
+import {
+  buildProfileShareSummary,
+  encodeProfilePayload,
+  exportProfileAsFile,
+  sanitizeProfileName,
+} from '../utils/profileShare';
 import {
   SplitZipImportResult,
   exportSplitToZipBlob,
@@ -87,9 +101,17 @@ interface ShareModalProps {
   onImportSharedSplit?: (split: SharedWorkoutSplit, activateNow: boolean) => void;
   onImportZipSplit?: (result: SplitZipImportResult) => void;
   onSignIn?: () => Promise<void>;
+  // Full profile sharing props
+  currentProfileSnapshot?: SavedAppProfile;
+  savedProfiles?: SavedAppProfile[];
+  initialProfileId?: string | null;
+  ownedSharedProfiles?: SharedAppProfile[];
+  incomingSharedProfiles?: SharedAppProfile[];
+  onSelectIncomingProfile?: (shared: SharedAppProfile) => void;
+  onImportProfileFile?: (file: File) => void;
 }
 
-export type ShareTab = 'link' | 'gmail' | 'zip' | 'apk';
+export type ShareTab = 'profile' | 'link' | 'gmail' | 'zip' | 'apk';
 
 export const ShareModal: React.FC<ShareModalProps> = ({
   isOpen,
@@ -108,6 +130,13 @@ export const ShareModal: React.FC<ShareModalProps> = ({
   onImportSharedSplit,
   onImportZipSplit,
   onSignIn,
+  currentProfileSnapshot,
+  savedProfiles = [],
+  initialProfileId,
+  ownedSharedProfiles = [],
+  incomingSharedProfiles = [],
+  onSelectIncomingProfile,
+  onImportProfileFile,
 }) => {
   const [selectedProgramId, setSelectedProgramId] = useState<string>(
     initialProgramId || activeProgramId
@@ -160,10 +189,30 @@ export const ShareModal: React.FC<ShareModalProps> = ({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [isSigningIn, setIsSigningIn] = useState(false);
 
+  // Full Profile Share state
+  const [selectedProfileIdForShare, setSelectedProfileIdForShare] = useState<string>(
+    initialProfileId || '__current__'
+  );
+  const [profileShareCustomName, setProfileShareCustomName] = useState('');
+  const [profileGmailInput, setProfileGmailInput] = useState('');
+  const [profileAllowedEmails, setProfileAllowedEmails] = useState<string[]>([]);
+  const [isSavingProfileCloud, setIsSavingProfileCloud] = useState(false);
+  const [profileShareStatus, setProfileShareStatus] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+  const [copiedProfileLink, setCopiedProfileLink] = useState(false);
+  const [confirmDeleteProfileCloudId, setConfirmDeleteProfileCloudId] = useState<string | null>(null);
+  const profileFileInputRef = useRef<HTMLInputElement | null>(null);
+
   useEffect(() => {
     if (isOpen) {
       setSelectedProgramId(initialProgramId || activeProgramId || programs[0]?.id || '');
       if (initialTab) setActiveTab(initialTab);
+      setSelectedProfileIdForShare(initialProfileId || '__current__');
+      setProfileShareCustomName('');
+      setProfileShareStatus(null);
+      setConfirmDeleteProfileCloudId(null);
       setGmailStatus(null);
       setConfirmDeleteId(null);
       setZipStatus(null);
@@ -184,7 +233,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
           .finally(() => setIsLoadingDriveList(false));
       }
     }
-  }, [isOpen, initialProgramId, initialTab, activeProgramId, programs, isNativeAndroid]);
+  }, [isOpen, initialProgramId, initialProfileId, initialTab, activeProgramId, programs, isNativeAndroid]);
 
   const selectedProgram = useMemo(() => {
     return (
@@ -207,6 +256,40 @@ export const ShareModal: React.FC<ShareModalProps> = ({
     }
     setGmailStatus(null);
   }, [selectedProgram?.id, existingOwnedRecord?.id]);
+
+  const activeShareProfileBase = useMemo<SavedAppProfile | null>(() => {
+    if (selectedProfileIdForShare && selectedProfileIdForShare !== '__current__') {
+      const found = savedProfiles.find((p) => p.id === selectedProfileIdForShare);
+      if (found) return found;
+    }
+    return currentProfileSnapshot || savedProfiles[0] || null;
+  }, [selectedProfileIdForShare, savedProfiles, currentProfileSnapshot]);
+
+  const resolvedShareProfile = useMemo<SavedAppProfile | null>(() => {
+    if (!activeShareProfileBase) return null;
+    const customName = profileShareCustomName.trim();
+    return customName
+      ? { ...activeShareProfileBase, name: sanitizeProfileName(customName, activeShareProfileBase.name) }
+      : activeShareProfileBase;
+  }, [activeShareProfileBase, profileShareCustomName]);
+
+  const existingOwnedCloudProfile = useMemo(() => {
+    if (!activeShareProfileBase) return undefined;
+    return ownedSharedProfiles.find(
+      (sp) =>
+        sp.id === activeShareProfileBase.sourceProfileId ||
+        sp.id.endsWith(`_${activeShareProfileBase.id.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64)}`)
+    );
+  }, [ownedSharedProfiles, activeShareProfileBase]);
+
+  useEffect(() => {
+    if (existingOwnedCloudProfile) {
+      setProfileAllowedEmails(existingOwnedCloudProfile.allowedEmails || []);
+    } else {
+      setProfileAllowedEmails([]);
+    }
+    setProfileShareStatus(null);
+  }, [activeShareProfileBase?.id, existingOwnedCloudProfile?.id]);
 
   if (!isOpen) return null;
 
@@ -787,6 +870,151 @@ export const ShareModal: React.FC<ShareModalProps> = ({
   const telegramShare = `https://t.me/share/url?url=${encodedCustomUrl}&text=${shareText}`;
   const whatsappShare = `https://api.whatsapp.com/send?text=${shareText}%20${encodedCustomUrl}`;
 
+  // Full profile share computed links & handlers
+  const profileSummaryMeta = resolvedShareProfile
+    ? buildProfileShareSummary(resolvedShareProfile)
+    : null;
+  const encodedProfileHash = resolvedShareProfile
+    ? encodeProfilePayload(resolvedShareProfile)
+    : '';
+  const profileShareUrl = encodedProfileHash
+    ? `${PREVIEW_APP_URL}#import_profile=${encodedProfileHash}`
+    : PREVIEW_APP_URL;
+  const profileWheelOptions: WheelOption[] = [
+    ...(currentProfileSnapshot
+      ? [
+          {
+            value: '__current__',
+            label: `მიმდინარე აქტიური (${currentProfileSnapshot.name})`,
+          },
+        ]
+      : []),
+    ...savedProfiles.map((p) => ({
+      value: p.id,
+      label: p.name,
+    })),
+  ];
+
+  const handleCopyProfileUrl = async () => {
+    await copyToClipboard(profileShareUrl, 'custom');
+    setCopiedProfileLink(true);
+    setTimeout(() => setCopiedProfileLink(false), 2500);
+  };
+
+  const handleNativeShareProfile = async () => {
+    if (!resolvedShareProfile) return;
+    const msg = `ჩემი G50 fitplan პროფილი „${resolvedShareProfile.name}“ — ყველა პარამეტრით (ფერი, ფონტი, შეტყობინებები) და ვარჯიშებით (${resolvedShareProfile.activeProgramTitle}). გახსენი და დააყენე შენთანაც!`;
+    if (isNativeAndroidWorkoutSupported()) {
+      const ok = await shareNativeText({
+        title: `G50 fitplan პროფილი — ${resolvedShareProfile.name}`,
+        subject: `G50 fitplan — ${resolvedShareProfile.name}`,
+        text: `${msg}\n${profileShareUrl}`,
+      });
+      if (!ok) await handleCopyProfileUrl();
+      return;
+    }
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: `G50 fitplan პროფილი — ${resolvedShareProfile.name}`,
+          text: msg,
+          url: profileShareUrl,
+        });
+      } catch {
+        // cancelled
+      }
+    } else {
+      await handleCopyProfileUrl();
+    }
+  };
+
+  const handleAddProfileEmailChip = () => {
+    const clean = normalizeGmail(profileGmailInput);
+    if (!clean) return;
+    if (!isValidGmailOrEmail(clean)) {
+      setProfileShareStatus({ type: 'error', text: 'მიუთითეთ სწორი Gmail მისამართი.' });
+      return;
+    }
+    if (authUser?.email && normalizeGmail(authUser.email) === clean) {
+      setProfileShareStatus({ type: 'error', text: 'საკუთარი Gmail უკვე წვდომის მფლობელია.' });
+      return;
+    }
+    if (!profileAllowedEmails.includes(clean)) {
+      setProfileAllowedEmails((prev) => [...prev, clean]);
+    }
+    setProfileGmailInput('');
+    setProfileShareStatus(null);
+  };
+
+  const handlePublishProfileToGmail = async () => {
+    if (!resolvedShareProfile) return;
+    if (!authUser || !authUser.emailVerified) {
+      setProfileShareStatus({ type: 'error', text: 'გაიარეთ Google ავტორიზაცია.' });
+      return;
+    }
+
+    const finalEmails = [...profileAllowedEmails];
+    if (profileGmailInput.trim()) {
+      const clean = normalizeGmail(profileGmailInput);
+      if (!isValidGmailOrEmail(clean)) {
+        setProfileShareStatus({ type: 'error', text: 'მიუთითეთ სწორი Gmail მისამართი.' });
+        return;
+      }
+      if (!finalEmails.includes(clean)) finalEmails.push(clean);
+      setProfileAllowedEmails(finalEmails);
+      setProfileGmailInput('');
+    }
+
+    if (finalEmails.length === 0) {
+      setProfileShareStatus({ type: 'error', text: 'ჩაწერეთ მინიმუმ ერთი მეგობრის Gmail მისამართი.' });
+      return;
+    }
+
+    setIsSavingProfileCloud(true);
+    setProfileShareStatus(null);
+    try {
+      await upsertSharedAppProfile({
+        existingDocId: existingOwnedCloudProfile?.id,
+        profile: resolvedShareProfile,
+        allowedEmails: finalEmails,
+      });
+      setProfileShareStatus({
+        type: 'success',
+        text: `პროფილი „${resolvedShareProfile.name}“ ყველა პარამეტრითა და ვარჯიშით გაზიარდა (${finalEmails.length} მეგობართან) ✓`,
+      });
+    } catch (err) {
+      console.error('Failed to publish shared profile:', err);
+      setProfileShareStatus({
+        type: 'error',
+        text: 'პროფილის გაზიარება ვერ მოხერხდა. შეამოწმეთ კავშირი.',
+      });
+    } finally {
+      setIsSavingProfileCloud(false);
+    }
+  };
+
+  const handleRevokeProfileEmail = async (shared: SharedAppProfile, emailToRemove: string) => {
+    const nextEmails = shared.allowedEmails.filter((e) => e !== emailToRemove);
+    try {
+      await updateSharedProfileEmails(shared.id, nextEmails);
+      if (existingOwnedCloudProfile?.id === shared.id) {
+        setProfileAllowedEmails(nextEmails);
+      }
+    } catch (err) {
+      console.error('Failed to revoke profile email:', err);
+    }
+  };
+
+  const handleDeleteOwnedCloudProfile = async (profileId: string) => {
+    try {
+      await deleteSharedAppProfile(profileId);
+      setConfirmDeleteProfileCloudId(null);
+      setProfileShareStatus({ type: 'success', text: 'გაზიარებული პროფილი წაიშალა.' });
+    } catch (err) {
+      console.error('Failed to delete shared profile:', err);
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-sm animate-in fade-in">
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-lg shadow-2xl p-5 sm:p-6 relative max-h-[92vh] overflow-y-auto">
@@ -804,17 +1032,25 @@ export const ShareModal: React.FC<ShareModalProps> = ({
           </div>
           <div className="min-w-0">
             <h3 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white flex items-center gap-1.5">
-              <span>{activeTab === 'apk' ? 'APK ფაილის გაზიარება' : 'სპლიტისა და აპის გაზიარება'}</span>
+              <span>
+                {activeTab === 'apk'
+                  ? 'APK ფაილის გაზიარება'
+                  : activeTab === 'profile'
+                  ? 'სრული პროფილის გაზიარება'
+                  : 'სპლიტისა და აპის გაზიარება'}
+              </span>
               <Sparkles className="w-4 h-4 text-orange-500 shrink-0" />
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              გაუზიარეთ სპლიტი ბმულით, ZIP-ით, Gmail-ით ან გააზიარეთ Android APK ფაილი
+              {activeTab === 'profile'
+                ? 'მიჰყვება აპის ყველა მონიშნული პარამეტრი, ფერები, შეტყობინებები და ვარჯიშები'
+                : 'გაუზიარეთ სრული პროფილი, სპლიტი ბმულით/ZIP-ით/Gmail-ით ან Android APK'}
             </p>
           </div>
         </div>
 
         {/* Individual Split Selector (WheelSelect) */}
-        {activeTab !== 'apk' && (
+        {activeTab !== 'apk' && activeTab !== 'profile' && (
           <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 space-y-2.5 mb-4">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
@@ -852,11 +1088,28 @@ export const ShareModal: React.FC<ShareModalProps> = ({
         )}
 
         {/* Share Mode Tabs */}
-        <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 mb-4">
+        <div className="grid grid-cols-5 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 mb-4">
+          <button
+            type="button"
+            onClick={() => setActiveTab('profile')}
+            className={`py-2 px-1 rounded-lg text-[10px] sm:text-xs font-bold flex items-center justify-center gap-1 transition-all relative ${
+              activeTab === 'profile'
+                ? 'bg-white dark:bg-slate-900 text-orange-600 dark:text-orange-400 shadow-sm'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <UserIcon className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">პროფილი</span>
+            {incomingSharedProfiles.length > 0 && (
+              <span className="px-1 rounded-full bg-emerald-600 text-white text-[9px] font-black">
+                {incomingSharedProfiles.length}
+              </span>
+            )}
+          </button>
           <button
             type="button"
             onClick={() => setActiveTab('link')}
-            className={`py-2 px-1.5 rounded-lg text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 transition-all ${
+            className={`py-2 px-1 rounded-lg text-[10px] sm:text-xs font-bold flex items-center justify-center gap-1 transition-all ${
               activeTab === 'link'
                 ? 'bg-white dark:bg-slate-900 text-orange-600 dark:text-orange-400 shadow-sm'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -868,7 +1121,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('zip')}
-            className={`py-2 px-1.5 rounded-lg text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 transition-all ${
+            className={`py-2 px-1 rounded-lg text-[10px] sm:text-xs font-bold flex items-center justify-center gap-1 transition-all ${
               activeTab === 'zip'
                 ? 'bg-white dark:bg-slate-900 text-orange-600 dark:text-orange-400 shadow-sm'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -880,7 +1133,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('apk')}
-            className={`py-2 px-1.5 rounded-lg text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 transition-all ${
+            className={`py-2 px-1 rounded-lg text-[10px] sm:text-xs font-bold flex items-center justify-center gap-1 transition-all ${
               activeTab === 'apk'
                 ? 'bg-white dark:bg-slate-900 text-emerald-600 dark:text-emerald-400 shadow-sm'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -892,7 +1145,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('gmail')}
-            className={`py-2 px-1.5 rounded-lg text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 transition-all relative ${
+            className={`py-2 px-1 rounded-lg text-[10px] sm:text-xs font-bold flex items-center justify-center gap-1 transition-all relative ${
               activeTab === 'gmail'
                 ? 'bg-white dark:bg-slate-900 text-orange-600 dark:text-orange-400 shadow-sm'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -901,14 +1154,430 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             <Mail className="w-3.5 h-3.5 shrink-0" />
             <span>Gmail</span>
             {incomingSharedSplits.length > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full bg-orange-600 text-white text-[10px] font-black">
+              <span className="px-1 rounded-full bg-orange-600 text-white text-[9px] font-black">
                 {incomingSharedSplits.length}
               </span>
             )}
           </button>
         </div>
 
-        {activeTab === 'link' ? (
+        {activeTab === 'profile' ? (
+          <div className="space-y-4">
+            <input
+              ref={profileFileInputRef}
+              type="file"
+              accept=".json,.fitplan-profile.json,application/json"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file && onImportProfileFile) {
+                  onImportProfileFile(file);
+                  onClose();
+                }
+                e.target.value = '';
+              }}
+              className="hidden"
+            />
+
+            {/* Profile Picker & Rename Before Share */}
+            {resolvedShareProfile && profileSummaryMeta && (
+              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 space-y-3">
+                {profileWheelOptions.length > 1 && (
+                  <div className="space-y-1">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      აირჩიე გასაზიარებელი პროფილი
+                    </span>
+                    <WheelSelect
+                      value={selectedProfileIdForShare}
+                      options={profileWheelOptions}
+                      onChange={(val) => setSelectedProfileIdForShare(val)}
+                      modalTitle="აირჩიე პროფილი"
+                      triggerLabel={resolvedShareProfile.name}
+                      triggerClassName="w-full justify-between px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-bold text-slate-900 dark:text-white hover:border-orange-500/50 transition-colors text-left"
+                    />
+                  </div>
+                )}
+
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                    გასაზიარებელი პროფილის სახელი (არასავალდებულო)
+                  </label>
+                  <input
+                    type="text"
+                    value={profileShareCustomName}
+                    onChange={(e) => setProfileShareCustomName(e.target.value)}
+                    placeholder={activeShareProfileBase?.name || 'ჩემი სრული პროფილი'}
+                    maxLength={100}
+                    className="w-full min-h-[40px] px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-bold text-slate-900 dark:text-white outline-none focus:border-orange-500"
+                  />
+                </div>
+
+                <div className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed space-y-1 pt-1 border-t border-slate-200 dark:border-slate-700/70">
+                  <div className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                    <span
+                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: profileSummaryMeta.themeHex }}
+                    />
+                    <span>პროფილს მიჰყვება ყველა პარამეტრი და ვარჯიში:</span>
+                  </div>
+                  <p>
+                    {profileSummaryMeta.themeName} · {profileSummaryMeta.modeLabel} · მენიუ:{' '}
+                    {profileSummaryMeta.menuLabel} · {profileSummaryMeta.fontLabel}
+                  </p>
+                  <p>
+                    სპლიტი: {resolvedShareProfile.activeProgramTitle} (
+                    {profileSummaryMeta.trainingDaysCount} დღე · {profileSummaryMeta.exercisesCount}{' '}
+                    ვარჯიში)
+                    {profileSummaryMeta.customProgramsCount > 0
+                      ? ` · +${profileSummaryMeta.customProgramsCount} მორგებული პროგრამა`
+                      : ''}
+                  </p>
+                  <p>
+                    ასისტენტი: {profileSummaryMeta.coachLabel} · სლოგანები:{' '}
+                    {profileSummaryMeta.slogansLabel} · შეხსენება: {profileSummaryMeta.reminderLabel}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Direct URL Share for Full Profile */}
+            {encodedProfileHash && resolvedShareProfile && (
+              <div className="p-3.5 rounded-2xl bg-orange-500/10 border border-orange-500/30 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-orange-600 dark:text-orange-400 flex items-center gap-1.5">
+                    <Link2 className="w-4 h-4 shrink-0" />
+                    <span>პროფილის პირდაპირი ბმული</span>
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setLinkChannel('live')}
+                      className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                        linkChannel === 'live'
+                          ? 'bg-orange-600 text-white'
+                          : 'bg-white/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      Live
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setLinkChannel('public')}
+                      className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                        linkChannel === 'public'
+                          ? 'bg-orange-600 text-white'
+                          : 'bg-white/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      Pre
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 p-2 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                  <input
+                    type="text"
+                    readOnly
+                    value={profileShareUrl}
+                    className="bg-transparent flex-1 text-xs text-slate-800 dark:text-slate-200 font-mono outline-none select-all truncate"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleCopyProfileUrl}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all shrink-0 ${
+                      copiedProfileLink
+                        ? 'bg-emerald-500 text-white'
+                        : 'bg-orange-600 hover:bg-orange-500 text-white shadow-sm'
+                    }`}
+                  >
+                    {copiedProfileLink ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedProfileLink ? 'დაკოპირდა' : 'კოპირება'}</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <a
+                    href={`https://t.me/share/url?url=${encodeURIComponent(profileShareUrl)}&text=${encodeURIComponent(
+                      `ჩემი G50 fitplan პროფილი „${resolvedShareProfile.name}“ ყველა პარამეტრითა და ვარჯიშით:`
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-center gap-1.5 py-2 rounded-xl bg-[#229ED9]/10 hover:bg-[#229ED9]/20 text-[#229ED9] text-xs font-bold border border-[#229ED9]/20"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>Telegram</span>
+                  </a>
+                  <a
+                    href={`https://api.whatsapp.com/send?text=${encodeURIComponent(
+                      `ჩემი G50 fitplan პროფილი „${resolvedShareProfile.name}“: ${profileShareUrl}`
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-center gap-1.5 py-2 rounded-xl bg-[#25D366]/10 hover:bg-[#25D366]/20 text-[#25D366] text-xs font-bold border border-[#25D366]/20"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" />
+                    <span>WhatsApp</span>
+                  </a>
+                </div>
+
+                {(isNativeAndroid || (typeof navigator !== 'undefined' && 'share' in navigator)) && (
+                  <button
+                    type="button"
+                    onClick={handleNativeShareProfile}
+                    className="w-full py-2 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold flex items-center justify-center gap-1.5"
+                  >
+                    <Share2 className="w-3.5 h-3.5" />
+                    <span>ბმულის გაზიარება სხვა აპლიკაციით</span>
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* File Export / Import (.fitplan-profile.json) */}
+            {resolvedShareProfile && (
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => exportProfileAsFile(resolvedShareProfile)}
+                  className="min-h-[42px] px-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-bold flex items-center justify-center gap-1.5"
+                >
+                  <FileJson className="w-4 h-4 text-orange-500 shrink-0" />
+                  <span>ფაილად გაზიარება</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => profileFileInputRef.current?.click()}
+                  className="min-h-[42px] px-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-bold flex items-center justify-center gap-1.5"
+                >
+                  <Upload className="w-4 h-4 text-emerald-500 shrink-0" />
+                  <span>ფაილიდან შემოტანა</span>
+                </button>
+              </div>
+            )}
+
+            {/* Gmail Cloud Profile Sharing */}
+            <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                  <Mail className="w-4 h-4 text-orange-500" />
+                  <span>მეგობრის Gmail-ით გაზიარება (Cloud)</span>
+                </span>
+                {authUser?.email && (
+                  <span className="text-[10px] text-slate-500 truncate max-w-[140px]">
+                    {authUser.email}
+                  </span>
+                )}
+              </div>
+
+              {!authUser ? (
+                <div className="text-center space-y-2 py-1">
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Gmail მისამართებით პირდაპირ გასაზიარებლად გაიარეთ Google ავტორიზაცია.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleSignInClick}
+                    disabled={isSigningIn}
+                    className="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-60"
+                  >
+                    {isSigningIn ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <LogIn className="w-3.5 h-3.5" />}
+                    <span>Google-ით შესვლა</span>
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="email"
+                      value={profileGmailInput}
+                      onChange={(e) => setProfileGmailInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAddProfileEmailChip();
+                        }
+                      }}
+                      placeholder="friend@gmail.com"
+                      className="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white outline-none focus:border-orange-500"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddProfileEmailChip}
+                      className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold flex items-center gap-1 shrink-0"
+                    >
+                      <UserPlus className="w-3.5 h-3.5" />
+                      <span>დამატება</span>
+                    </button>
+                  </div>
+
+                  {profileAllowedEmails.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {profileAllowedEmails.map((em) => (
+                        <span
+                          key={em}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-medium text-slate-700 dark:text-slate-200"
+                        >
+                          <span>{em}</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setProfileAllowedEmails((prev) => prev.filter((item) => item !== em))
+                            }
+                            className="text-slate-400 hover:text-rose-500"
+                            aria-label={`წაშლა: ${em}`}
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  {profileShareStatus && (
+                    <div
+                      className={`text-[11px] font-semibold px-3 py-2 rounded-xl ${
+                        profileShareStatus.type === 'success'
+                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30'
+                          : 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30'
+                      }`}
+                    >
+                      {profileShareStatus.text}
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={handlePublishProfileToGmail}
+                    disabled={isSavingProfileCloud || !resolvedShareProfile}
+                    className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-sm disabled:opacity-60"
+                  >
+                    {isSavingProfileCloud ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Send className="w-4 h-4" />
+                    )}
+                    <span>
+                      {existingOwnedCloudProfile
+                        ? 'გაზიარებული პროფილის განახლება'
+                        : 'პროფილის გაზიარება Gmail-ზე'}
+                    </span>
+                  </button>
+
+                  {incomingSharedProfiles.length > 0 && (
+                    <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-700">
+                      <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        ჩემთან გაზიარებული პროფილები ({incomingSharedProfiles.length})
+                      </h4>
+                      <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                        {incomingSharedProfiles.map((sp) => (
+                          <div
+                            key={sp.id}
+                            className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-between gap-2"
+                          >
+                            <div className="min-w-0">
+                              <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                                {sp.profileName}
+                              </div>
+                              <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                                {sp.ownerEmail} · {sp.activeProgramTitle}
+                              </div>
+                            </div>
+                            {onSelectIncomingProfile && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onSelectIncomingProfile(sp);
+                                  onClose();
+                                }}
+                                className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold flex items-center gap-1 shrink-0"
+                              >
+                                <Download className="w-3 h-3" />
+                                <span>არჩევა</span>
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {ownedSharedProfiles.length > 0 && (
+                    <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-700">
+                      <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        ჩემი გაზიარებული პროფილები ({ownedSharedProfiles.length})
+                      </h4>
+                      <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                        {ownedSharedProfiles.map((sp) => (
+                          <div
+                            key={sp.id}
+                            className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-1.5"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                                  {sp.profileName}
+                                </div>
+                                <div className="text-[10px] text-slate-500">
+                                  {sp.allowedEmails.length} მეგობარი
+                                </div>
+                              </div>
+                              {confirmDeleteProfileCloudId === sp.id ? (
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteOwnedCloudProfile(sp.id)}
+                                    className="px-2 py-1 rounded bg-rose-600 text-white text-[10px] font-bold"
+                                  >
+                                    წაშლა
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteProfileCloudId(null)}
+                                    className="px-2 py-1 rounded bg-slate-200 dark:bg-slate-700 text-[10px] font-bold"
+                                  >
+                                    არა
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteProfileCloudId(sp.id)}
+                                  className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500"
+                                  title="გაზიარების გაუქმება"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+
+                            {sp.allowedEmails.length > 0 && (
+                              <div className="flex flex-wrap gap-1">
+                                {sp.allowedEmails.map((em) => (
+                                  <span
+                                    key={em}
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] text-slate-600 dark:text-slate-300"
+                                  >
+                                    <span>{em}</span>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRevokeProfileEmail(sp, em)}
+                                      className="text-slate-400 hover:text-rose-500"
+                                    >
+                                      <X className="w-2.5 h-2.5" />
+                                    </button>
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        ) : activeTab === 'link' ? (
           <>
             {/* Quick Direct APK Installer Share Card */}
             <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between gap-2.5 mb-4">

@@ -45,6 +45,7 @@ export function getTodayDayId(): string {
 }
 
 const CUSTOM_PROGRAMS_KEY = 'fitplan_custom_programs_v1';
+const SAVED_PROFILES_KEY = 'fitplan_saved_profiles_v1';
 const CLEAN_FRONT_MIGRATION_KEY = 'fitplan_clean_front_v1';
 const RESTORE_159_MIGRATION_KEY = 'fitplan_restore_159_v1';
 const DEFAULT_OFF_COACH_SLOGANS_KEY = 'fitplan_default_off_coach_slogans_v1';
@@ -58,6 +59,8 @@ export function loadAppState(): AppState {
     weeklyArchives: [],
     dailyHabits: {},
     profile: DEFAULT_USER_PROFILE,
+    savedProfiles: [],
+    activeSavedProfileId: undefined,
     customPrograms: [],
     deletedProgramIds: [],
     restTimerSeconds: 60,
@@ -97,11 +100,29 @@ export function loadAppState(): AppState {
       }
     }
 
+    let savedProfiles = parsed.savedProfiles;
+    if (savedProfiles === undefined || savedProfiles === null) {
+      const profilesBackupRaw = localStorage.getItem(SAVED_PROFILES_KEY);
+      if (profilesBackupRaw) {
+        try {
+          const backupList = JSON.parse(profilesBackupRaw);
+          if (Array.isArray(backupList)) {
+            savedProfiles = backupList;
+          }
+        } catch {
+          // ignore
+        }
+      }
+    }
+
     const merged: AppState = {
       ...defaultState,
       ...parsed,
       weeklyArchives: Array.isArray(parsed.weeklyArchives) ? parsed.weeklyArchives : [],
       profile: parsed.profile ? { ...DEFAULT_USER_PROFILE, ...parsed.profile } : DEFAULT_USER_PROFILE,
+      savedProfiles: Array.isArray(savedProfiles) ? savedProfiles : [],
+      activeSavedProfileId:
+        typeof parsed.activeSavedProfileId === 'string' ? parsed.activeSavedProfileId : undefined,
       customPrograms: customPrograms || [],
       deletedProgramIds: parsed.deletedProgramIds || [],
       slogansEnabled: parsed.slogansEnabled === true,
@@ -187,8 +208,9 @@ export function loadAppState(): AppState {
 export function saveAppState(state: AppState) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    // Always keep backup key in exact sync, even if empty array
+    // Always keep backup keys in exact sync, even if empty array
     localStorage.setItem(CUSTOM_PROGRAMS_KEY, JSON.stringify(state.customPrograms || []));
+    localStorage.setItem(SAVED_PROFILES_KEY, JSON.stringify(state.savedProfiles || []));
   } catch (e) {
     console.error('Error saving state to localStorage:', e);
   }

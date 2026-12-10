@@ -195,6 +195,58 @@ export interface WorkoutReminderSettings {
   lastTriggeredDate?: string; // YYYY-MM-DD
 }
 
+export interface ProfileSettingsSnapshot {
+  theme: import('./theme').ThemeId;
+  menuStyle: import('./theme').MenuStyle;
+  fontFamily: import('./theme').FontFamilyId;
+  darkMode: boolean;
+  soundEnabled: boolean;
+  restTimerSeconds: number;
+  slogansEnabled: boolean;
+  customSlogansText: string;
+  sloganTextSize: import('./theme').SloganTextSizeId;
+  coachEnabled: boolean;
+  coachAssistantId: import('./theme').CoachAssistantId;
+  coachAssistantNames?: Partial<Record<import('./theme').CoachAssistantId, string>>;
+  coachCustomName?: string;
+  coachScale: number;
+  coachFrameShape: import('./theme').CoachFrameShapeId;
+  coachRingStyle: import('./theme').CoachRingStyleId;
+  coachRingColor?: string;
+  coachBgStyle: import('./theme').CoachBgStyleId;
+  coachBgColor?: string;
+  appBgDim: number;
+  coachEasyMove: import('./theme').CoachMoveId;
+  coachMediumMove: import('./theme').CoachMoveId;
+  coachHardMove: import('./theme').CoachMoveId;
+  coachIdleWorkoutEnabled: boolean;
+  showActiveProgramBar: boolean;
+  showDailyHabitsBar: boolean;
+  showDaySelectorBar: boolean;
+  reminderSettings: WorkoutReminderSettings;
+  waterGoalMl?: number;
+  stepsGoal?: number;
+  appBgImage?: string;
+  coachBgImage?: string;
+  coachCustomAvatarImage?: string;
+}
+
+export interface SavedAppProfile {
+  id: string;
+  name: string;
+  createdAt: string;
+  updatedAt: string;
+  sourceOwnerEmail?: string;
+  sourceProfileId?: string;
+  biometrics: UserProfile;
+  settings: ProfileSettingsSnapshot;
+  activeProgramId: string;
+  activeProgramTitle: string;
+  activeDays: WorkoutDay[];
+  customPrograms: WorkoutProgram[];
+  deletedProgramIds: string[];
+}
+
 export interface AppState {
   currentWeekStart: string; // ISO date string of Monday of current week
   activeProgramId: string;
@@ -207,6 +259,8 @@ export interface AppState {
   weeklyArchives?: WeeklyArchiveSnapshot[];
   dailyHabits: Record<string, DailyHabits>; // key: YYYY-MM-DD
   profile?: UserProfile;
+  savedProfiles?: SavedAppProfile[];
+  activeSavedProfileId?: string;
   restTimerSeconds: number; // default rest timer setting (e.g. 60)
   soundEnabled: boolean;
   slogansEnabled?: boolean;
@@ -237,4 +291,5 @@ export interface AppState {
   showDaySelectorBar?: boolean;
   reminderSettings?: WorkoutReminderSettings;
 }
+
 
