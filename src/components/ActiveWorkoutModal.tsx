@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { WorkoutDay, Exercise, ExerciseProgress, ExerciseSet, ExerciseVideoSource } from '../types/workout';
 import {
+  AlertTriangle,
   Check,
   Play,
   ChevronLeft,
@@ -25,6 +26,7 @@ import { getExerciseVideoId, extractYoutubeId } from '../data/exerciseVideos';
 import { getLocalVideoBlob } from '../utils/videoStorage';
 import { VideoModal } from './VideoModal';
 import { NotificationPermissionState } from '../utils/notifications';
+import { useBackHandler } from '../utils/backNavigation';
 
 interface ActiveWorkoutModalProps {
   day: WorkoutDay;
@@ -87,6 +89,9 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
   const [localBlobUrl, setLocalBlobUrl] = useState<string | null>(null);
   const [internalElapsedSeconds, setInternalElapsedSeconds] = useState(0);
   const [pendingBulkWeight, setPendingBulkWeight] = useState<number | null>(null);
+  const [pendingNextWarningIdx, setPendingNextWarningIdx] = useState<number | null>(null);
+  const [showFinishIncompleteModal, setShowFinishIncompleteModal] = useState(false);
+  const [showExerciseStatusList, setShowExerciseStatusList] = useState(false);
   const [swipeOffsetX, setSwipeOffsetX] = useState(0);
   const touchSwipeRef = useRef<{
     x: number;
@@ -213,6 +218,9 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
 
   useEffect(() => {
     setPendingBulkWeight(null);
+    setPendingNextWarningIdx(null);
+    setShowFinishIncompleteModal(false);
+    setShowExerciseStatusList(false);
   }, [currentIdx, isOpen]);
 
   useEffect(() => {
@@ -226,22 +234,69 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
 
   const handleClose = () => {
     setIsFinishedCelebration(false);
+    setPendingNextWarningIdx(null);
+    setShowFinishIncompleteModal(false);
+    setShowExerciseStatusList(false);
     wasOpenRef.current = false;
     setCurrentIdx(0);
     onClose();
   };
 
+  useBackHandler(isOpen && exercises.length > 0, () => {
+    if (pendingNextWarningIdx !== null) {
+      setPendingNextWarningIdx(null);
+      return true;
+    }
+    if (showFinishIncompleteModal) {
+      setShowFinishIncompleteModal(false);
+      return true;
+    }
+    if (isTechniqueOpen) {
+      setIsTechniqueOpen(false);
+      return true;
+    }
+    if (showExerciseStatusList) {
+      setShowExerciseStatusList(false);
+      return true;
+    }
+    handleClose();
+    return true;
+  });
+
   if (!isOpen || exercises.length === 0) return null;
 
   const currentKey = `${day.id}_${currentExercise.id}`;
   const currentProg = progress[currentKey];
-  const sets: ExerciseSet[] = currentProg?.sets || Array.from({ length: currentExercise.defaultSets }, (): ExerciseSet => ({ completed: false }));
+  const currentTotalSets = currentExercise.defaultSets || 1;
+  const sets: ExerciseSet[] =
+    currentProg?.sets ||
+    Array.from({ length: currentTotalSets }, (): ExerciseSet => ({ completed: false }));
 
-  const completedSetsCount = sets.filter((s) => s.completed).length;
-  const isCurrentExComplete = currentProg?.completed || completedSetsCount === currentExercise.defaultSets;
+  const completedSetsCount = Array.from({ length: currentTotalSets }).filter(
+    (_, i) => sets[i]?.completed
+  ).length;
+  const isCurrentExComplete =
+    Boolean(currentProg?.completed) || completedSetsCount >= currentTotalSets;
+
+  const exerciseStatuses = exercises.map((ex, index) => {
+    const exTotalSets = ex.defaultSets || 1;
+    const prog = progress[`${day.id}_${ex.id}`];
+    const doneSets = Array.from({ length: exTotalSets }).filter(
+      (_, i) => prog?.sets?.[i]?.completed
+    ).length;
+    const isDone = Boolean(prog?.completed) || doneSets >= exTotalSets;
+    return {
+      index,
+      exercise: ex,
+      doneSets,
+      totalSets: exTotalSets,
+      isDone,
+    };
+  });
+  const incompleteExercises = exerciseStatuses.filter((item) => !item.isDone);
 
   const totalExercises = exercises.length;
-  const completedExercisesCount = exercises.filter((ex) => progress[`${day.id}_${ex.id}`]?.completed).length;
+  const completedExercisesCount = exerciseStatuses.filter((item) => item.isDone).length;
 
   const handleSetDone = (setIdx: number) => {
     const isCompleted = sets[setIdx]?.completed;
@@ -287,22 +342,10 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
     onUpdateSet(currentExercise.id, setIdx, currentSet.completed, currentSet.weightKg, Number.isNaN(num) ? undefined : num);
   };
 
-  const handleNext = () => {
-    if (currentIdx < exercises.length - 1) {
-      setCurrentIdx(currentIdx + 1);
-    } else {
-      // Check if all exercises completed
-      handleCheckFinish();
-    }
-  };
-
-  const handlePrev = () => {
-    if (currentIdx > 0) {
-      setCurrentIdx(currentIdx - 1);
-    }
-  };
-
-  const handleCheckFinish = () => {
+  const confirmFinishWorkout = () => {
+    setShowFinishIncompleteModal(false);
+    setPendingNextWarningIdx(null);
+    setShowExerciseStatusList(false);
     setIsTechniqueOpen(false);
     setIsFinishedCelebration(false);
     wasOpenRef.current = false;
@@ -315,8 +358,48 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
     onFinishWorkout();
   };
 
+  const requestAdvanceToNext = () => {
+    if (currentIdx < exercises.length - 1) {
+      if (!isCurrentExComplete) {
+        sound.playTick();
+        setPendingNextWarningIdx(currentIdx + 1);
+        return;
+      }
+      setCurrentIdx(currentIdx + 1);
+    } else {
+      handleCheckFinish();
+    }
+  };
+
+  const handleNext = () => {
+    requestAdvanceToNext();
+  };
+
+  const handlePrev = () => {
+    if (currentIdx > 0) {
+      setCurrentIdx(currentIdx - 1);
+    }
+  };
+
+  const handleCheckFinish = () => {
+    if (incompleteExercises.length > 0) {
+      sound.playTick();
+      setShowFinishIncompleteModal(true);
+      return;
+    }
+    confirmFinishWorkout();
+  };
+
   const handleTouchStartSwipe = (e: React.TouchEvent<HTMLDivElement>) => {
-    if (isFinishedCelebration || isTechniqueOpen || e.touches.length !== 1) return;
+    if (
+      isFinishedCelebration ||
+      isTechniqueOpen ||
+      pendingNextWarningIdx !== null ||
+      showFinishIncompleteModal ||
+      e.touches.length !== 1
+    ) {
+      return;
+    }
     const targetEl = e.target as HTMLElement | null;
     const isInteractive = Boolean(
       targetEl?.closest('input, textarea, select, video, iframe, [data-no-swipe="true"], [data-wheel-modal="true"]')
@@ -366,8 +449,13 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
     }
 
     if (dx < 0 && currentIdx < exercises.length - 1) {
-      sound.playTick();
-      setCurrentIdx(currentIdx + 1);
+      if (!isCurrentExComplete) {
+        sound.playTick();
+        setPendingNextWarningIdx(currentIdx + 1);
+      } else {
+        sound.playTick();
+        setCurrentIdx(currentIdx + 1);
+      }
     } else if (dx > 0 && currentIdx > 0) {
       sound.playTick();
       setCurrentIdx(currentIdx - 1);
@@ -437,9 +525,14 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
 
           <button
             onClick={handleCheckFinish}
-            className="text-xs font-bold px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white transition-colors"
+            className={`text-xs font-bold px-3 py-1.5 rounded-lg text-white transition-colors flex items-center gap-1.5 ${
+              incompleteExercises.length === 0
+                ? 'bg-emerald-600 hover:bg-emerald-500'
+                : 'bg-amber-600 hover:bg-amber-500'
+            }`}
           >
-            დასრულება
+            {incompleteExercises.length > 0 && <AlertTriangle className="w-3.5 h-3.5 shrink-0" />}
+            <span>დასრულება</span>
           </button>
         </div>
       </div>
@@ -453,50 +546,121 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
       </div>
 
       {/* Sticky Compact Exercise Navigation Bar (Never hides on scroll) */}
-      <div className="sticky top-0 z-30 bg-slate-900/98 backdrop-blur-md border-b border-slate-800/90 px-2.5 sm:px-4 py-2 flex items-center justify-between gap-2 shadow-md shrink-0">
-        {/* Compact Arrows & Count */}
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={handlePrev}
-            disabled={currentIdx === 0}
-            className="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-25 border border-slate-700/80 text-white flex items-center justify-center active:scale-95 transition-all"
-            title="წინა ვარჯიში"
-            aria-label="წინა ვარჯიში"
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
+      <div className="sticky top-0 z-30 bg-slate-900/98 backdrop-blur-md border-b border-slate-800/90 px-2.5 sm:px-4 py-2 flex flex-col gap-2 shadow-md shrink-0">
+        <div className="flex items-center justify-between gap-2">
+          {/* Compact Arrows & Count */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={handlePrev}
+              disabled={currentIdx === 0}
+              className="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-25 border border-slate-700/80 text-white flex items-center justify-center active:scale-95 transition-all"
+              title="წინა ვარჯიში"
+              aria-label="წინა ვარჯიში"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
 
-          <div className="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-center font-mono">
-            <span className="text-xs font-black text-orange-400">
-              {currentIdx + 1}/{totalExercises}
-            </span>
+            <div className="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-center font-mono tabular-nums">
+              <span className="text-xs font-black text-orange-400">
+                {currentIdx + 1}/{totalExercises}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleNext}
+              className="w-8 h-8 rounded-lg bg-orange-600 hover:bg-orange-500 text-white flex items-center justify-center active:scale-95 shadow-sm transition-all"
+              title={currentIdx === exercises.length - 1 ? 'დასრულება' : 'შემდეგი ვარჯიში'}
+              aria-label="შემდეგი ვარჯიში"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
           </div>
 
-          <button
-            type="button"
-            onClick={handleNext}
-            className="w-8 h-8 rounded-lg bg-orange-600 hover:bg-orange-500 text-white flex items-center justify-center active:scale-95 shadow-sm transition-all"
-            title={currentIdx === exercises.length - 1 ? 'დასრულება' : 'შემდეგი ვარჯიში'}
-            aria-label="შემდეგი ვარჯიში"
-          >
-            <ChevronRight className="w-4 h-4" />
-          </button>
-        </div>
+          {/* Incomplete Indicator Badge + Current Exercise Title + Elapsed Time */}
+          <div className="flex-1 min-w-0 flex items-center justify-end gap-1.5">
+            {incompleteExercises.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowExerciseStatusList((prev) => !prev)}
+                className="px-2 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/45 text-amber-300 text-[11px] font-bold flex items-center gap-1 shrink-0 transition-colors"
+                title="დაუსრულებელი ვარჯიშების ნახვა"
+              >
+                <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                <span className="tabular-nums">დარჩა {incompleteExercises.length}</span>
+              </button>
+            )}
 
-        {/* Current Exercise Title & Elapsed Time */}
-        <div className="flex-1 min-w-0 flex items-center justify-end gap-2">
-          <span className="text-xs font-semibold text-slate-300 truncate">
-            {currentExercise.name}
-          </span>
-          <div className="px-2.5 py-1 rounded-lg bg-slate-800/90 border border-slate-700/70 text-white font-mono text-xs font-black tabular-nums shrink-0 flex items-center gap-1">
-            <Timer className="w-3.5 h-3.5 text-orange-400" />
-            <span>
-              {String(Math.floor(elapsedSeconds / 60)).padStart(2, '0')}:
-              {String(elapsedSeconds % 60).padStart(2, '0')}
+            <span className="text-xs font-semibold text-slate-300 truncate">
+              {currentExercise.name}
             </span>
+
+            <div className="px-2.5 py-1 rounded-lg bg-slate-800/90 border border-slate-700/70 text-white font-mono text-xs font-black tabular-nums shrink-0 flex items-center gap-1">
+              <Timer className="w-3.5 h-3.5 text-orange-400" />
+              <span>
+                {String(Math.floor(elapsedSeconds / 60)).padStart(2, '0')}:
+                {String(elapsedSeconds % 60).padStart(2, '0')}
+              </span>
+            </div>
           </div>
         </div>
+
+        {/* Quick Exercise Status Drawer (tap 'დარჩა X' badge to inspect/jump) */}
+        {showExerciseStatusList && (
+          <div
+            data-no-swipe="true"
+            className="rounded-xl bg-slate-950 border border-slate-800 p-2 space-y-1 max-h-52 overflow-y-auto"
+          >
+            <div className="px-1.5 py-1 flex items-center justify-between text-[11px] font-bold text-slate-400">
+              <span>
+                შესრულებულია {completedExercisesCount}/{totalExercises} ვარჯიში
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowExerciseStatusList(false)}
+                className="text-slate-400 hover:text-white px-1"
+              >
+                დახურვა
+              </button>
+            </div>
+            {exerciseStatuses.map((item) => (
+              <button
+                key={item.exercise.id}
+                type="button"
+                onClick={() => {
+                  setCurrentIdx(item.index);
+                  setShowExerciseStatusList(false);
+                }}
+                className={`w-full min-h-[42px] px-2.5 py-1.5 rounded-lg border text-left flex items-center justify-between gap-2 transition-colors ${
+                  item.index === currentIdx
+                    ? 'border-orange-500 bg-orange-500/10 text-white'
+                    : item.isDone
+                    ? 'border-emerald-500/20 bg-emerald-500/5 text-emerald-200'
+                    : 'border-amber-500/30 bg-amber-500/10 text-amber-100'
+                }`}
+              >
+                <div className="min-w-0 flex items-center gap-2">
+                  <span
+                    className={`w-6 h-6 rounded-md text-[11px] font-mono font-black flex items-center justify-center shrink-0 ${
+                      item.isDone
+                        ? 'bg-emerald-500 text-white'
+                        : 'bg-amber-500 text-slate-950'
+                    }`}
+                  >
+                    {item.isDone ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : '!'}
+                  </span>
+                  <span className="text-xs font-bold truncate">
+                    {item.index + 1}. {item.exercise.name}
+                  </span>
+                </div>
+                <span className="text-[11px] font-mono tabular-nums font-bold shrink-0">
+                  {item.doneSets}/{item.totalSets}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Main Runner Body */}
@@ -859,11 +1023,155 @@ export const ActiveWorkoutModal: React.FC<ActiveWorkoutModalProps> = ({
         onPrevExercise={handlePrev}
         onNextExercise={() => {
           if (currentIdx < exercises.length - 1) {
-            setCurrentIdx(currentIdx + 1);
+            if (!isCurrentExComplete) {
+              setIsTechniqueOpen(false);
+              setPendingNextWarningIdx(currentIdx + 1);
+            } else {
+              setCurrentIdx(currentIdx + 1);
+            }
           }
         }}
         exerciseCounterLabel={`${currentIdx + 1}/${totalExercises}`}
       />
+
+      {/* Incomplete Exercise Advance Warning Modal (on Next / Swipe Left) */}
+      {pendingNextWarningIdx !== null && (
+        <div
+          data-no-swipe="true"
+          className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in"
+          role="dialog"
+          aria-modal="true"
+          aria-label="დაუსრულებელი ვარჯიშის გაფრთხილება"
+        >
+          <div className="w-full max-w-sm rounded-2xl border border-amber-500/40 bg-slate-900 p-5 shadow-2xl space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-11 h-11 rounded-2xl bg-amber-500/15 border border-amber-500/40 text-amber-400 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-base font-black text-white">
+                  ვარჯიში ბოლომდე არ დასრულებულა
+                </h3>
+                <p className="text-xs text-slate-300 mt-1 leading-relaxed">
+                  „<strong className="text-white">{currentExercise.name}</strong>“ — მონიშნულია{' '}
+                  <strong className="font-mono text-amber-400 tabular-nums">
+                    {completedSetsCount}/{currentTotalSets}
+                  </strong>{' '}
+                  სეტი. გსურთ სეტების დასრულება გადასვლამდე?
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => setPendingNextWarningIdx(null)}
+                className="w-full min-h-[46px] px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs sm:text-sm transition-colors"
+              >
+                დარჩენა და სეტების დასრულება
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const targetIdx = pendingNextWarningIdx;
+                  setPendingNextWarningIdx(null);
+                  setCurrentIdx(targetIdx);
+                }}
+                className="w-full min-h-[44px] px-4 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs sm:text-sm transition-colors"
+              >
+                მაინც შემდეგ ვარჯიშზე გადასვლა →
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Finish Workout Incomplete Exercises Warning Modal */}
+      {showFinishIncompleteModal && (
+        <div
+          data-no-swipe="true"
+          className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in"
+          role="dialog"
+          aria-modal="true"
+          aria-label="დაუსრულებელი ვარჯიშების სია"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-amber-500/45 bg-slate-900 p-5 shadow-2xl space-y-4 max-h-[85vh] flex flex-col">
+            <div className="flex items-start gap-3 shrink-0">
+              <div className="w-11 h-11 rounded-2xl bg-amber-500/15 border border-amber-500/40 text-amber-400 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h3 className="text-base font-black text-white">
+                  დაუსრულებელია {incompleteExercises.length} ვარჯიში
+                </h3>
+                <p className="text-xs text-slate-300 mt-1 leading-relaxed">
+                  დარწმუნდით, რომ არ გამოგრჩათ სეტი ან ვარჯიში. დააჭირეთ ვარჯიშს დასაბრუნებლად:
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowFinishIncompleteModal(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 shrink-0"
+                aria-label="დახურვა"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="overflow-y-auto space-y-2 pr-0.5 flex-1">
+              {incompleteExercises.map((item) => (
+                <button
+                  key={item.exercise.id}
+                  type="button"
+                  onClick={() => {
+                    setShowFinishIncompleteModal(false);
+                    setCurrentIdx(item.index);
+                  }}
+                  className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/20 text-left flex items-center justify-between gap-2 transition-colors"
+                >
+                  <div className="min-w-0 flex items-center gap-2.5">
+                    <span className="w-7 h-7 rounded-lg bg-amber-500 text-slate-950 font-mono font-black text-xs flex items-center justify-center shrink-0">
+                      {item.index + 1}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-xs sm:text-sm font-bold text-white truncate">
+                        {item.exercise.name}
+                      </div>
+                      <div className="text-[11px] text-amber-300 font-medium">
+                        {item.exercise.muscleGroup} · {item.doneSets}/{item.totalSets} სეტი შესრულდა
+                      </div>
+                    </div>
+                  </div>
+                  <span className="text-xs font-bold text-amber-300 shrink-0">
+                    გადასვლა →
+                  </span>
+                </button>
+              ))}
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-2 shrink-0 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  const first = incompleteExercises[0];
+                  setShowFinishIncompleteModal(false);
+                  if (first) setCurrentIdx(first.index);
+                }}
+                className="flex-1 min-h-[46px] px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs sm:text-sm transition-colors"
+              >
+                გამოტოვებულზე გადასვლა
+              </button>
+              <button
+                type="button"
+                onClick={confirmFinishWorkout}
+                className="min-h-[46px] px-4 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs sm:text-sm transition-colors"
+              >
+                მაინც დასრულება
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

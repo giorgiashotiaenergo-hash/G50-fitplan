@@ -89,11 +89,10 @@ import {
   clearSystemPaletteFromDom,
 } from './utils/systemTheme';
 import { resolveAccessibleAssistantId } from './utils/assistantAccess';
-import { decodeProgramPayload } from './utils/shareEncoder';
+import { triggerBackNavigation, useBackHandler } from './utils/backNavigation';
 import {
   buildProfileShareSummary,
   captureProfileSnapshot,
-  decodeProfilePayload,
   normalizeBiometricsSnapshot,
   normalizeSettingsSnapshot,
   parseProfileFromFile,
@@ -129,12 +128,7 @@ import {
 import confetti from 'canvas-confetti';
 import { User } from 'firebase/auth';
 
-import {
-  autoMatchDriveFilesToExercises,
-  downloadDriveZipAsFile,
-  getCachedDriveToken,
-  signInWithGoogleDrive,
-} from './utils/driveStorage';
+import { autoMatchDriveFilesToExercises } from './utils/driveStorage';
 import {
   subscribeToAuth,
   subscribeToSharedSlogans,
@@ -142,19 +136,6 @@ import {
   signInForSharedSlogans,
   isVerifiedAdminUser,
 } from './utils/firebaseSlogans';
-import {
-  SharedWorkoutSplit,
-  subscribeToOwnedSharedSplits,
-  subscribeToIncomingSharedSplits,
-  convertSharedSplitToProgram,
-} from './utils/firebaseSplits';
-import {
-  SharedAppProfile,
-  subscribeToOwnedSharedProfiles,
-  subscribeToIncomingSharedProfiles,
-  convertSharedProfileToSaved,
-} from './utils/firebaseProfiles';
-import { SplitZipImportResult, importSplitFromZipFile } from './utils/splitZip';
 
 function cleanDaysForProgram(daysList: WorkoutDay[]): WorkoutDay[] {
   const cleaned = daysList.map((d) => ({
@@ -266,9 +247,12 @@ export default function App() {
   const [isShareOpen, setIsShareOpen] = useState(false);
   const [shareTargetProgramId, setShareTargetProgramId] = useState<string | null>(null);
   const [shareTargetProfileId, setShareTargetProfileId] = useState<string | null>(null);
-  const [shareModalInitialTab, setShareModalInitialTab] = useState<ShareTab>('link');
-  const [pendingDriveZipId, setPendingDriveZipId] = useState<string | null>(null);
-  const [isImportingPendingDriveZip, setIsImportingPendingDriveZip] = useState(false);
+  const [shareModalInitialTab, setShareModalInitialTab] = useState<ShareTab>('checklist');
+  const [isAppMinimized, setIsAppMinimized] = useState<boolean>(() =>
+    typeof document !== 'undefined' ? document.visibilityState !== 'visible' : false
+  );
+  const isAppMinimizedRef = useRef(isAppMinimized);
+  isAppMinimizedRef.current = isAppMinimized;
   const [coachReactionTick, setCoachReactionTick] = useState(0);
   const [coachReactionLevel, setCoachReactionLevel] = useState<1 | 2 | 3>(1);
   const [isProgramsOpen, setIsProgramsOpen] = useState(false);
@@ -335,10 +319,6 @@ export default function App() {
 
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [sharedSlogans, setSharedSlogans] = useState<string[]>([]);
-  const [ownedSharedSplits, setOwnedSharedSplits] = useState<SharedWorkoutSplit[]>([]);
-  const [incomingSharedSplits, setIncomingSharedSplits] = useState<SharedWorkoutSplit[]>([]);
-  const [ownedSharedProfiles, setOwnedSharedProfiles] = useState<SharedAppProfile[]>([]);
-  const [incomingSharedProfiles, setIncomingSharedProfiles] = useState<SharedAppProfile[]>([]);
   const [splitNotice, setSplitNotice] = useState<string | null>(null);
   const [isSyncingSlogans, setIsSyncingSlogans] = useState(false);
   const [slogansSyncMessage, setSlogansSyncMessage] = useState<string | null>(null);
@@ -356,6 +336,178 @@ export default function App() {
   }, [customSlogansText]);
 
   useEffect(() => {
+    const updateMinimized = () => {
+      setIsAppMinimized(document.visibilityState !== 'visible');
+    };
+    const handlePageHide = () => setIsAppMinimized(true);
+    const handlePageShow = () => updateMinimized();
+    document.addEventListener('visibilitychange', updateMinimized);
+    window.addEventListener('pagehide', handlePageHide);
+    window.addEventListener('pageshow', handlePageShow);
+    return () => {
+      document.removeEventListener('visibilitychange', updateMinimized);
+      window.removeEventListener('pagehide', handlePageHide);
+      window.removeEventListener('pageshow', handlePageShow);
+    };
+  }, []);
+
+  const [backGuardNotice, setBackGuardNotice] = useState(false);
+  const backGuardTimerRef = useRef<number | null>(null);
+
+  useBackHandler(true, () => {
+    if (motivationToast) {
+      setMotivationToast(null);
+      return true;
+    }
+    if (isResetConfirmOpen) {
+      setIsResetConfirmOpen(false);
+      return true;
+    }
+    if (pendingImportProfile) {
+      setPendingImportProfile(null);
+      return true;
+    }
+    if (isVideoModalOpen) {
+      setIsVideoModalOpen(false);
+      return true;
+    }
+    if (isRestTimerOpen) {
+      setIsRestTimerOpen(false);
+      return true;
+    }
+    if (isCardioTimerOpen) {
+      setIsCardioTimerOpen(false);
+      return true;
+    }
+    if (isEditExerciseOpen) {
+      setIsEditExerciseOpen(false);
+      return true;
+    }
+    if (isEditDayOpen) {
+      setIsEditDayOpen(false);
+      return true;
+    }
+    if (isEditProgramOpen) {
+      setIsEditProgramOpen(false);
+      return true;
+    }
+    if (isCreateProgramOpen) {
+      setIsCreateProgramOpen(false);
+      return true;
+    }
+    if (isAddExerciseOpen) {
+      setIsAddExerciseOpen(false);
+      return true;
+    }
+    if (isFitPassOpen) {
+      setIsFitPassOpen(false);
+      return true;
+    }
+    if (isWeekOverviewOpen) {
+      setIsWeekOverviewOpen(false);
+      return true;
+    }
+    if (isShareOpen) {
+      setIsShareOpen(false);
+      return true;
+    }
+    if (isInstallModalOpen) {
+      setIsInstallModalOpen(false);
+      return true;
+    }
+    if (isProgramsOpen) {
+      setIsProgramsOpen(false);
+      return true;
+    }
+    if (isCoachMenuOpen) {
+      setIsCoachMenuOpen(false);
+      return true;
+    }
+    if (isAIAssistantOpen) {
+      setIsAIAssistantOpen(false);
+      return true;
+    }
+    if (isProfileOpen) {
+      setIsProfileOpen(false);
+      return true;
+    }
+    if (isProfilesModalOpen) {
+      setIsProfilesModalOpen(false);
+      return true;
+    }
+    if (isLocalSyncOpen) {
+      setIsLocalSyncOpen(false);
+      return true;
+    }
+    if (isDriveModalOpen) {
+      setIsDriveModalOpen(false);
+      return true;
+    }
+    if (isActiveWorkoutOpen) {
+      setIsActiveWorkoutOpen(false);
+      return true;
+    }
+    if (activeView !== 'workout') {
+      setActiveView('workout');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return true;
+    }
+
+    // At root screen: do NOT exit or minimize the app
+    setBackGuardNotice(true);
+    if (backGuardTimerRef.current !== null) {
+      window.clearTimeout(backGuardTimerRef.current);
+    }
+    backGuardTimerRef.current = window.setTimeout(() => {
+      setBackGuardNotice(false);
+      backGuardTimerRef.current = null;
+    }, 2200);
+    return true;
+  });
+
+  useEffect(() => {
+    const pushGuard = () => {
+      try {
+        if (!window.history.state || !window.history.state.g50Guard) {
+          window.history.pushState({ g50Guard: true }, '');
+        }
+      } catch {
+        // ignore
+      }
+    };
+    pushGuard();
+
+    const handleNativeBackEvent = () => {
+      triggerBackNavigation();
+    };
+
+    const handlePopState = () => {
+      try {
+        window.history.pushState({ g50Guard: true }, '');
+      } catch {
+        // ignore
+      }
+      triggerBackNavigation();
+    };
+
+    const handleFirstInteraction = () => {
+      pushGuard();
+    };
+
+    window.addEventListener('g50BackButton', handleNativeBackEvent);
+    window.addEventListener('popstate', handlePopState);
+    window.addEventListener('pointerdown', handleFirstInteraction, { passive: true, once: true });
+    return () => {
+      window.removeEventListener('g50BackButton', handleNativeBackEvent);
+      window.removeEventListener('popstate', handlePopState);
+      window.removeEventListener('pointerdown', handleFirstInteraction);
+      if (backGuardTimerRef.current !== null) {
+        window.clearTimeout(backGuardTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
     const unsubAuth = subscribeToAuth((u) => setAuthUser(u));
     const unsubSlogans = subscribeToSharedSlogans(
       (cloudList) => {
@@ -370,44 +522,6 @@ export default function App() {
       unsubSlogans();
     };
   }, []);
-
-  useEffect(() => {
-    if (!authUser || !authUser.emailVerified || !authUser.email) {
-      setOwnedSharedSplits([]);
-      setIncomingSharedSplits([]);
-      setOwnedSharedProfiles([]);
-      setIncomingSharedProfiles([]);
-      return;
-    }
-
-    const unsubOwned = subscribeToOwnedSharedSplits(
-      authUser.uid,
-      (list) => setOwnedSharedSplits(list),
-      (err) => console.error('Owned shared splits subscription error:', err)
-    );
-    const unsubIncoming = subscribeToIncomingSharedSplits(
-      authUser.email,
-      (list) => setIncomingSharedSplits(list),
-      (err) => console.error('Incoming shared splits subscription error:', err)
-    );
-    const unsubOwnedProfiles = subscribeToOwnedSharedProfiles(
-      authUser.uid,
-      (list) => setOwnedSharedProfiles(list),
-      (err) => console.error('Owned shared profiles subscription error:', err)
-    );
-    const unsubIncomingProfiles = subscribeToIncomingSharedProfiles(
-      authUser.email,
-      (list) => setIncomingSharedProfiles(list),
-      (err) => console.error('Incoming shared profiles subscription error:', err)
-    );
-
-    return () => {
-      unsubOwned();
-      unsubIncoming();
-      unsubOwnedProfiles();
-      unsubIncomingProfiles();
-    };
-  }, [authUser?.uid, authUser?.email, authUser?.emailVerified]);
 
   const isCloudAdmin = isVerifiedAdminUser(authUser);
 
@@ -645,12 +759,14 @@ export default function App() {
     }
   };
 
-  // Compute shareable public URL (prioritizing DEV_APP_URL for instant live updates)
+  // Standard shareable app URL
   const PREVIEW_APP_URL = 'https://ais-pre-gsazf4cqeqafpukoyfb7zv-280158843747.europe-west2.run.app';
   const DEV_APP_URL = 'https://ais-dev-gsazf4cqeqafpukoyfb7zv-280158843747.europe-west2.run.app';
   const currentOrigin = typeof window !== 'undefined' ? window.location.origin : '';
-  const liveShareUrl = currentOrigin.startsWith('https://ais-dev-') ? currentOrigin : DEV_APP_URL;
-  const shareUrl = liveShareUrl;
+  const appUrl =
+    currentOrigin.startsWith('http://') || currentOrigin.startsWith('https://')
+      ? currentOrigin
+      : DEV_APP_URL || PREVIEW_APP_URL;
 
   // All programs including user-created custom programs and user-edited overrides (excluding deleted ones)
   const deletedIds = state.deletedProgramIds || [];
@@ -769,114 +885,6 @@ export default function App() {
       document.body.style.fontFamily = found.fontFamilyCss;
     }
   }, [fontFamily]);
-
-  // Listen for shared program payload in URL hash (#import_program=...) or query (?import_program=...)
-  useEffect(() => {
-    const handleImportFromUrl = () => {
-      const hash = window.location.hash;
-      const search = window.location.search;
-      let rawPayload = '';
-
-      if (hash && (hash.includes('import_program=') || hash.includes('import='))) {
-        rawPayload = hash.split(/import_program=|import=/)[1]?.split('&')[0] || '';
-      } else if (search && (search.includes('import_program=') || search.includes('import='))) {
-        const urlParams = new URLSearchParams(search);
-        rawPayload = urlParams.get('import_program') || urlParams.get('import') || '';
-      }
-
-      if (rawPayload) {
-        const decoded = decodeProgramPayload(rawPayload);
-        if (decoded && decoded.days && decoded.days.length > 0) {
-          const newProgramId = 'imported_' + Date.now();
-          const newProgram: WorkoutProgram = {
-            id: newProgramId,
-            title: decoded.title + ' (გაზიარებული)',
-            tagline: decoded.tagline || 'მეგობრის მიერ გაზიარებული სავარჯიშო პროგრამა დეტალური ვიდეოებით',
-            badge: decoded.badge || 'გაზიარებული',
-            goal: decoded.goal || 'გაზიარებული ვარჯიშები და ვიდეო ტექნიკა',
-            intensity: decoded.intensity || 'საშუალო',
-            daysPerWeek: decoded.days.filter((d) => !d.isRestDay).length || 4,
-            durationWeeks: decoded.durationWeeks || '8 კვირა',
-            description: decoded.description || 'ეს სპლიტი და მასში შემავალი ვიდეოები მოწოდებულია გაზიარებული ბმულიდან.',
-            suitableFor: 'ყველასთვის',
-            iconName: decoded.iconName || 'Sparkles',
-            days: decoded.days,
-            custom: true,
-          };
-
-          const cleanedDays = cleanDaysForProgram(decoded.days);
-
-          setState((prev) => {
-            const existing = prev.customPrograms || [];
-            const updatedCustom = [...existing.filter((p) => p.id !== newProgramId), newProgram];
-            const updatedProgramProgress = {
-              ...(prev.programProgress || {}),
-              [prev.activeProgramId]: prev.progress,
-            };
-            const next: AppState = {
-              ...prev,
-              customPrograms: updatedCustom,
-              activeProgramId: newProgramId,
-              progress: {},
-              programProgress: updatedProgramProgress,
-            };
-            saveAppState(next);
-            return next;
-          });
-
-          setDays(cleanedDays);
-          try {
-            localStorage.setItem('fitplan_custom_days_v1', JSON.stringify(cleanedDays));
-          } catch (e) {
-            console.error(e);
-          }
-
-          const firstActiveDay = cleanedDays.find((d) => !d.isRestDay) || cleanedDays[0];
-          if (firstActiveDay) setSelectedDayId(firstActiveDay.id);
-
-          window.history.replaceState(null, '', window.location.pathname);
-
-          confetti({ particleCount: 90, spread: 80, origin: { y: 0.6 } });
-          setSplitNotice(`🎉 დაემატა გაზიარებული სპლიტი: "${decoded.title}"`);
-          setTimeout(() => setSplitNotice(null), 5000);
-        }
-      }
-
-      // Check for shared full profile link (#import_profile=...)
-      let rawProfilePayload = '';
-      if (hash && hash.includes('import_profile=')) {
-        rawProfilePayload = hash.split('import_profile=')[1]?.split('&')[0] || '';
-      } else if (search && search.includes('import_profile=')) {
-        rawProfilePayload = new URLSearchParams(search).get('import_profile') || '';
-      }
-      if (rawProfilePayload) {
-        const decodedProfile = decodeProfilePayload(rawProfilePayload);
-        if (decodedProfile) {
-          setPendingImportProfile({
-            profile: decodedProfile,
-            sourceLabel: 'ბმულით გაზიარებული პროფილი',
-          });
-          window.history.replaceState(null, '', window.location.pathname);
-        }
-      }
-
-      // Check for Google Drive ZIP import link (#import_drive_zip=<fileId>)
-      let driveFileId = '';
-      if (hash && hash.includes('import_drive_zip=')) {
-        driveFileId = hash.split('import_drive_zip=')[1]?.split('&')[0] || '';
-      } else if (search && search.includes('import_drive_zip=')) {
-        driveFileId = new URLSearchParams(search).get('import_drive_zip') || '';
-      }
-      if (driveFileId) {
-        setPendingDriveZipId(driveFileId.trim());
-        window.history.replaceState(null, '', window.location.pathname);
-      }
-    };
-
-    handleImportFromUrl();
-    window.addEventListener('hashchange', handleImportFromUrl);
-    return () => window.removeEventListener('hashchange', handleImportFromUrl);
-  }, []);
 
   // Statistics calculation
   const stats = calculateProgressStats(days, state.progress);
@@ -1895,7 +1903,7 @@ export default function App() {
     confetti({ particleCount: 110, spread: 80, origin: { y: 0.6 } });
   };
 
-  const handleOpenShareForProgram = (programId?: string, initialTab: ShareTab = 'link') => {
+  const handleOpenShareForProgram = (programId?: string, initialTab: ShareTab = 'checklist') => {
     setShareTargetProgramId(programId || currentProgram.id);
     setShareTargetProfileId(null);
     setShareModalInitialTab(initialTab);
@@ -1911,97 +1919,34 @@ export default function App() {
     setIsShareOpen(true);
   };
 
-  const handleConfirmImportPendingDriveZip = async () => {
-    if (!pendingDriveZipId || isImportingPendingDriveZip) return;
-    setIsImportingPendingDriveZip(true);
-    try {
-      let token = getCachedDriveToken();
-      if (!token) {
-        const res = await signInWithGoogleDrive();
-        token = res.accessToken;
-      }
-      const downloaded = await downloadDriveZipAsFile(pendingDriveZipId, token, 'shared_split.zip');
-      const result = await importSplitFromZipFile(downloaded);
-      handleImportZipSplit(result);
-      setPendingDriveZipId(null);
-    } catch (err: any) {
-      console.error('Pending Drive ZIP import failed:', err);
-      setSplitNotice(`⚠️ ${err?.message || 'Google Drive-იდან ZIP სპლიტის იმპორტი ვერ მოხერხდა.'}`);
-      setTimeout(() => setSplitNotice(null), 6000);
-    } finally {
-      setIsImportingPendingDriveZip(false);
-    }
-  };
+  const handleImportChecklistProgram = (importedProg: WorkoutProgram, activateNow = true) => {
+    const cleanedDays = cleanDaysForProgram(importedProg.days || []);
+    const programToSave: WorkoutProgram = {
+      ...importedProg,
+      days: cleanedDays,
+      custom: true,
+    };
 
-  const handleImportSharedSplit = (split: SharedWorkoutSplit, activateNow = true) => {
-    const importedProg = convertSharedSplitToProgram(split);
     setState((prev) => {
       const existing = prev.customPrograms || [];
-      const updatedCustom = [...existing.filter((p) => p.id !== importedProg.id), importedProg];
+      const updatedCustom = [...existing.filter((p) => p.id !== programToSave.id), programToSave];
       const next: AppState = {
         ...prev,
         customPrograms: updatedCustom,
-        deletedProgramIds: (prev.deletedProgramIds || []).filter((id) => id !== importedProg.id),
+        deletedProgramIds: (prev.deletedProgramIds || []).filter((id) => id !== programToSave.id),
       };
       saveAppState(next);
       return next;
     });
+
     if (activateNow) {
-      handleSelectProgram(importedProg);
-    }
-    confetti({ particleCount: 90, spread: 75, origin: { y: 0.6 } });
-    setSplitNotice(`🎉 დაემატა სპლიტი: "${importedProg.title}"`);
-    setTimeout(() => setSplitNotice(null), 5000);
-  };
-
-  const handleImportZipSplit = (result: SplitZipImportResult) => {
-    const importedProg = result.program;
-    setState((prev) => {
-      const existing = prev.customPrograms || [];
-      const updatedCustom = [...existing.filter((p) => p.id !== importedProg.id), importedProg];
-      const updatedProgramProgress = {
-        ...(prev.programProgress || {}),
-        [prev.activeProgramId]: prev.progress,
-      };
-      const next: AppState = {
-        ...prev,
-        customPrograms: updatedCustom,
-        activeProgramId: importedProg.id,
-        progress: {},
-        programProgress: updatedProgramProgress,
-        deletedProgramIds: (prev.deletedProgramIds || []).filter((id) => id !== importedProg.id),
-      };
-      saveAppState(next);
-      try {
-        localStorage.setItem('fitplan_custom_programs_v1', JSON.stringify(updatedCustom));
-      } catch (e) {
-        console.error(e);
-      }
-      return next;
-    });
-
-    setDays(importedProg.days);
-    try {
-      localStorage.setItem('fitplan_custom_days_v1', JSON.stringify(importedProg.days));
-    } catch (e) {
-      console.error(e);
+      handleSelectProgram(programToSave);
     }
 
-    const today = getTodayDayId();
-    const targetDay =
-      importedProg.days.find((d) => d.id === today) ||
-      importedProg.days.find((d) => !d.isRestDay) ||
-      importedProg.days[0];
-    if (targetDay) {
-      setSelectedDayId(targetDay.id);
-    }
-
-    confetti({ particleCount: 100, spread: 80, origin: { y: 0.6 } });
+    confetti({ particleCount: 95, spread: 80, origin: { y: 0.6 } });
     sound.playWorkoutFinish();
-    setSplitNotice(
-      `🎉 ZIP იმპორტი: "${importedProg.title}" (${result.restoredVideosCount} ვიდეო ჩაისვა ავტომატურად)`
-    );
-    setTimeout(() => setSplitNotice(null), 6000);
+    setSplitNotice(`🎉 დაემატა ჩექლისტი: "${programToSave.title}"`);
+    setTimeout(() => setSplitNotice(null), 5000);
   };
 
   const handleResetSplitToOriginal = (programId: string) => {
@@ -2047,16 +1992,18 @@ export default function App() {
 
   const handleActiveWorkoutFinish = (dayOverride?: WorkoutDay) => {
     const targetDay = dayOverride || liveWorkoutDay || currentDay;
-    const completedExercisesCount = targetDay.exercises.filter(
-      (ex) => state.progress[`${targetDay.id}_${ex.id}`]?.completed
-    ).length;
+    const completedExercisesCount = targetDay.exercises.filter((ex) => {
+      const prog = state.progress[`${targetDay.id}_${ex.id}`];
+      const doneSets = (prog?.sets || []).filter((s) => s.completed).length;
+      return Boolean(prog?.completed) || doneSets >= (ex.defaultSets || 1);
+    }).length;
     const session: WorkoutSessionHistory = {
       id: `session_${Date.now()}`,
       date: new Date().toISOString().split('T')[0],
       dayId: targetDay.id,
       dayName: targetDay.name,
       dayTitle: targetDay.title,
-      completedExercisesCount: Math.max(completedExercisesCount, targetDay.exercises.length),
+      completedExercisesCount,
       totalExercisesCount: targetDay.exercises.length,
     };
 
@@ -2163,26 +2110,7 @@ export default function App() {
 
     setLiveWorkoutCelebrationOpen(false);
     setIsActiveWorkoutOpen(!openInContextualBar);
-
-    if (
-      !isNativeAndroidWorkoutSupported() &&
-      reminderSettings.liveWorkoutNotification !== false &&
-      notificationPermission === 'default'
-    ) {
-      void handleRequestNotifPermission();
-    } else if (
-      isNativeAndroidWorkoutSupported() &&
-      reminderSettings.liveWorkoutNotification !== false
-    ) {
-      void getNativeSystemDiagnostics().then((diag) => {
-        if (diag) {
-          setNativeDiagnostics(diag);
-          if (diag.firstBlockingIssue?.severity === 'critical') {
-            setNativeBlockingIssueToast(diag.firstBlockingIssue);
-          }
-        }
-      });
-    }
+    setReminderToast(null);
   };
 
   const handleStartWorkoutSession = () => {
@@ -2584,12 +2512,13 @@ export default function App() {
     };
   };
 
-  // Keep OS notification shade (or native Android APK interactive checklist) synced while workout is running
+  // Keep OS notification shade (or native Android APK checklist) synced ONLY while workout is running AND app is minimized
   useEffect(() => {
     const isNativeApk = isNativeAndroidWorkoutSupported();
 
     if (
       !isWorkoutSessionRunning ||
+      !isAppMinimized ||
       !liveWorkoutExercise ||
       reminderSettings.liveWorkoutNotification === false ||
       (!isNativeApk && notificationPermission !== 'granted')
@@ -2664,9 +2593,6 @@ export default function App() {
           void getNativeSystemDiagnostics().then((diag) => {
             if (diag) {
               setNativeDiagnostics(diag);
-              if (diag.firstBlockingIssue) {
-                setNativeBlockingIssueToast(diag.firstBlockingIssue);
-              }
             }
           });
         }
@@ -2685,6 +2611,7 @@ export default function App() {
     void syncLiveWorkoutNotification(payload);
   }, [
     isWorkoutSessionRunning,
+    isAppMinimized,
     liveWorkoutExercise,
     liveWorkoutExerciseIdx,
     liveWorkoutDay,
@@ -2901,6 +2828,18 @@ export default function App() {
       // ignore
     }
 
+    // When user is actively in a workout on screen (not minimized), do not pop up reminder windows or notifications
+    if (markTriggeredInState && isWorkoutRunningRef.current && !isAppMinimizedRef.current) {
+      setState((prev) => ({
+        ...prev,
+        reminderSettings: {
+          ...(prev.reminderSettings || DEFAULT_REMINDER_SETTINGS),
+          lastTriggeredDate: localToday,
+        },
+      }));
+      return;
+    }
+
     const useNativeUnifiedChecklist =
       isNativeAndroidWorkoutSupported() &&
       reminderSettings.liveWorkoutNotification !== false &&
@@ -2912,7 +2851,7 @@ export default function App() {
       reminderSettings.showOnScreenBanner &&
       reminderSettings.days.includes(todayDayId);
 
-    if (!useNativeUnifiedChecklist && !isInlineBannerAlreadyVisible) {
+    if (!useNativeUnifiedChecklist && !isInlineBannerAlreadyVisible && !isWorkoutRunningRef.current) {
       setReminderToast({
         id: Date.now(),
         title: todayReminderSummary.title,
@@ -3361,14 +3300,6 @@ export default function App() {
       };
       saveAppState(next);
       return next;
-    });
-  };
-
-  const handleSelectIncomingProfileForImport = (shared: SharedAppProfile) => {
-    const converted = convertSharedProfileToSaved(shared);
-    setPendingImportProfile({
-      profile: converted,
-      sourceLabel: `Gmail: ${shared.ownerEmail}`,
     });
   };
 
@@ -4237,8 +4168,8 @@ export default function App() {
         </div>
       )}
 
-      {/* Scheduled Daily Workout / Rest-Day Reminder Window (Main App Style) */}
-      {reminderToast && (
+      {/* Scheduled Daily Workout / Rest-Day Reminder Window (Hidden during active workout) */}
+      {!isWorkoutSessionRunning && reminderToast && (
         <div
           role="status"
           aria-live="polite"
@@ -4348,31 +4279,6 @@ export default function App() {
             >
               ✕
             </button>
-          </div>
-        </div>
-      )}
-
-      {pendingDriveZipId && (
-        <div className="relative z-10 max-w-4xl w-full mx-auto px-3 sm:px-6 pt-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-4 py-3 rounded-xl bg-indigo-500/15 border border-indigo-500/35 text-indigo-800 dark:text-indigo-200 text-xs font-bold shadow-sm">
-            <span>☁️ გაზიარებულია სპლიტის ZIP ფაილი Google Drive-ზე (ვიდეოებიანად). გსურს ჩამოტვირთვა და ჩასმა?</span>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                disabled={isImportingPendingDriveZip}
-                onClick={handleConfirmImportPendingDriveZip}
-                className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold disabled:opacity-60"
-              >
-                {isImportingPendingDriveZip ? 'იტვირთება...' : 'Drive-იდან ჩასმა'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setPendingDriveZipId(null)}
-                className="px-2 py-1.5 rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 text-xs"
-              >
-                გაუქმება
-              </button>
-            </div>
           </div>
         </div>
       )}
@@ -4526,8 +4432,8 @@ export default function App() {
             onOpenLocalSync={() => setIsLocalSyncOpen(true)}
             onOpenDriveImport={() => setIsDriveModalOpen(true)}
             onOpenWeekOverview={() => setIsWeekOverviewOpen(true)}
-            onOpenShare={() => handleOpenShareForProgram(currentProgram.id)}
-            onOpenApkShare={() => handleOpenShareForProgram(currentProgram.id, 'apk')}
+            onOpenShare={() => handleOpenShareForProgram(currentProgram.id, 'checklist')}
+            onOpenApkShare={() => handleOpenShareForProgram(currentProgram.id, 'app')}
             onExportJson={() => exportDataAsJson(state, days)}
             onOpenInstall={() => setIsInstallModalOpen(true)}
             reminderSettings={reminderSettings}
@@ -4541,15 +4447,12 @@ export default function App() {
             onRefreshNativeDiagnostics={refreshNativeDiagnostics}
             savedProfiles={state.savedProfiles || []}
             activeSavedProfileId={state.activeSavedProfileId}
-            incomingSharedProfiles={incomingSharedProfiles}
-            authUser={authUser}
             currentProfileSummary={currentProfileSummary}
             onSaveNewProfile={handleSaveNewProfile}
             onUpdateSavedProfile={handleUpdateSavedProfile}
             onApplySavedProfile={(p) => handleApplySavedProfile(p)}
             onRenameSavedProfile={handleRenameSavedProfile}
             onDeleteSavedProfile={handleDeleteSavedProfile}
-            onSelectIncomingProfileForImport={handleSelectIncomingProfileForImport}
             onImportProfileFile={handleImportProfileFile}
             onShareProfile={(profileId) => handleOpenShareForProfile(profileId)}
           />
@@ -4649,8 +4552,9 @@ export default function App() {
             </section>
           )}
 
-          {/* Daily Split Workout / Rest-Day On-Screen Reminder Card (Main App Style) */}
-          {reminderSettings.enabled &&
+          {/* Daily Split Workout / Rest-Day On-Screen Reminder Card (Hidden while workout is active) */}
+          {!isWorkoutSessionRunning &&
+            reminderSettings.enabled &&
             reminderSettings.showOnScreenBanner &&
             reminderSettings.days.includes(todayDayId) &&
             (!todayWorkoutDay.isRestDay || reminderSettings.includeRestDays) &&
@@ -5003,10 +4907,8 @@ export default function App() {
         onOpenCreateProgram={() => setIsCreateProgramOpen(true)}
         onDeleteProgram={handleDeleteProgram}
         onEditProgram={handleOpenEditProgram}
-        onShareProgram={(prog, tab) => handleOpenShareForProgram(prog.id, tab || 'link')}
-        incomingSharedSplits={incomingSharedSplits}
-        onImportSharedSplit={handleImportSharedSplit}
-        onImportZipSplit={handleImportZipSplit}
+        onShareProgram={(prog, tab) => handleOpenShareForProgram(prog.id, tab || 'checklist')}
+        onImportChecklistProgram={handleImportChecklistProgram}
         onRestoreDefaultPrograms={handleRestoreDefaultPrograms}
         onResetSplitToOriginal={handleResetSplitToOriginal}
         hasDeletedPrograms={(state.deletedProgramIds || []).length > 0}
@@ -5044,7 +4946,7 @@ export default function App() {
         onSaveProgram={handleSaveCustomProgram}
       />
 
-      {/* Share Modal */}
+      {/* Share & File Import/Export Modal */}
       <ShareModal
         isOpen={isShareOpen}
         onClose={() => {
@@ -5052,27 +4954,18 @@ export default function App() {
           setShareTargetProgramId(null);
           setShareTargetProfileId(null);
         }}
-        shareUrl={shareUrl}
-        liveShareUrl={liveShareUrl}
-        publicShareUrl={PREVIEW_APP_URL}
+        appUrl={appUrl}
         programs={allPrograms}
         initialProgramId={shareTargetProgramId || currentProgram.id}
         initialTab={shareModalInitialTab}
         activeProgramId={state.activeProgramId}
         activeDays={days}
-        authUser={authUser}
-        ownedSharedSplits={ownedSharedSplits}
-        incomingSharedSplits={incomingSharedSplits}
-        onImportSharedSplit={handleImportSharedSplit}
-        onImportZipSplit={handleImportZipSplit}
-        onSignIn={handleSignInForSlogans}
         currentProfileSnapshot={currentProfileSnapshot}
         savedProfiles={state.savedProfiles || []}
         initialProfileId={shareTargetProfileId}
-        ownedSharedProfiles={ownedSharedProfiles}
-        incomingSharedProfiles={incomingSharedProfiles}
-        onSelectIncomingProfile={handleSelectIncomingProfileForImport}
         onImportProfileFile={handleImportProfileFile}
+        onImportChecklistProgram={handleImportChecklistProgram}
+        onOpenInstallModal={() => setIsInstallModalOpen(true)}
       />
 
       {/* PWA Home Screen Install Modal (Android & iOS) */}
@@ -5320,8 +5213,6 @@ export default function App() {
         onClose={() => setIsProfilesModalOpen(false)}
         savedProfiles={state.savedProfiles || []}
         activeSavedProfileId={state.activeSavedProfileId}
-        incomingSharedProfiles={incomingSharedProfiles}
-        authUser={authUser}
         currentProfileSummary={currentProfileSummary}
         currentProgramTitle={currentProgram.title}
         onSaveNewProfile={handleSaveNewProfile}
@@ -5329,10 +5220,8 @@ export default function App() {
         onApplyProfile={(prof) => handleApplySavedProfile(prof)}
         onRenameProfile={handleRenameSavedProfile}
         onDeleteProfile={handleDeleteSavedProfile}
-        onSelectIncomingProfile={handleSelectIncomingProfileForImport}
         onImportProfileFile={handleImportProfileFile}
         onShareProfile={(profileId) => handleOpenShareForProfile(profileId)}
-        onSignIn={handleSignInForSlogans}
       />
 
       {/* Shared / Imported Profile Preview, Rename & Save Modal */}
@@ -5461,6 +5350,17 @@ export default function App() {
               სეტი შესრულებულია! • დააჭირეთ გასაქრობად
             </span>
           </div>
+        </div>
+      )}
+
+      {/* Back button guard feedback at root screen */}
+      {backGuardNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[95] px-4 py-2.5 rounded-2xl bg-slate-900/95 border border-slate-700/80 text-white text-xs font-bold shadow-xl backdrop-blur-md pointer-events-none whitespace-nowrap animate-in fade-in slide-in-from-bottom-2 duration-150"
+        >
+          უკან ღილაკით აპლიკაცია არ იკეცება
         </div>
       )}
     </div>

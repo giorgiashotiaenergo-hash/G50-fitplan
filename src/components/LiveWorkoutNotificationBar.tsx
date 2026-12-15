@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
+  AlertTriangle,
   Check,
   ChevronDown,
   ChevronUp,
@@ -95,6 +96,7 @@ export const LiveWorkoutNotificationBar: React.FC<LiveWorkoutNotificationBarProp
   const [showExercisePicker, setShowExercisePicker] = useState(false);
   const [showShadePicker, setShowShadePicker] = useState(false);
   const [pendingBulkWeight, setPendingBulkWeight] = useState<number | null>(null);
+  const [pendingIncompleteAction, setPendingIncompleteAction] = useState<'next' | 'finish' | null>(null);
 
   const exercises = day.exercises;
   const safeIndex = Math.max(0, Math.min(exercises.length - 1, exerciseIndex));
@@ -103,6 +105,7 @@ export const LiveWorkoutNotificationBar: React.FC<LiveWorkoutNotificationBarProp
 
   useEffect(() => {
     setPendingBulkWeight(null);
+    setPendingIncompleteAction(null);
   }, [day.id, safeIndex]);
 
   useEffect(() => {
@@ -173,11 +176,46 @@ export const LiveWorkoutNotificationBar: React.FC<LiveWorkoutNotificationBarProp
       ? String(targetSet.reps)
       : currentExercise.defaultReps || '';
 
-  const completedExercisesCount = exercises.filter(
-    (ex) => progress[`${day.id}_${ex.id}`]?.completed
-  ).length;
+  const exerciseStatuses = exercises.map((ex, idx) => {
+    const exTotalSets = ex.defaultSets || 3;
+    const prog = progress[`${day.id}_${ex.id}`];
+    const doneSets = Array.from({ length: exTotalSets }).filter(
+      (_, i) => prog?.sets?.[i]?.completed
+    ).length;
+    const isDone = Boolean(prog?.completed) || doneSets >= exTotalSets;
+    return { idx, ex, doneSets, exTotalSets, isDone };
+  });
+  const incompleteExercises = exerciseStatuses.filter((item) => !item.isDone);
+  const completedExercisesCount = exerciseStatuses.filter((item) => item.isDone).length;
   const dayPercent =
     totalExercises > 0 ? Math.round((completedExercisesCount / totalExercises) * 100) : 0;
+
+  const guardedNextOrFinish = () => {
+    if (isLastExercise) {
+      if (incompleteExercises.length > 0) {
+        setIsDrawerExpanded(true);
+        setPendingIncompleteAction('finish');
+        return;
+      }
+      onFinishWorkout();
+      return;
+    }
+    if (!allSetsDoneForExercise) {
+      setIsDrawerExpanded(true);
+      setPendingIncompleteAction('next');
+      return;
+    }
+    onNextExercise();
+  };
+
+  const guardedFinish = () => {
+    if (incompleteExercises.length > 0) {
+      setIsDrawerExpanded(true);
+      setPendingIncompleteAction('finish');
+      return;
+    }
+    onFinishWorkout();
+  };
 
   const elapsedMin = String(Math.floor(elapsedSeconds / 60)).padStart(2, '0');
   const elapsedSec = String(elapsedSeconds % 60).padStart(2, '0');
@@ -386,7 +424,7 @@ export const LiveWorkoutNotificationBar: React.FC<LiveWorkoutNotificationBarProp
 
               <button
                 type="button"
-                onClick={isLastExercise ? onFinishWorkout : onNextExercise}
+                onClick={guardedNextOrFinish}
                 className="w-10 h-10 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center transition-colors"
                 aria-label={isLastExercise ? 'დასრულება' : 'შემდეგი ვარჯიში'}
                 title={isLastExercise ? 'დასრულება' : 'შემდეგი ვარჯიში'}
@@ -721,6 +759,46 @@ export const LiveWorkoutNotificationBar: React.FC<LiveWorkoutNotificationBarProp
                     </button>
                   );
                 })}
+              </div>
+            )}
+
+            {/* Incomplete Exercise Warning Inline Banner */}
+            {pendingIncompleteAction && (
+              <div className="p-3 rounded-2xl bg-amber-500/15 border border-amber-500/45 space-y-2">
+                <div className="flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                  <p className="text-xs font-bold text-amber-900 dark:text-amber-200 leading-snug">
+                    {pendingIncompleteAction === 'finish'
+                      ? `დარჩენილია ${incompleteExercises.length} დაუსრულებელი ვარჯიში (${incompleteExercises[0]?.ex.name || ''}).`
+                      : `„${currentExercise.name}“ — შესრულებულია ${completedSetsCount}/${totalSets} სეტი.`}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (pendingIncompleteAction === 'finish' && incompleteExercises[0]) {
+                        onSelectExerciseIdx(incompleteExercises[0].idx);
+                      }
+                      setPendingIncompleteAction(null);
+                    }}
+                    className="min-h-[38px] px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs"
+                  >
+                    {pendingIncompleteAction === 'finish' ? 'გამოტოვებულზე გადასვლა' : 'დარჩენა'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const act = pendingIncompleteAction;
+                      setPendingIncompleteAction(null);
+                      if (act === 'finish') onFinishWorkout();
+                      else onNextExercise();
+                    }}
+                    className="min-h-[38px] px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-bold text-xs"
+                  >
+                    {pendingIncompleteAction === 'finish' ? 'მაინც დასრულება' : 'მაინც შემდეგზე →'}
+                  </button>
+                </div>
               </div>
             )}
 
@@ -1072,7 +1150,7 @@ export const LiveWorkoutNotificationBar: React.FC<LiveWorkoutNotificationBarProp
             {/* Slot 4: Next Exercise */}
             <button
               type="button"
-              onClick={isLastExercise ? onFinishWorkout : onNextExercise}
+              onClick={guardedNextOrFinish}
               className="w-11 h-11 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-white hover:border-orange-500/50 flex items-center justify-center transition-colors shrink-0"
               title={isLastExercise ? 'ვარჯიშის დასრულება' : 'შემდეგი ვარჯიში'}
               aria-label={isLastExercise ? 'ვარჯიშის დასრულება' : 'შემდეგი ვარჯიში'}
@@ -1083,12 +1161,20 @@ export const LiveWorkoutNotificationBar: React.FC<LiveWorkoutNotificationBarProp
             {/* Slot 5: Finish & Record Workout */}
             <button
               type="button"
-              onClick={onFinishWorkout}
-              className="w-11 h-11 rounded-2xl bg-emerald-500/12 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 flex items-center justify-center transition-colors shrink-0"
+              onClick={guardedFinish}
+              className={`w-11 h-11 rounded-2xl border flex items-center justify-center transition-colors shrink-0 ${
+                incompleteExercises.length > 0
+                  ? 'bg-amber-500/15 border-amber-500/45 text-amber-600 dark:text-amber-400 hover:bg-amber-500/25'
+                  : 'bg-emerald-500/12 border-emerald-500/35 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20'
+              }`}
               title="ვარჯიშის ჩაწერა და დასრულება"
               aria-label="ვარჯიშის ჩაწერა და დასრულება"
             >
-              <Trophy className="w-4 h-4" />
+              {incompleteExercises.length > 0 ? (
+                <AlertTriangle className="w-4 h-4" />
+              ) : (
+                <Trophy className="w-4 h-4" />
+              )}
             </button>
           </div>
         </>

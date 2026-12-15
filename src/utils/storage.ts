@@ -1,6 +1,9 @@
 import { AppState, ExerciseProgress, WorkoutDay, WorkoutReminderSettings } from '../types/workout';
 import { DEFAULT_USER_PROFILE } from './profileCalculator';
-import { isNativeAndroidWorkoutSupported, shareNativeText } from './nativeWorkoutNotification';
+import {
+  isNativeAndroidWorkoutSupported,
+  saveNativeTextFileToDownloads,
+} from './nativeWorkoutNotification';
 
 const STORAGE_KEY = 'fitplan_ge_v1';
 
@@ -252,7 +255,7 @@ export function calculateProgressStats(days: WorkoutDay[], progress: Record<stri
   };
 }
 
-export function exportDataAsJson(state: AppState, days: WorkoutDay[]) {
+export async function exportDataAsJson(state: AppState, days: WorkoutDay[]) {
   const dateStamp = new Date().toISOString().split('T')[0];
   const fileName = `fitplan-backup-${dateStamp}.json`;
   const data = {
@@ -264,19 +267,17 @@ export function exportDataAsJson(state: AppState, days: WorkoutDay[]) {
   const jsonText = JSON.stringify(data, null, 2);
 
   if (isNativeAndroidWorkoutSupported()) {
-    void shareNativeText({
-      title: `G50 fitplan — სარეზერვო ასლი (${dateStamp})`,
-      subject: fileName,
-      text: jsonText,
-    });
+    await saveNativeTextFileToDownloads(fileName, jsonText, 'application/json');
     return;
   }
 
-  const blob = new Blob([jsonText], { type: 'application/json' });
+  const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
   a.download = fileName;
+  document.body.appendChild(a);
   a.click();
-  URL.revokeObjectURL(url);
+  document.body.removeChild(a);
+  window.setTimeout(() => URL.revokeObjectURL(url), 2000);
 }

@@ -1,8 +1,6 @@
 import React from 'react';
 import { User, X } from 'lucide-react';
-import { User as FirebaseUser } from 'firebase/auth';
 import { SavedAppProfile } from '../types/workout';
-import { SharedAppProfile } from '../utils/firebaseProfiles';
 import { ProfileSummaryMeta } from '../utils/profileShare';
 import { ProfilesPanel } from './ProfilesPanel';
 
@@ -11,8 +9,6 @@ interface ProfilesModalProps {
   onClose: () => void;
   savedProfiles: SavedAppProfile[];
   activeSavedProfileId?: string;
-  incomingSharedProfiles?: SharedAppProfile[];
-  authUser?: FirebaseUser | null;
   currentProfileSummary: ProfileSummaryMeta;
   currentProgramTitle: string;
   onSaveNewProfile: (name: string) => void;
@@ -20,10 +16,8 @@ interface ProfilesModalProps {
   onApplyProfile: (profile: SavedAppProfile) => void;
   onRenameProfile: (profileId: string, newName: string) => void;
   onDeleteProfile: (profileId: string) => void;
-  onSelectIncomingProfile: (shared: SharedAppProfile) => void;
   onImportProfileFile: (file: File) => void;
   onShareProfile: (profileId?: string) => void;
-  onSignIn?: () => Promise<void>;
 }
 
 export const ProfilesModal: React.FC<ProfilesModalProps> = ({
@@ -46,7 +40,7 @@ export const ProfilesModal: React.FC<ProfilesModalProps> = ({
                 პროფილები და პარამეტრების გადართვა
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                აირჩიეთ პროფილი პარამეტრებისა და ვარჯიშების დასაყენებლად, გადაარქვით ან გააზიარეთ
+                აირჩიეთ პროფილი პარამეტრებისა და ვარჯიშების დასაყენებლად, გადაარქვით ან გააზიარეთ ფაილით
               </p>
             </div>
           </div>
@@ -54,7 +48,7 @@ export const ProfilesModal: React.FC<ProfilesModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center text-slate-500 shrink-0"
+            className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center text-slate-500 shrink-0"
             aria-label="დახურვა"
           >
             <X className="w-5 h-5" />
@@ -71,10 +65,6 @@ export const ProfilesModal: React.FC<ProfilesModalProps> = ({
             onShareProfile={(profileId) => {
               onClose();
               panelProps.onShareProfile(profileId);
-            }}
-            onSelectIncomingProfile={(shared) => {
-              onClose();
-              panelProps.onSelectIncomingProfile(shared);
             }}
           />
         </div>

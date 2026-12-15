@@ -61,7 +61,6 @@ import {
   openNativeNotificationSettings,
   openNativeSpecificSetting,
 } from '../utils/nativeWorkoutNotification';
-import { User as FirebaseUser } from 'firebase/auth';
 import {
   AppState,
   DailyHabits,
@@ -72,7 +71,6 @@ import {
   WorkoutProgram,
   WorkoutReminderSettings,
 } from '../types/workout';
-import { SharedAppProfile } from '../utils/firebaseProfiles';
 import { ProfileSummaryMeta } from '../utils/profileShare';
 import { ProfilesPanel } from './ProfilesPanel';
 import {
@@ -366,18 +364,15 @@ interface SettingsPageProps {
   nativeDiagnostics?: NativeSystemDiagnostics | null;
   onRefreshNativeDiagnostics?: () => Promise<NativeSystemDiagnostics | null>;
 
-  // Saved & Shared App Profiles
+  // Saved App Profiles
   savedProfiles?: SavedAppProfile[];
   activeSavedProfileId?: string;
-  incomingSharedProfiles?: SharedAppProfile[];
-  authUser?: FirebaseUser | null;
   currentProfileSummary?: ProfileSummaryMeta;
   onSaveNewProfile?: (name: string) => void;
   onUpdateSavedProfile?: (profileId: string) => void;
   onApplySavedProfile?: (profile: SavedAppProfile) => void;
   onRenameSavedProfile?: (profileId: string, newName: string) => void;
   onDeleteSavedProfile?: (profileId: string) => void;
-  onSelectIncomingProfileForImport?: (shared: SharedAppProfile) => void;
   onImportProfileFile?: (file: File) => void;
   onShareProfile?: (profileId?: string) => void;
 }
@@ -486,15 +481,12 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   onRefreshNativeDiagnostics,
   savedProfiles = [],
   activeSavedProfileId,
-  incomingSharedProfiles = [],
-  authUser = null,
   currentProfileSummary,
   onSaveNewProfile,
   onUpdateSavedProfile,
   onApplySavedProfile,
   onRenameSavedProfile,
   onDeleteSavedProfile,
-  onSelectIncomingProfileForImport,
   onImportProfileFile,
   onShareProfile,
 }) => {
@@ -2496,14 +2488,13 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           {/* ===================== TAB 3: PROFILE & DAILY HABITS ===================== */}
           {activeTab === 'profile' && (
             <div className="space-y-5">
-              {/* Saved & Shared App Profiles */}
+              {/* Saved App Profiles */}
               {currentProfileSummary &&
                 onSaveNewProfile &&
                 onUpdateSavedProfile &&
                 onApplySavedProfile &&
                 onRenameSavedProfile &&
                 onDeleteSavedProfile &&
-                onSelectIncomingProfileForImport &&
                 onImportProfileFile &&
                 onShareProfile && (
                   <section
@@ -2513,19 +2504,17 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                     <div>
                       <h2 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
                         <UserCheck className="w-4 h-4 text-orange-500" />
-                        <span>პროფილები, გაზიარება და პარამეტრების გადართვა</span>
+                        <span>პროფილები, ფაილით გაზიარება და გადართვა</span>
                       </h2>
                       <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                         შეინახეთ სრული კონფიგურაცია (თემა, ფონტი, შეტყობინებები, ასისტენტი და ვარჯიშები),
-                        აირჩიეთ სასურველი პროფილი, გადაარქვით ან გაუზიარეთ მეგობრებს
+                        ჩამოტვირთეთ ფაილად და ატვირთეთ სტანდარტულ აპში
                       </p>
                     </div>
 
                     <ProfilesPanel
                       savedProfiles={savedProfiles}
                       activeSavedProfileId={activeSavedProfileId}
-                      incomingSharedProfiles={incomingSharedProfiles}
-                      authUser={authUser}
                       currentProfileSummary={currentProfileSummary}
                       currentProgramTitle={currentProgram.title}
                       onSaveNewProfile={onSaveNewProfile}
@@ -2533,12 +2522,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                       onApplyProfile={onApplySavedProfile}
                       onRenameProfile={onRenameSavedProfile}
                       onDeleteProfile={onDeleteSavedProfile}
-                      onSelectIncomingProfile={onSelectIncomingProfileForImport}
                       onImportProfileFile={onImportProfileFile}
                       onShareProfile={onShareProfile}
-                      onSignIn={async () => {
-                        onSignInForSlogans();
-                      }}
                     />
                   </section>
                 )}
@@ -3846,7 +3831,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                     className="min-h-[48px] px-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 hover:border-orange-500/50 text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2.5"
                   >
                     <Share2 className="w-4 h-4 text-orange-500 shrink-0" />
-                    <span>პროგრამის გაზიარება</span>
+                    <span>აპი, პროფილი და ჩექლისტი (ფაილები)</span>
                   </button>
 
                   <button
@@ -3855,7 +3840,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                     className="min-h-[48px] px-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:border-emerald-500/60 text-xs font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-2.5"
                   >
                     <Smartphone className="w-4 h-4 text-emerald-500 shrink-0" />
-                    <span>APK ინსტალერის გაზიარება (.apk)</span>
+                    <span>სტანდარტული აპის ჩამოტვირთვა (.apk / ფაილი)</span>
                   </button>
 
                   <button
@@ -3864,7 +3849,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                     className="min-h-[48px] px-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 hover:border-orange-500/50 text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2.5"
                   >
                     <Download className="w-4 h-4 text-sky-500 shrink-0" />
-                    <span>{isNativeAndroid ? 'სარეზერვო ასლი (JSON გაზიარება)' : 'JSON მონაცემების ექსპორტი'}</span>
+                    <span>სარეზერვო ასლი (JSON ფაილი)</span>
                   </button>
 
                   {!isNativeAndroid && (
@@ -3908,7 +3893,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                           className="min-h-[44px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm"
                         >
                           <Smartphone className="w-3.5 h-3.5" />
-                          <span>APK ფაილის გაზიარება</span>
+                          <span>სტანდარტული APK ჩამოტვირთვა</span>
                         </button>
                         <button
                           type="button"

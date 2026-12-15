@@ -1,37 +1,29 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { WorkoutDay, WorkoutProgram } from '../types/workout';
 import { WORKOUT_PROGRAMS } from '../data/programs';
-import { SharedWorkoutSplit } from '../utils/firebaseSplits';
 import {
-  SplitZipImportResult,
-  exportSplitToZipBlob,
-  formatBytesCompact,
-  getSplitVideoSummary,
-  importSplitFromZipFile,
-  triggerZipDownload,
-} from '../utils/splitZip';
+  exportChecklistAsFile,
+  parseChecklistFromFile,
+} from '../utils/checklistShare';
 import {
-  X,
   Check,
-  Flame,
-  Dumbbell,
-  Zap,
-  Shield,
-  Home,
-  Sparkles,
-  Layers,
-  Waves,
-  Plus,
-  Trash2,
-  RotateCcw,
-  Edit3,
-  Share2,
-  Mail,
   Download,
-  FileArchive,
-  Upload,
+  Dumbbell,
+  Edit3,
+  Flame,
+  Home,
+  Layers,
   Loader2,
-  Cloud,
+  Plus,
+  RotateCcw,
+  Share2,
+  Shield,
+  Sparkles,
+  Trash2,
+  Upload,
+  Waves,
+  X,
+  Zap,
 } from 'lucide-react';
 
 interface ProgramSelectorModalProps {
@@ -44,10 +36,8 @@ interface ProgramSelectorModalProps {
   onOpenCreateProgram: () => void;
   onDeleteProgram?: (id: string) => void;
   onEditProgram?: (program: WorkoutProgram) => void;
-  onShareProgram?: (program: WorkoutProgram, initialTab?: 'link' | 'gmail' | 'zip') => void;
-  incomingSharedSplits?: SharedWorkoutSplit[];
-  onImportSharedSplit?: (split: SharedWorkoutSplit, activateNow: boolean) => void;
-  onImportZipSplit?: (result: SplitZipImportResult) => void;
+  onShareProgram?: (program: WorkoutProgram, initialTab?: 'app' | 'profile' | 'checklist') => void;
+  onImportChecklistProgram?: (program: WorkoutProgram, activateNow: boolean) => void;
   onRestoreDefaultPrograms?: () => void;
   onResetSplitToOriginal?: (programId: string) => void;
   hasDeletedPrograms?: boolean;
@@ -65,9 +55,7 @@ export const ProgramSelectorModal: React.FC<ProgramSelectorModalProps> = ({
   onDeleteProgram,
   onEditProgram,
   onShareProgram,
-  incomingSharedSplits = [],
-  onImportSharedSplit,
-  onImportZipSplit,
+  onImportChecklistProgram,
   onRestoreDefaultPrograms,
   onResetSplitToOriginal,
   hasDeletedPrograms = false,
@@ -75,18 +63,15 @@ export const ProgramSelectorModal: React.FC<ProgramSelectorModalProps> = ({
 }) => {
   const [selectedProgramId, setSelectedProgramId] = useState<string>(activeProgramId);
   const [confirmResetId, setConfirmResetId] = useState<string | null>(null);
-  const [zipBusyMode, setZipBusyMode] = useState<'export' | 'import' | null>(null);
-  const [zipProgress, setZipProgress] = useState<{ percent: number; stage: string } | null>(null);
-  const [zipStatus, setZipStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-  const zipInputRef = useRef<HTMLInputElement | null>(null);
+  const [isBusy, setIsBusy] = useState<'export' | 'import' | null>(null);
+  const [fileStatus, setFileStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const checklistInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Sync selected program on open
   useEffect(() => {
     if (isOpen) {
       setSelectedProgramId(activeProgramId);
       setConfirmResetId(null);
-      setZipStatus(null);
-      setZipProgress(null);
+      setFileStatus(null);
     }
   }, [isOpen, activeProgramId]);
 
@@ -94,73 +79,60 @@ export const ProgramSelectorModal: React.FC<ProgramSelectorModalProps> = ({
 
   const selectedProgram = allPrograms.find((p) => p.id === selectedProgramId) || allPrograms[0];
   const isBuiltInSplit = selectedProgram ? WORKOUT_PROGRAMS.some((p) => p.id === selectedProgram.id) : false;
-  const selectedDays =
-    selectedProgram && selectedProgram.id === activeProgramId && activeDays
-      ? activeDays
-      : selectedProgram?.days || [];
-  const selectedVideoSummary = selectedProgram
-    ? getSplitVideoSummary(selectedProgram, selectedDays)
-    : { totalExercises: 0, localVideosCount: 0, externalLinksCount: 0 };
 
-  const handleExportZip = async (program: WorkoutProgram) => {
-    if (zipBusyMode) return;
-    setZipBusyMode('export');
-    setZipStatus(null);
-    setZipProgress({ percent: 5, stage: 'მომზადება...' });
+  const handleExportChecklistFile = async (program: WorkoutProgram) => {
+    if (isBusy) return;
+    setIsBusy('export');
+    setFileStatus(null);
     try {
       const liveDays = program.id === activeProgramId && activeDays ? activeDays : program.days;
-      const result = await exportSplitToZipBlob(program, liveDays, (percent, stage) => {
-        setZipProgress({ percent, stage });
-      });
-      triggerZipDownload(result.blob, result.fileName);
-      setZipStatus({
-        type: 'success',
-        text: `ZIP ჩამოიტვირთა: ${result.fileName} (${result.exportedVideosCount} ვიდეო ფაილი · ${formatBytesCompact(result.totalSizeBytes)})`,
-      });
-    } catch (err: any) {
-      console.error('ZIP export failed:', err);
-      setZipStatus({
-        type: 'error',
-        text: err?.message || 'ZIP ექსპორტი ვერ მოხერხდა.',
-      });
+      const res = await exportChecklistAsFile(program, liveDays);
+      if (res.ok) {
+        setFileStatus({
+          type: 'success',
+          text:
+            res.location === 'Downloads'
+              ? `ჩექლისტის ფაილი შენახულია Downloads-ში: ${res.fileName}`
+              : `ჩექლისტის ფაილი ჩამოიტვირთა: ${res.fileName}`,
+        });
+      } else {
+        setFileStatus({
+          type: 'error',
+          text: `შენახვა ვერ მოხერხდა: ${res.error || 'შეცდომა'}`,
+        });
+      }
     } finally {
-      setZipBusyMode(null);
-      setZipProgress(null);
+      setIsBusy(null);
     }
   };
 
-  const handleZipFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleChecklistFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (zipInputRef.current) {
-      zipInputRef.current.value = '';
+    if (checklistInputRef.current) {
+      checklistInputRef.current.value = '';
     }
-    if (!file || zipBusyMode) return;
+    if (!file || isBusy) return;
 
-    setZipBusyMode('import');
-    setZipStatus(null);
-    setZipProgress({ percent: 5, stage: 'ZIP ფაილის წაკითხვა...' });
+    setIsBusy('import');
+    setFileStatus(null);
     try {
-      const result = await importSplitFromZipFile(file, (percent, stage) => {
-        setZipProgress({ percent, stage });
-      });
-      if (onImportZipSplit) {
-        onImportZipSplit(result);
+      const parsed = await parseChecklistFromFile(file);
+      if (onImportChecklistProgram) {
+        onImportChecklistProgram(parsed.program, true);
         onClose();
       } else {
-        setZipStatus({
+        setFileStatus({
           type: 'success',
-          text: `დაიმპორტდა: "${result.program.title}" (${result.restoredVideosCount} ვიდეო)`,
+          text: `დაიმპორტდა: „${parsed.program.title}“ (${parsed.exercisesCount} ვარჯიში)`,
         });
       }
     } catch (err: any) {
-      console.error('ZIP import failed:', err);
-      setZipStatus({
+      setFileStatus({
         type: 'error',
-        text: err?.message || 'ZIP ფაილის იმპორტი ვერ მოხერხდა.',
+        text: err?.message || 'ჩექლისტის ფაილის წაკითხვა ვერ მოხერხდა.',
       });
     } finally {
-      setZipBusyMode(null);
-      setZipProgress(null);
+      setIsBusy(null);
     }
   };
 
@@ -209,34 +181,33 @@ export const ProgramSelectorModal: React.FC<ProgramSelectorModalProps> = ({
                 სავარჯიშო კოლექციები
               </h2>
               <p className="text-xs text-slate-500 truncate">
-                დააჭირეთ სასურველ გეგმას, გააზიარეთ ან შექმენით ახალი
+                აირჩიეთ ჩექლისტი, ჩამოტვირთეთ ან ატვირთეთ ფაილიდან
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
-            {onImportZipSplit && (
+            {onImportChecklistProgram && (
               <>
                 <input
-                  ref={zipInputRef}
+                  ref={checklistInputRef}
                   type="file"
-                  accept=".zip,application/zip,application/x-zip-compressed"
-                  onChange={handleZipFileSelected}
+                  accept=".json,.fitplan-checklist.json,.zip,application/json,application/zip"
+                  onChange={handleChecklistFileSelected}
                   className="hidden"
                 />
                 <button
                   type="button"
-                  disabled={zipBusyMode !== null}
-                  onClick={() => zipInputRef.current?.click()}
-                  className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow-sm transition-all active:scale-95 disabled:opacity-60"
-                  title="სპლიტის ZIP ფაილის იმპორტი ვიდეოებით"
+                  disabled={isBusy !== null}
+                  onClick={() => checklistInputRef.current?.click()}
+                  className="min-h-[40px] px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow-sm transition-all active:scale-95 disabled:opacity-60"
                 >
-                  {zipBusyMode === 'import' ? (
+                  {isBusy === 'import' ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
                   ) : (
                     <Upload className="w-4 h-4" />
                   )}
-                  <span>ZIP იმპორტი</span>
+                  <span>ჩექლისტის ატვირთვა</span>
                 </button>
               </>
             )}
@@ -247,29 +218,28 @@ export const ProgramSelectorModal: React.FC<ProgramSelectorModalProps> = ({
                   onClose();
                   onOpenAIAssistant();
                 }}
-                className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow-sm shadow-orange-500/20 transition-all active:scale-95"
+                className="min-h-[40px] px-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow-sm shadow-orange-500/20 transition-all active:scale-95"
                 title="AI სპლიტის გენერაცია"
               >
                 <Sparkles className="w-4 h-4 text-amber-200" />
-                <span>✨ AI სპლიტი</span>
+                <span>AI სპლიტი</span>
               </button>
             )}
 
-            {/* Create New Program Button */}
             <button
               onClick={() => {
                 onClose();
                 onOpenCreateProgram();
               }}
-              className="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 transition-all active:scale-95"
+              className="min-h-[40px] px-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 transition-all active:scale-95"
             >
               <Plus className="w-4 h-4" />
-              <span>+ ახალი</span>
+              <span>ახალი</span>
             </button>
 
             <button
               onClick={onClose}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              className="p-2 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
               aria-label="დახურვა"
             >
               <X className="w-5 h-5" />
@@ -277,79 +247,25 @@ export const ProgramSelectorModal: React.FC<ProgramSelectorModalProps> = ({
           </div>
         </div>
 
-        {(zipProgress || zipStatus) && (
-          <div className="px-4 sm:px-5 py-2.5 border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 shrink-0 space-y-1.5">
-            {zipProgress && (
-              <div className="space-y-1">
-                <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200">
-                  <span className="flex items-center gap-1.5">
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-orange-500" />
-                    <span>{zipProgress.stage}</span>
-                  </span>
-                  <span className="font-mono text-orange-500">{zipProgress.percent}%</span>
-                </div>
-                <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
-                  <div
-                    className="h-full bg-orange-500 transition-all duration-150"
-                    style={{ width: `${zipProgress.percent}%` }}
-                  />
-                </div>
-              </div>
-            )}
-
-            {zipStatus && (
-              <div
-                className={`text-xs font-semibold px-3 py-1.5 rounded-lg ${
-                  zipStatus.type === 'success'
-                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30'
-                    : 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30'
-                }`}
-              >
-                {zipStatus.text}
-              </div>
-            )}
+        {fileStatus && (
+          <div className="px-4 sm:px-5 py-2.5 border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 shrink-0">
+            <div
+              className={`text-xs font-semibold px-3 py-1.5 rounded-lg ${
+                fileStatus.type === 'success'
+                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30'
+                  : 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30'
+              }`}
+            >
+              {fileStatus.text}
+            </div>
           </div>
         )}
 
-        {/* 2-Column Split: Programs list on left / Details on right */}
+        {/* 2-Column Split */}
         <div className="flex-1 overflow-y-auto grid grid-cols-1 md:grid-cols-12 divide-y md:divide-y-0 md:divide-x divide-slate-100 dark:divide-slate-800">
-          {/* Left Column: Programs Grid/List */}
+          {/* Left Column */}
           <div className="md:col-span-5 p-3 sm:p-4 space-y-2 overflow-y-auto flex flex-col justify-between">
             <div className="space-y-2">
-              {incomingSharedSplits.length > 0 && onImportSharedSplit && (
-                <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 space-y-2 mb-3">
-                  <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-                    <Mail className="w-3.5 h-3.5" />
-                    <span>ჩემთან გაზიარებული სპლიტები ({incomingSharedSplits.length})</span>
-                  </div>
-                  <div className="space-y-1.5">
-                    {incomingSharedSplits.map((split) => (
-                      <div
-                        key={split.id}
-                        className="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-emerald-500/20 flex items-center justify-between gap-2"
-                      >
-                        <div className="min-w-0">
-                          <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                            {split.title}
-                          </div>
-                          <div className="text-[10px] text-slate-500 truncate">
-                            {split.ownerEmail} · {split.daysPerWeek} დღე
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => onImportSharedSplit(split, true)}
-                          className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold flex items-center gap-1 shrink-0"
-                        >
-                          <Download className="w-3 h-3" />
-                          <span>დამატება</span>
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
               <div className="flex items-center justify-between px-1 mb-2">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                   ხელმისაწვდომი გეგმები ({allPrograms.length})
@@ -425,10 +341,10 @@ export const ProgramSelectorModal: React.FC<ProgramSelectorModalProps> = ({
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              onShareProgram(prog);
+                              onShareProgram(prog, 'checklist');
                             }}
                             className="p-1.5 text-slate-400 hover:text-orange-500 hover:bg-orange-500/10 rounded-lg transition-colors"
-                            title="ამ სპლიტის გაზიარება"
+                            title="ჩექლისტის ფაილით გაზიარება"
                             aria-label={`გაზიარება: ${prog.title}`}
                           >
                             <Share2 className="w-3.5 h-3.5" />
@@ -495,11 +411,10 @@ export const ProgramSelectorModal: React.FC<ProgramSelectorModalProps> = ({
             )}
           </div>
 
-          {/* Right Column: Selected Program Preview */}
+          {/* Right Column */}
           <div className="md:col-span-7 p-4 sm:p-6 overflow-y-auto space-y-5 bg-slate-50/50 dark:bg-slate-950/30">
             {selectedProgram ? (
               <>
-                {/* Header info */}
                 <div>
                   <div className="flex items-center gap-2 mb-2">
                     <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-orange-100 dark:bg-orange-950/60 text-orange-600 dark:text-orange-400">
@@ -518,7 +433,6 @@ export const ProgramSelectorModal: React.FC<ProgramSelectorModalProps> = ({
                   </p>
                 </div>
 
-                {/* Quick Metrics Cards */}
                 <div className="grid grid-cols-3 gap-2.5">
                   <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center">
                     <span className="text-[10px] uppercase font-bold text-slate-400 block mb-0.5">მიზანი</span>
@@ -542,7 +456,6 @@ export const ProgramSelectorModal: React.FC<ProgramSelectorModalProps> = ({
                   </div>
                 </div>
 
-                {/* Daily Routine Preview */}
                 <div className="space-y-2.5">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
                     სავარჯიშო დღეების სტრუქტურა
@@ -580,12 +493,11 @@ export const ProgramSelectorModal: React.FC<ProgramSelectorModalProps> = ({
                   </div>
                 </div>
 
-                {/* Action Bar */}
                 <div className="pt-2 space-y-2">
                   <button
                     type="button"
                     onClick={() => handleActivate(selectedProgram)}
-                    className={`w-full py-3.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 shadow-lg transition-all active:scale-98 ${
+                    className={`w-full min-h-[48px] rounded-xl font-bold text-sm flex items-center justify-center gap-2 shadow-lg transition-all active:scale-98 ${
                       selectedProgram.id === activeProgramId
                         ? 'bg-emerald-600 text-white shadow-emerald-600/30'
                         : 'bg-orange-600 hover:bg-orange-500 text-white shadow-orange-600/30'
@@ -606,39 +518,26 @@ export const ProgramSelectorModal: React.FC<ProgramSelectorModalProps> = ({
 
                   <button
                     type="button"
-                    disabled={zipBusyMode !== null}
-                    onClick={() => handleExportZip(selectedProgram)}
-                    className="w-full py-2.5 rounded-xl bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/30 text-sky-700 dark:text-sky-300 font-bold text-xs flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
+                    disabled={isBusy !== null}
+                    onClick={() => void handleExportChecklistFile(selectedProgram)}
+                    className="w-full min-h-[44px] rounded-xl bg-orange-500/10 hover:bg-orange-500/20 border border-orange-500/30 text-orange-600 dark:text-orange-400 font-bold text-xs flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
                   >
-                    {zipBusyMode === 'export' ? (
+                    {isBusy === 'export' ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
                     ) : (
-                      <FileArchive className="w-4 h-4" />
+                      <Download className="w-4 h-4" />
                     )}
-                    <span>
-                      ZIP ექსპორტი ვიდეოებით ({selectedVideoSummary.localVideosCount} ფაილი · {selectedVideoSummary.externalLinksCount} ბმული)
-                    </span>
+                    <span>ჩექლისტის ფაილის ჩამოტვირთვა (.fitplan-checklist.json)</span>
                   </button>
 
                   {onShareProgram && (
                     <button
                       type="button"
-                      onClick={() => onShareProgram(selectedProgram, 'zip')}
-                      className="w-full py-2.5 rounded-xl bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 text-indigo-700 dark:text-indigo-300 font-bold text-xs flex items-center justify-center gap-2 transition-colors"
+                      onClick={() => onShareProgram(selectedProgram, 'checklist')}
+                      className="w-full min-h-[44px] rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
                     >
-                      <Cloud className="w-4 h-4" />
-                      <span>Drive-ზე ZIP ატვირთვა, გაზიარება & ჩასმა</span>
-                    </button>
-                  )}
-
-                  {onShareProgram && (
-                    <button
-                      type="button"
-                      onClick={() => onShareProgram(selectedProgram, 'link')}
-                      className="w-full py-2.5 rounded-xl bg-orange-500/10 hover:bg-orange-500/20 border border-orange-500/30 text-orange-600 dark:text-orange-400 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
-                    >
-                      <Share2 className="w-4 h-4" />
-                      <span>ამ სპლიტის გაზიარება (ბმულით ან Gmail-ით)</span>
+                      <Share2 className="w-4 h-4 text-orange-500" />
+                      <span>ჩექლისტის / პროფილის / აპის გაზიარება</span>
                     </button>
                   )}
 
@@ -646,7 +545,7 @@ export const ProgramSelectorModal: React.FC<ProgramSelectorModalProps> = ({
                     <button
                       type="button"
                       onClick={() => onEditProgram(selectedProgram)}
-                      className="w-full py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs flex items-center justify-center gap-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                      className="w-full min-h-[44px] rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs flex items-center justify-center gap-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                     >
                       <Edit3 className="w-4 h-4 text-orange-500" />
                       <span>კოლექციის სახელის/დეტალების რედაქტირება</span>
@@ -685,7 +584,7 @@ export const ProgramSelectorModal: React.FC<ProgramSelectorModalProps> = ({
                       <button
                         type="button"
                         onClick={() => setConfirmResetId(selectedProgram.id)}
-                        className="w-full py-2.5 rounded-xl border border-amber-500/35 text-amber-600 dark:text-amber-400 font-bold text-xs flex items-center justify-center gap-1.5 hover:bg-amber-500/10 transition-colors"
+                        className="w-full min-h-[44px] rounded-xl border border-amber-500/35 text-amber-600 dark:text-amber-400 font-bold text-xs flex items-center justify-center gap-1.5 hover:bg-amber-500/10 transition-colors"
                       >
                         <RotateCcw className="w-4 h-4" />
                         <span>პირვანდელ მონაცემებზე დაბრუნება</span>
@@ -697,7 +596,7 @@ export const ProgramSelectorModal: React.FC<ProgramSelectorModalProps> = ({
                     <button
                       type="button"
                       onClick={() => handleDelete(selectedProgram.id)}
-                      className="w-full py-2.5 rounded-xl border border-rose-500/30 text-rose-600 dark:text-rose-400 font-bold text-xs flex items-center justify-center gap-1.5 hover:bg-rose-500/10 transition-colors"
+                      className="w-full min-h-[44px] rounded-xl border border-rose-500/30 text-rose-600 dark:text-rose-400 font-bold text-xs flex items-center justify-center gap-1.5 hover:bg-rose-500/10 transition-colors"
                     >
                       <Trash2 className="w-4 h-4" />
                       <span>ამ კოლექციის წაშლა</span>

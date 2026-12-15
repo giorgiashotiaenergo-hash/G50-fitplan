@@ -422,6 +422,78 @@ public class LiveWorkoutPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void saveTextFileToDownloads(PluginCall call) {
+        final String rawFileName = call.getString("fileName", "g50-fitplan-export.json");
+        final String content = call.getString("content", "");
+        final String mimeType = call.getString("mimeType", "application/json");
+        final Context ctx = getContext();
+
+        if (content == null || content.isEmpty()) {
+            JSObject err = new JSObject();
+            err.put("ok", false);
+            err.put("error", "empty_content");
+            call.resolve(err);
+            return;
+        }
+
+        final String safeFileName = (rawFileName != null && !rawFileName.trim().isEmpty())
+            ? rawFileName.trim().replaceAll("[\\\\/:*?\"<>|]+", "_")
+            : "g50-fitplan-export.json";
+
+        new Thread(() -> {
+            try {
+                byte[] bytes = content.getBytes("UTF-8");
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    ContentValues values = new ContentValues();
+                    values.put(MediaStore.Downloads.DISPLAY_NAME, safeFileName);
+                    values.put(MediaStore.Downloads.MIME_TYPE, mimeType != null && !mimeType.isEmpty() ? mimeType : "application/json");
+                    values.put(MediaStore.Downloads.IS_PENDING, 1);
+
+                    ContentResolver resolver = ctx.getContentResolver();
+                    Uri collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+                    Uri itemUri = resolver.insert(collection, values);
+                    if (itemUri == null) {
+                        JSObject err = new JSObject();
+                        err.put("ok", false);
+                        err.put("error", "mediastore_insert_failed");
+                        call.resolve(err);
+                        return;
+                    }
+
+                    try (OutputStream out = resolver.openOutputStream(itemUri)) {
+                        if (out == null) throw new Exception("openOutputStream returned null");
+                        out.write(bytes);
+                        out.flush();
+                    }
+
+                    values.clear();
+                    values.put(MediaStore.Downloads.IS_PENDING, 0);
+                    resolver.update(itemUri, values, null, null);
+                } else {
+                    File downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+                    if (!downloadsDir.exists()) downloadsDir.mkdirs();
+                    File outFile = new File(downloadsDir, safeFileName);
+                    try (OutputStream out = new FileOutputStream(outFile, false)) {
+                        out.write(bytes);
+                        out.flush();
+                    }
+                }
+
+                JSObject ret = new JSObject();
+                ret.put("ok", true);
+                ret.put("fileName", safeFileName);
+                ret.put("sizeBytes", (long) bytes.length);
+                call.resolve(ret);
+            } catch (Exception e) {
+                JSObject err = new JSObject();
+                err.put("ok", false);
+                err.put("error", e.getMessage());
+                call.resolve(err);
+            }
+        }).start();
+    }
+
+    @PluginMethod
     public void clear(PluginCall call) {
         pendingSyncPayload = null;
         LiveWorkoutService.stop(getContext());

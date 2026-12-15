@@ -15,6 +15,7 @@ import {
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react';
+import { useBackHandler } from '../utils/backNavigation';
 
 export interface WheelOption {
   value: string;
@@ -63,6 +64,11 @@ export const WheelSelect: React.FC<WheelSelectProps> = ({
   allowDecimal,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
+
+  useBackHandler(isOpen, () => {
+    setIsOpen(false);
+    return true;
+  });
 
   // Detect pure numeric mode (require both value & label numeric so index-mapped file lists stay list mode)
   const nonEmptyOptions = useMemo(

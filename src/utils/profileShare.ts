@@ -29,7 +29,10 @@ import {
 } from '../types/theme';
 import { DEFAULT_USER_PROFILE } from './profileCalculator';
 import { DEFAULT_REMINDER_SETTINGS } from './storage';
-import { isNativeAndroidWorkoutSupported, shareNativeText } from './nativeWorkoutNotification';
+import {
+  isNativeAndroidWorkoutSupported,
+  saveNativeTextFileToDownloads,
+} from './nativeWorkoutNotification';
 
 const VALID_THEMES = new Set<ThemeId>(THEME_OPTIONS.map((t) => t.id));
 const VALID_MENU_STYLES = new Set<MenuStyle>(MENU_STYLE_OPTIONS.map((m) => m.id));
@@ -626,7 +629,14 @@ export function buildProfileShareSummary(profile: SavedAppProfile): ProfileSumma
   };
 }
 
-export function exportProfileAsFile(profile: SavedAppProfile) {
+export interface FileExportOutcome {
+  ok: boolean;
+  fileName: string;
+  location: 'Downloads' | 'browser';
+  error?: string;
+}
+
+export async function exportProfileAsFile(profile: SavedAppProfile): Promise<FileExportOutcome> {
   const safeSlug = sanitizeProfileName(profile.name)
     .toLowerCase()
     .replace(/[^a-z0-9\u10d0-\u10ff_-]+/g, '_')
@@ -642,21 +652,29 @@ export function exportProfileAsFile(profile: SavedAppProfile) {
   const jsonText = JSON.stringify(envelope, null, 2);
 
   if (isNativeAndroidWorkoutSupported()) {
-    void shareNativeText({
-      title: `G50 fitplan — პროფილი: ${profile.name}`,
-      subject: fileName,
-      text: jsonText,
-    });
-    return;
+    const res = await saveNativeTextFileToDownloads(fileName, jsonText, 'application/json');
+    return {
+      ok: res.ok,
+      fileName: res.fileName || fileName,
+      location: 'Downloads',
+      error: res.error,
+    };
   }
 
-  const blob = new Blob([jsonText], { type: 'application/json' });
+  const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
   a.download = fileName;
+  document.body.appendChild(a);
   a.click();
-  URL.revokeObjectURL(url);
+  document.body.removeChild(a);
+  window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+  return {
+    ok: true,
+    fileName,
+    location: 'browser',
+  };
 }
 
 export async function parseProfileFromFile(file: File): Promise<SavedAppProfile> {

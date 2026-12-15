@@ -2,6 +2,7 @@ package ge.g50fitplan.app;
 
 import android.content.Intent;
 import android.os.Bundle;
+import androidx.activity.OnBackPressedCallback;
 
 import com.getcapacitor.BridgeActivity;
 
@@ -11,6 +12,15 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(LiveWorkoutPlugin.class);
         super.onCreate(savedInstanceState);
         LiveWorkoutPlugin.handleLaunchIntent(getIntent());
+
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (getBridge() != null) {
+                    getBridge().triggerWindowJSEvent("g50BackButton");
+                }
+            }
+        });
     }
 
     @Override

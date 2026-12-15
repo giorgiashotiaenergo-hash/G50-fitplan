@@ -135,6 +135,11 @@ interface LiveWorkoutNativePlugin {
   getApkInfo(): Promise<NativeApkInfo>;
   shareApk(payload?: { title?: string }): Promise<NativeApkShareResult>;
   saveApkToDownloads(): Promise<NativeApkShareResult>;
+  saveTextFileToDownloads(payload: {
+    fileName: string;
+    content: string;
+    mimeType?: string;
+  }): Promise<NativeApkShareResult>;
   getSystemDiagnostics(): Promise<NativeSystemDiagnostics>;
   getSystemThemeColors(): Promise<NativeSystemThemeColorsResult>;
   openSpecificSetting(payload: { target: NativeSystemSettingTarget }): Promise<{ ok: boolean; target?: string }>;
@@ -303,6 +308,25 @@ export async function saveNativeApkToDownloads(): Promise<NativeApkShareResult> 
     return await LiveWorkout.saveApkToDownloads();
   } catch (err) {
     console.error('Native saveApkToDownloads error:', err);
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+}
+
+export async function saveNativeTextFileToDownloads(
+  fileName: string,
+  content: string,
+  mimeType = 'application/json'
+): Promise<NativeApkShareResult> {
+  if (!isNativeAndroidWorkoutSupported()) {
+    return { ok: false, error: 'not_native' };
+  }
+  try {
+    return await LiveWorkout.saveTextFileToDownloads({ fileName, content, mimeType });
+  } catch (err) {
+    console.error('Native saveTextFileToDownloads error:', err);
     return {
       ok: false,
       error: err instanceof Error ? err.message : String(err),

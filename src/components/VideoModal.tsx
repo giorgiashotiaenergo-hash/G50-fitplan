@@ -28,6 +28,7 @@ import { getExerciseVideoId, extractYoutubeId } from '../data/exerciseVideos';
 import { saveLocalVideo, getLocalVideoBlob, deleteLocalVideo } from '../utils/videoStorage';
 import { sound } from '../utils/audio';
 import { ConfirmDeleteModal } from './ConfirmDeleteModal';
+import { useBackHandler } from '../utils/backNavigation';
 
 interface VideoModalProps {
   exercise: Exercise | null;
@@ -210,6 +211,15 @@ export const VideoModal: React.FC<VideoModalProps> = ({
       }
     };
   }, [activeVideo, exercise]);
+
+  useBackHandler(Boolean(isOpen && exercise), () => {
+    if (pendingDeleteVideo) {
+      setPendingDeleteVideo(null);
+      return true;
+    }
+    onClose();
+    return true;
+  });
 
   if (!isOpen || !exercise) return null;
 
